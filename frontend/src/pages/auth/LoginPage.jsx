@@ -1,0 +1,171 @@
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Lock, Mail, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import ThemeSwitcher from '../../components/common/ThemeSwitcher';
+import LwdLogo from '../../components/common/LwdLogo';
+
+export default function LoginPage() {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+  const [email, setEmail] = useState('meera.krishnan@acmecorp.demo');
+  const [password, setPassword] = useState('LwdEnterprise#2026');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setLoading(true);
+    const res = await login({ email, password });
+    setLoading(false);
+    if (res.ok) {
+      navigate('/candidates');
+    } else {
+      setError('Invalid credentials.');
+    }
+  };
+
+  return (
+    <div className="min-h-screen flex flex-col lg:flex-row" style={{ backgroundColor: 'var(--lwd-bg)' }}>
+      {/* Left Brand Showcase */}
+      <div
+        className="lg:w-1/2 p-8 lg:p-14 flex flex-col justify-between relative overflow-hidden"
+        style={{ background: 'var(--lwd-hero-bg)', color: 'var(--lwd-hero-text)' }}
+      >
+        <div className="flex items-center justify-between">
+          <LwdLogo size="lg" showText />
+          <ThemeSwitcher />
+        </div>
+
+        <div className="my-12 max-w-lg">
+          <span
+            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold mb-4 border"
+            style={{
+              backgroundColor: 'var(--lwd-hero-badge-bg)',
+              borderColor: 'var(--lwd-hero-badge-border)',
+              color: 'var(--lwd-hero-accent)',
+            }}
+          >
+            <Sparkles className="w-3.5 h-3.5" /> Connected with Job360 Network
+          </span>
+          <h2 className="text-3xl lg:text-4xl font-extrabold font-display leading-tight">
+            Discover verified, notice-ready talent from Job360.
+          </h2>
+          <p className="mt-4 text-sm leading-relaxed" style={{ color: 'var(--lwd-hero-subtext)' }}>
+            LWD unifies consented Job360 candidate synchronization, structured shortlisting,
+            credit-protected contact unlocking, and hiring pipeline analytics in one enterprise command center.
+          </p>
+
+          <div className="grid grid-cols-2 gap-3 mt-8">
+            {[
+              ['Duplicate-Safe Sync', 'Upsert via job360CandidateId'],
+              ['Consent-First Access', 'Granular resume & contact gating'],
+              ['5 RBAC Roles', 'Admin, HR, Recruiter & Hiring Mgr'],
+              ['4 Signature Themes', 'Light & Dark Enterprise Modes'],
+            ].map(([title, desc]) => (
+              <div
+                key={title}
+                className="p-3.5 rounded-xl border"
+                style={{
+                  backgroundColor: 'var(--lwd-hero-badge-bg)',
+                  borderColor: 'var(--lwd-hero-badge-border)',
+                }}
+              >
+                <p className="text-xs font-bold">{title}</p>
+                <p className="text-[11px] mt-0.5 opacity-80">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs opacity-80">
+          <ShieldCheck className="w-4 h-4" />
+          <span>JWT + OTP Authentication • Role-Based Access Control • Audit Logged</span>
+        </div>
+      </div>
+
+      {/* Right Sign In Form */}
+      <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
+        <div className="w-full max-w-md lwd-card p-7 lg:p-8">
+          <h2 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+            Employer Sign In
+          </h2>
+          <p className="text-xs mt-1" style={{ color: 'var(--lwd-text-muted)' }}>
+            Access your company workspace, Job360 candidate pool, and hiring pipelines.
+          </p>
+
+          {error && (
+            <div
+              className="mt-4 p-3 rounded-xl text-xs font-semibold"
+              style={{ backgroundColor: 'var(--lwd-danger-soft)', color: 'var(--lwd-danger)' }}
+            >
+              {error}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <div>
+              <label className="block text-xs font-bold mb-1.5" style={{ color: 'var(--lwd-text-secondary)' }}>
+                Work Email
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2.5 text-sm lwd-input"
+                  placeholder="name@company.com"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="text-xs font-bold" style={{ color: 'var(--lwd-text-secondary)' }}>
+                  Password
+                </label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs font-semibold hover:underline"
+                  style={{ color: 'var(--lwd-primary)' }}
+                >
+                  Forgot password?
+                </Link>
+              </div>
+              <div className="relative">
+                <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
+                <input
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2.5 text-sm lwd-input"
+                  placeholder="••••••••••••"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-2.5 px-4 text-sm font-bold lwd-btn-primary flex items-center justify-center gap-2 cursor-pointer"
+            >
+              {loading ? 'Signing in...' : 'Sign In to LWD'}
+              <ArrowRight className="w-4 h-4" />
+            </button>
+          </form>
+
+          <p className="mt-6 text-center text-xs" style={{ color: 'var(--lwd-text-muted)' }}>
+            New employer on LWD?{' '}
+            <Link to="/register" className="font-bold hover:underline" style={{ color: 'var(--lwd-primary)' }}>
+              Create Company Account
+            </Link>
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

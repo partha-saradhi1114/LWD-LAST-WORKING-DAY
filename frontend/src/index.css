@@ -1,0 +1,113 @@
+@import "tailwindcss";
+@import "./styles/themes.css";
+
+@layer base {
+  html,
+  body {
+    background-color: var(--lwd-bg);
+    color: var(--lwd-text);
+    font-family: var(--lwd-font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--lwd-font-display);
+  }
+
+  .font-mono-code {
+    font-family: var(--lwd-font-mono);
+  }
+}
+
+/* Custom utility helpers mapped to CSS variables */
+.lwd-card {
+  background-color: var(--lwd-surface);
+  border: 1px solid var(--lwd-border);
+  border-radius: var(--lwd-radius-card);
+  box-shadow: var(--lwd-shadow-card);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.lwd-card-hover:hover {
+  box-shadow: var(--lwd-shadow-hover);
+  border-color: var(--lwd-border-strong);
+  transform: translateY(-2px);
+}
+
+.lwd-btn-primary {
+  background: var(--lwd-primary);
+  color: #ffffff;
+  border-radius: var(--lwd-radius-control);
+  transition: all 0.18s ease;
+}
+
+[data-theme="neo-tech"] .lwd-btn-primary {
+  color: #070a0f;
+  font-weight: 700;
+}
+
+.lwd-btn-primary:hover {
+  background: var(--lwd-primary-strong);
+  transform: translateY(-1px);
+}
+
+.lwd-btn-gradient {
+  background: var(--lwd-sidebar-active-bg);
+  color: var(--lwd-sidebar-active-text);
+  border-radius: var(--lwd-radius-control);
+  transition: all 0.18s ease;
+}
+
+.lwd-btn-gradient:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.lwd-input {
+  background-color: var(--lwd-surface-elevated);
+  border: 1px solid var(--lwd-border);
+  border-radius: var(--lwd-radius-control);
+  color: var(--lwd-text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.lwd-input:focus {
+  outline: none;
+  border-color: var(--lwd-primary);
+  box-shadow: 0 0 0 3px var(--lwd-accent-soft);
+}
+
+/* Theme-specific personality differences */
+[data-theme="neo-tech"] .lwd-theme-badge {
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-family: var(--lwd-font-mono);
+}
+
+[data-theme="elegant-corporate"] .lwd-editorial-title {
+  letter-spacing: -0.01em;
+}
+
+[data-theme="organic-premium"] .lwd-card {
+  border-width: 1px;
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--lwd-border-strong);
+  border-radius: 9999px;
+}
