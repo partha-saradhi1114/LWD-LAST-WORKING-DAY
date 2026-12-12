@@ -1,0 +1,355 @@
+import { useState } from 'react';
+import {
+  ShieldCheck,
+  Users,
+  Bell,
+  Lock,
+  RefreshCw,
+  PlugZap,
+  UserPlus,
+  AlertTriangle,
+  CheckCircle2,
+} from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
+import { useWorkspace } from '../context/WorkspaceContext';
+import { ROLE_PERMISSIONS } from '../data/previewData';
+
+export default function SettingsPage() {
+  const { user, permissions } = useAuth();
+  const {
+    teamUsers,
+    addTeamMember,
+    job360Config,
+    setJob360Config,
+    saveJob360Config,
+    syncLogs,
+    triggerJob360SandboxSync,
+    notify,
+  } = useWorkspace();
+
+  const [tab, setTab] = useState('account');
+  const [inviteForm, setInviteForm] = useState({ name: '', email: '', role: 'Recruiter', department: 'Engineering Hiring' });
+  const [notifPrefs, setNotifPrefs] = useState({
+    newApplications: true,
+    immediateLwdAlerts: true,
+    syncFailureAlerts: true,
+    creditLowWarning: true,
+  });
+
+  const handleInvite = (e) => {
+    e.preventDefault();
+    addTeamMember(inviteForm);
+    setInviteForm({ name: '', email: '', role: 'Recruiter', department: 'Engineering Hiring' });
+  };
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <h1 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+          Workspace Settings & Job360 Integration
+        </h1>
+        <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
+          Configure employer account, RBAC permissions, security policies, and Job360 REST synchronization
+        </p>
+      </div>
+
+      {/* Settings Tabs */}
+      <div className="flex flex-wrap gap-2">
+        {[
+          { id: 'account', label: 'Account & Security', icon: Lock },
+          { id: 'team', label: 'Users & RBAC Roles', icon: Users },
+          { id: 'notifications', label: 'Notifications', icon: Bell },
+          { id: 'job360', label: 'Job360 API Integration', icon: PlugZap },
+        ].map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className="px-4 py-2 text-xs font-bold rounded-xl border flex items-center gap-2 cursor-pointer"
+              style={{
+                backgroundColor: active ? 'var(--lwd-primary)' : 'var(--lwd-surface)',
+                borderColor: active ? 'var(--lwd-primary)' : 'var(--lwd-border)',
+                color: active ? '#fff' : 'var(--lwd-text-secondary)',
+              }}
+            >
+              <Icon className="w-3.5 h-3.5" /> {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {tab === 'account' && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div className="lwd-card p-5 space-y-3 text-xs">
+            <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
+              Signed-In Profile
+            </h2>
+            <p><strong>Name:</strong> {user?.name}</p>
+            <p><strong>Email:</strong> {user?.email}</p>
+            <p><strong>Role:</strong> {user?.role}</p>
+            <p><strong>OTP Status:</strong> Verified</p>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              notify('Password security policy updated.');
+            }}
+            className="lwd-card p-5 space-y-3 text-xs"
+          >
+            <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
+              Password & Session Security
+            </h2>
+            <input type="password" required placeholder="Current Password" className="w-full px-3 py-2 lwd-input" />
+            <input type="password" required minLength={8} placeholder="New Password (min 8 chars)" className="w-full px-3 py-2 lwd-input" />
+            <button type="submit" className="px-4 py-2 font-bold lwd-btn-primary cursor-pointer">
+              Update Password
+            </button>
+          </form>
+        </div>
+      )}
+
+      {tab === 'team' && (
+        <div className="space-y-5">
+          {permissions.manageUsers && (
+            <form onSubmit={handleInvite} className="lwd-card p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-xs">
+              <div>
+                <label className="block font-bold mb-1">Full Name</label>
+                <input
+                  required
+                  value={inviteForm.name}
+                  onChange={(e) => setInviteForm({ ...inviteForm, name: e.target.value })}
+                  className="w-full px-3 py-2 lwd-input"
+                  placeholder="Priya Nair"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Work Email</label>
+                <input
+                  type="email"
+                  required
+                  value={inviteForm.email}
+                  onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
+                  className="w-full px-3 py-2 lwd-input"
+                  placeholder="priya@company.com"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Role</label>
+                <select
+                  value={inviteForm.role}
+                  onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}
+                  className="w-full px-3 py-2 lwd-input"
+                >
+                  {Object.keys(ROLE_PERMISSIONS).map((r) => (
+                    <option key={r} value={r}>{r}</option>
+                  ))}
+                </select>
+              </div>
+              <button type="submit" className="py-2 px-4 font-bold lwd-btn-primary flex items-center justify-center gap-1.5 cursor-pointer">
+                <UserPlus className="w-4 h-4" /> Invite Member
+              </button>
+            </form>
+          )}
+
+          <div className="lwd-card p-5 overflow-x-auto">
+            <h2 className="text-base font-bold font-display mb-3" style={{ color: 'var(--lwd-text)' }}>
+              Team Members & RBAC Access Matrix
+            </h2>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b" style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-muted)' }}>
+                  <th className="py-2 pr-4">Name</th>
+                  <th className="py-2 pr-4">Email</th>
+                  <th className="py-2 pr-4">Role</th>
+                  <th className="py-2 pr-4">Department</th>
+                  <th className="py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {teamUsers.map((u) => (
+                  <tr key={u.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--lwd-border)' }}>
+                    <td className="py-2.5 pr-4 font-bold">{u.name}</td>
+                    <td className="py-2.5 pr-4 font-mono-code">{u.email}</td>
+                    <td className="py-2.5 pr-4">
+                      <span className="px-2 py-0.5 rounded-full font-bold" style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-accent-text)' }}>
+                        {u.role}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-4">{u.department}</td>
+                    <td className="py-2.5">{u.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {tab === 'notifications' && (
+        <div className="lwd-card p-5 max-w-xl space-y-3 text-xs">
+          <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
+            Employer Notification Preferences
+          </h2>
+          {Object.entries({
+            newApplications: 'New Job360 candidate applications',
+            immediateLwdAlerts: 'Immediate joiner / <=15d LWD candidate alerts',
+            syncFailureAlerts: 'Job360 API synchronization errors',
+            creditLowWarning: 'Low contact-unlock credit threshold warnings',
+          }).map(([key, label]) => (
+            <label key={key} className="flex items-center justify-between p-3 rounded-xl border cursor-pointer" style={{ borderColor: 'var(--lwd-border)' }}>
+              <span className="font-semibold">{label}</span>
+              <input
+                type="checkbox"
+                checked={notifPrefs[key]}
+                onChange={() => {
+                  setNotifPrefs((p) => ({ ...p, [key]: !p[key] }));
+                  notify('Notification preference saved.');
+                }}
+              />
+            </label>
+          ))}
+        </div>
+      )}
+
+      {tab === 'job360' && (
+        <div className="space-y-5">
+          {!permissions.manageJob360Api ? (
+            <div className="lwd-card p-6 flex items-start gap-3 text-xs" style={{ color: 'var(--lwd-danger)' }}>
+              <AlertTriangle className="w-5 h-5 shrink-0" />
+              <div>
+                <p className="font-bold text-sm">Administrator Access Required</p>
+                <p className="mt-1">
+                  Job360 API credentials, webhook endpoints, and synchronization triggers are restricted to
+                  Super Admin and Company Admin roles.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="lwd-card p-5 space-y-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
+                        Job360 → LWD Integration Service
+                      </h2>
+                      <span
+                        className="px-2.5 py-0.5 rounded-full font-bold text-[10px]"
+                        style={{
+                          backgroundColor: job360Config.connected ? 'var(--lwd-success-soft)' : 'var(--lwd-warning-soft)',
+                          color: job360Config.connected ? 'var(--lwd-success)' : 'var(--lwd-warning)',
+                        }}
+                      >
+                        {job360Config.mode}
+                      </span>
+                    </div>
+                    <p className="mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
+                      Separated integration layer ready for live Job360 REST credentials and signed webhooks.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={triggerJob360SandboxSync}
+                    className="px-4 py-2 font-bold lwd-btn-primary flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" /> Run Duplicate-Safe Sync
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block font-bold mb-1">Job360 REST API Base URL</label>
+                    <input
+                      value={job360Config.apiBaseUrl}
+                      onChange={(e) => setJob360Config((p) => ({ ...p, apiBaseUrl: e.target.value }))}
+                      className="w-full px-3 py-2 font-mono-code lwd-input"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold mb-1">LWD Webhook Receiver URL</label>
+                    <input
+                      value={job360Config.webhookUrl}
+                      onChange={(e) => setJob360Config((p) => ({ ...p, webhookUrl: e.target.value }))}
+                      className="w-full px-3 py-2 font-mono-code lwd-input"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t" style={{ borderColor: 'var(--lwd-border)' }}>
+                  <label className="flex items-center gap-2 font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={job360Config.enforceConsent}
+                      onChange={(e) =>
+                        setJob360Config((p) => ({ ...p, enforceConsent: e.target.checked }))
+                      }
+                    />
+                    <ShieldCheck className="w-4 h-4" style={{ color: 'var(--lwd-success)' }} />
+                    Enforce Candidate Consent & Visibility Filter Before Upsert
+                  </label>
+
+                  <button
+                    type="button"
+                    onClick={() => saveJob360Config(job360Config)}
+                    className="px-4 py-2 font-bold rounded-xl border cursor-pointer"
+                    style={{ borderColor: 'var(--lwd-border-strong)', color: 'var(--lwd-primary)' }}
+                  >
+                    Save Endpoint Config
+                  </button>
+                </div>
+              </div>
+
+              {/* Sync Logs Table */}
+              <div className="lwd-card p-5 overflow-x-auto">
+                <h3 className="text-sm font-bold font-display mb-3" style={{ color: 'var(--lwd-text)' }}>
+                  Synchronization & Error Logs
+                </h3>
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b" style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-muted)' }}>
+                      <th className="py-2 pr-4">Timestamp</th>
+                      <th className="py-2 pr-4">Mode</th>
+                      <th className="py-2 pr-4">Upserted</th>
+                      <th className="py-2 pr-4">Consent Skipped</th>
+                      <th className="py-2 pr-4">Status</th>
+                      <th className="py-2">Details</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {syncLogs.map((log) => (
+                      <tr key={log.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--lwd-border)' }}>
+                        <td className="py-2.5 pr-4 font-mono-code">{log.timestamp}</td>
+                        <td className="py-2.5 pr-4 font-semibold">{log.mode}</td>
+                        <td className="py-2.5 pr-4 font-bold">{log.upserted}</td>
+                        <td className="py-2.5 pr-4">{log.skippedConsent}</td>
+                        <td className="py-2.5 pr-4">
+                          <span
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold"
+                            style={{
+                              backgroundColor: log.errors > 0 ? 'var(--lwd-warning-soft)' : 'var(--lwd-success-soft)',
+                              color: log.errors > 0 ? 'var(--lwd-warning)' : 'var(--lwd-success)',
+                            }}
+                          >
+                            <CheckCircle2 className="w-3 h-3" /> {log.status}
+                          </span>
+                        </td>
+                        <td className="py-2.5" style={{ color: 'var(--lwd-text-secondary)' }}>
+                          {log.message}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
