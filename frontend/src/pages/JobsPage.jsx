@@ -7,13 +7,8 @@ import {
   Users,
   Eye,
   Edit3,
-  Archive,
-  Trash2,
-  PauseCircle,
-  PlayCircle,
 } from 'lucide-react';
 import Modal from '../components/common/Modal';
-import ConfirmDialog from '../components/common/ConfirmDialog';
 import EmptyState from '../components/common/EmptyState';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
@@ -24,8 +19,9 @@ const EMPTY_JOB = {
   location: 'Hyderabad',
   workMode: 'Hybrid',
   employmentType: 'Full-time',
-  experienceMin: 2,
-  experienceMax: 5,
+  experience: '2',
+  noticePeriod: 'Up to 15 Days (LWD)',
+  negotiation: 'Negotiable',
   salaryRange: '₹10 - 16 LPA',
   skills: 'React.js, Node.js, MongoDB',
   status: 'Active',
@@ -34,13 +30,12 @@ const EMPTY_JOB = {
 
 export default function JobsPage() {
   const navigate = useNavigate();
-  const { jobs, saveJob, deleteOrArchiveJob } = useWorkspace();
+  const { jobs, saveJob } = useWorkspace();
   const { permissions } = useAuth();
 
   const [statusFilter, setStatusFilter] = useState('All');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingJob, setEditingJob] = useState(EMPTY_JOB);
-  const [confirmDelete, setConfirmDelete] = useState(null);
 
   const filtered = jobs.filter((j) => (statusFilter === 'All' ? true : j.status === statusFilter));
 
@@ -50,19 +45,35 @@ export default function JobsPage() {
   };
 
   const openEdit = (job) => {
+    const parsedYears =
+      job.experience !== undefined && job.experience !== ''
+        ? String(parseInt(job.experience, 10) || 0)
+        : job.experienceMin !== undefined
+          ? String(job.experienceMin)
+          : '2';
     setEditingJob({
       ...job,
+      experience: parsedYears,
+      noticePeriod: job.noticePeriod || 'Up to 30 Days',
+      negotiation: job.negotiation || 'Negotiable',
       skills: Array.isArray(job.skills) ? job.skills.join(', ') : job.skills,
     });
     setModalOpen(true);
+  };
+
+  const stepExperience = (delta) => {
+    setEditingJob((prev) => {
+      const current = parseInt(prev.experience, 10);
+      const base = Number.isNaN(current) ? 0 : current;
+      const next = Math.max(0, Math.min(50, base + delta));
+      return { ...prev, experience: String(next) };
+    });
   };
 
   const handleSave = (e) => {
     e.preventDefault();
     saveJob({
       ...editingJob,
-      experienceMin: Number(editingJob.experienceMin),
-      experienceMax: Number(editingJob.experienceMax),
       skills: String(editingJob.skills)
         .split(',')
         .map((s) => s.trim())
@@ -92,6 +103,25 @@ export default function JobsPage() {
             <Plus className="w-4 h-4" /> Create Job Posting
           </button>
         )}
+      </div>
+
+      {/* Summary KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {[
+          { label: 'Total Openings', val: jobs.length },
+          { label: 'Active Roles', val: jobs.filter((j) => j.status === 'Active').length },
+          { label: 'Total Applicants', val: jobs.reduce((acc, j) => acc + (j.applicantsCount || 0), 0) },
+          { label: 'Total Job Views', val: jobs.reduce((acc, j) => acc + (j.viewsCount || 0), 0) },
+        ].map((stat) => (
+          <div key={stat.label} className="lwd-card p-3.5 flex items-center justify-between">
+            <span className="text-xs font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>
+              {stat.label}
+            </span>
+            <span className="text-lg font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+              {stat.val}
+            </span>
+          </div>
+        ))}
       </div>
 
       {/* Status Filter Pills */}
@@ -151,6 +181,17 @@ export default function JobsPage() {
                     <p className="text-xs font-medium mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
                       {job.department} • {job.employmentType} • {job.workMode}
                     </p>
+                    <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+                      Exp:{' '}
+                      {job.experience
+                        ? /^\d+$/.test(String(job.experience).trim())
+                          ? `${job.experience} Years`
+                          : job.experience
+                        : job.experienceMin !== undefined
+                          ? `${job.experienceMin} - ${job.experienceMax} Years`
+                          : 'Flexible'}{' '}
+                      • Notice: {job.noticePeriod || 'Up to 30 Days'} • {job.negotiation || 'Negotiable'}
+                    </p>
                   </div>
 
                   <span className="text-xs font-bold px-2.5 py-1 rounded-lg" style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-accent-text)' }}>
@@ -198,50 +239,15 @@ export default function JobsPage() {
                     Applicants
                   </button>
                   {permissions.manageJobs && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          saveJob({ ...job, status: job.status === 'Active' ? 'Paused' : 'Active' })
-                        }
-                        className="p-1.5 rounded-lg border cursor-pointer"
-                        style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-secondary)' }}
-                        title={job.status === 'Active' ? 'Pause Job' : 'Activate Job'}
-                      >
-                        {job.status === 'Active' ? (
-                          <PauseCircle className="w-4 h-4" />
-                        ) : (
-                          <PlayCircle className="w-4 h-4" />
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEdit(job)}
-                        className="p-1.5 rounded-lg border cursor-pointer"
-                        style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-secondary)' }}
-                        title="Edit Job"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => deleteOrArchiveJob(job.id, true)}
-                        className="p-1.5 rounded-lg border cursor-pointer"
-                        style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-warning)' }}
-                        title="Archive Job"
-                      >
-                        <Archive className="w-4 h-4" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDelete(job)}
-                        className="p-1.5 rounded-lg border cursor-pointer"
-                        style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-danger)' }}
-                        title="Delete Job"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </>
+                    <button
+                      type="button"
+                      onClick={() => openEdit(job)}
+                      className="p-1.5 rounded-lg border cursor-pointer"
+                      style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-secondary)' }}
+                      title="Edit Job"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
                   )}
                 </div>
               </div>
@@ -322,26 +328,79 @@ export default function JobsPage() {
               />
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-bold mb-1">Min Experience (yrs)</label>
-              <input
-                type="number"
-                min={0}
-                value={editingJob.experienceMin}
-                onChange={(e) => setEditingJob({ ...editingJob, experienceMin: e.target.value })}
-                className="w-full px-3 py-2 lwd-input"
-              />
+              <label className="block font-bold mb-1">Experience (Years)</label>
+              <div className="relative flex items-center lwd-input overflow-hidden">
+                <input
+                  type="number"
+                  min={0}
+                  max={50}
+                  required
+                  value={editingJob.experience}
+                  onChange={(e) => setEditingJob({ ...editingJob, experience: e.target.value })}
+                  placeholder="2"
+                  className="w-full pl-3 pr-14 py-2 bg-transparent focus:outline-none lwd-no-spinner"
+                />
+                <span className="text-[11px] font-semibold mr-2 select-none" style={{ color: 'var(--lwd-text-muted)' }}>
+                  yrs
+                </span>
+                <div
+                  className="flex flex-col border-l self-stretch"
+                  style={{ borderColor: 'var(--lwd-border)' }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => stepExperience(1)}
+                    className="flex-1 px-2 flex items-center justify-center hover:opacity-75 cursor-pointer border-b"
+                    style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-primary)' }}
+                    aria-label="Increase experience"
+                    title="Increase experience"
+                  >
+                    <svg width="9" height="6" viewBox="0 0 9 6" fill="currentColor" aria-hidden="true">
+                      <path d="M4.5 0L9 6H0L4.5 0Z" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => stepExperience(-1)}
+                    className="flex-1 px-2 flex items-center justify-center hover:opacity-75 cursor-pointer"
+                    style={{ color: 'var(--lwd-primary)' }}
+                    aria-label="Decrease experience"
+                    title="Decrease experience"
+                  >
+                    <svg width="9" height="6" viewBox="0 0 9 6" fill="currentColor" aria-hidden="true">
+                      <path d="M4.5 6L0 0H9L4.5 6Z" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
             </div>
             <div>
-              <label className="block font-bold mb-1">Max Experience (yrs)</label>
-              <input
-                type="number"
-                min={0}
-                value={editingJob.experienceMax}
-                onChange={(e) => setEditingJob({ ...editingJob, experienceMax: e.target.value })}
-                className="w-full px-3 py-2 lwd-input"
-              />
+              <label className="block font-bold mb-1">Notice Period</label>
+              <select
+                value={editingJob.noticePeriod}
+                onChange={(e) => setEditingJob({ ...editingJob, noticePeriod: e.target.value })}
+                className="w-full px-2.5 py-2 lwd-input"
+              >
+                <option>Immediate Joiner</option>
+                <option>Up to 15 Days (LWD)</option>
+                <option>Up to 30 Days</option>
+                <option>Up to 60 Days</option>
+                <option>Any Notice Period</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-bold mb-1">Negotiation</label>
+              <select
+                value={editingJob.negotiation}
+                onChange={(e) => setEditingJob({ ...editingJob, negotiation: e.target.value })}
+                className="w-full px-2.5 py-2 lwd-input"
+              >
+                <option>Negotiable</option>
+                <option>Notice Buyout Available</option>
+                <option>Fixed / Non-Negotiable</option>
+              </select>
             </div>
           </div>
           <div>
@@ -378,16 +437,6 @@ export default function JobsPage() {
           </div>
         </form>
       </Modal>
-
-      <ConfirmDialog
-        open={Boolean(confirmDelete)}
-        onClose={() => setConfirmDelete(null)}
-        onConfirm={() => deleteOrArchiveJob(confirmDelete.id, false)}
-        title="Delete Job Posting?"
-        message={`Are you sure you want to permanently delete "${confirmDelete?.title}"?`}
-        confirmLabel="Delete Job"
-        danger
-      />
     </div>
   );
 }

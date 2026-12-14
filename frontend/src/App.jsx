@@ -18,6 +18,7 @@ import ApplicationsPage from './pages/ApplicationsPage';
 import CompanyProfilePage from './pages/CompanyProfilePage';
 import ContactActivityPage from './pages/ContactActivityPage';
 import PlansCreditsPage from './pages/PlansCreditsPage';
+import NotificationsPage from './pages/NotificationsPage';
 import SettingsPage from './pages/SettingsPage';
 
 function ProtectedRoute({ children }) {
@@ -60,6 +61,7 @@ export default function App() {
                 <Route path="company" element={<CompanyProfilePage />} />
                 <Route path="contacts" element={<ContactActivityPage />} />
                 <Route path="plans" element={<PlansCreditsPage />} />
+                <Route path="notifications" element={<NotificationsPage />} />
                 <Route path="settings" element={<SettingsPage />} />
               </Route>
 

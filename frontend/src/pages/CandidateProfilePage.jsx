@@ -72,43 +72,53 @@ export default function CandidateProfilePage() {
       </button>
 
       {/* Top Profile Overview Card */}
-      <div className="lwd-card p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+      <div className="lwd-card p-6 lg:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 lwd-hero-orb" style={{ background: 'var(--lwd-hero-bg)', color: 'var(--lwd-hero-text)' }}>
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           <div
-            className="w-20 h-20 rounded-2xl flex items-center justify-center text-2xl font-extrabold text-white shrink-0 shadow-lg"
+            className="w-20 h-20 rounded-full flex items-center justify-center text-2xl font-extrabold text-white shrink-0 shadow-lg ring-4 ring-white/25"
             style={{ backgroundColor: candidate.avatarColor }}
           >
             {candidate.initials}
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+              <h1 className="text-2xl font-extrabold font-display">
                 {candidate.name}
               </h1>
               {candidate.verified && (
-                <BadgeCheck className="w-5 h-5" style={{ color: 'var(--lwd-primary)' }} />
+                <BadgeCheck className="w-5 h-5" style={{ color: 'var(--lwd-hero-accent)' }} />
               )}
               <span
-                className="text-xs font-mono-code font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1"
-                style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-accent-text)' }}
+                className="text-xs font-mono-code font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 border"
+                style={{
+                  backgroundColor: 'var(--lwd-hero-badge-bg)',
+                  borderColor: 'var(--lwd-hero-badge-border)',
+                  color: 'var(--lwd-hero-accent)',
+                }}
               >
                 <RefreshCw className="w-3 h-3" /> {candidate.job360CandidateId}
               </span>
+              <span
+                className="text-xs font-bold px-2.5 py-0.5 rounded-full"
+                style={{ backgroundColor: 'var(--lwd-success-soft)', color: 'var(--lwd-success)' }}
+              >
+                {candidate.matchScore}% Match
+              </span>
             </div>
-            <p className="text-sm font-semibold mt-0.5" style={{ color: 'var(--lwd-text-secondary)' }}>
+            <p className="text-sm font-semibold mt-1" style={{ color: 'var(--lwd-hero-subtext)' }}>
               {candidate.designation} • {candidate.currentCompany}
             </p>
-            <div className="flex flex-wrap items-center gap-4 mt-2 text-xs" style={{ color: 'var(--lwd-text-muted)' }}>
+            <div className="flex flex-wrap items-center gap-4 mt-2 text-xs" style={{ color: 'var(--lwd-hero-subtext)' }}>
               <span className="inline-flex items-center gap-1">
                 <Briefcase className="w-3.5 h-3.5" /> {candidate.experienceYears} Years
               </span>
               <span className="inline-flex items-center gap-1">
                 <MapPin className="w-3.5 h-3.5" /> {candidate.location}
               </span>
-              <span className="inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--lwd-text)' }}>
+              <span className="inline-flex items-center gap-1 font-bold" style={{ color: 'var(--lwd-hero-text)' }}>
                 <IndianRupee className="w-3.5 h-3.5" /> Expected: {candidate.salaryDisplay}
               </span>
-              <span className="inline-flex items-center gap-1" style={{ color: 'var(--lwd-success)' }}>
+              <span className="inline-flex items-center gap-1 font-semibold" style={{ color: 'var(--lwd-success)' }}>
                 <Clock className="w-3.5 h-3.5" /> {candidate.availability}
               </span>
             </div>
@@ -120,8 +130,7 @@ export default function CandidateProfilePage() {
           <button
             type="button"
             onClick={() => setResumeOpen(true)}
-            className="px-4 py-2.5 text-xs font-semibold rounded-xl border flex items-center gap-1.5 cursor-pointer"
-            style={{ borderColor: 'var(--lwd-border-strong)', color: 'var(--lwd-text)' }}
+            className="px-4 py-2.5 text-xs font-semibold lwd-btn-secondary flex items-center gap-1.5 cursor-pointer"
           >
             <FileText className="w-4 h-4" /> Resume Preview
           </button>
@@ -165,18 +174,28 @@ export default function CandidateProfilePage() {
             <h2 className="text-base font-bold font-display mb-4" style={{ color: 'var(--lwd-text)' }}>
               Employment History
             </h2>
-            <div className="space-y-4">
+            <div className="relative pl-5 space-y-4 before:content-[''] before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-[var(--lwd-border-strong)]">
               {candidate.employmentHistory.map((item, idx) => (
                 <div
                   key={idx}
-                  className="p-4 rounded-xl border"
+                  className="relative p-4 rounded-xl border"
                   style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)' }}
                 >
+                  <span
+                    className="absolute -left-[19px] top-5 w-3 h-3 rounded-full border-2"
+                    style={{
+                      backgroundColor: idx === 0 ? 'var(--lwd-primary)' : 'var(--lwd-surface)',
+                      borderColor: 'var(--lwd-primary)',
+                    }}
+                  />
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-bold" style={{ color: 'var(--lwd-text)' }}>
                       {item.title}
                     </p>
-                    <span className="text-xs font-semibold" style={{ color: 'var(--lwd-primary)' }}>
+                    <span
+                      className="text-[11px] font-bold px-2.5 py-0.5 rounded-full"
+                      style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-accent-text)' }}
+                    >
                       {item.period}
                     </span>
                   </div>

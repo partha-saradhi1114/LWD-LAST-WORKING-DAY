@@ -171,7 +171,7 @@ export default function SettingsPage() {
               </thead>
               <tbody>
                 {teamUsers.map((u) => (
-                  <tr key={u.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--lwd-border)' }}>
+                  <tr key={u.id} className="lwd-table-row border-b last:border-b-0" style={{ borderColor: 'var(--lwd-border)' }}>
                     <td className="py-2.5 pr-4 font-bold">{u.name}</td>
                     <td className="py-2.5 pr-4 font-mono-code">{u.email}</td>
                     <td className="py-2.5 pr-4">
@@ -181,6 +181,45 @@ export default function SettingsPage() {
                     </td>
                     <td className="py-2.5 pr-4">{u.department}</td>
                     <td className="py-2.5">{u.status}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Role Permission Matrix */}
+          <div className="lwd-card p-5 overflow-x-auto">
+            <h3 className="text-sm font-bold font-display mb-3" style={{ color: 'var(--lwd-text)' }}>
+              RBAC Role Permission Matrix
+            </h3>
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b" style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-muted)' }}>
+                  <th className="py-2 pr-4">Role</th>
+                  <th className="py-2 pr-3">Candidates</th>
+                  <th className="py-2 pr-3">Resumes</th>
+                  <th className="py-2 pr-3">Unlock Contacts</th>
+                  <th className="py-2 pr-3">Jobs</th>
+                  <th className="py-2 pr-3">Billing</th>
+                  <th className="py-2">Job360 API</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.values(ROLE_PERMISSIONS).map((rp) => (
+                  <tr key={rp.label} className="lwd-table-row border-b last:border-b-0" style={{ borderColor: 'var(--lwd-border)' }}>
+                    <td className="py-2.5 pr-4 font-bold">{rp.label}</td>
+                    {[
+                      rp.viewCandidates,
+                      rp.viewResumes,
+                      rp.unlockContacts,
+                      rp.manageJobs,
+                      rp.manageBilling,
+                      rp.manageJob360Api,
+                    ].map((allowed, idx) => (
+                      <td key={idx} className="py-2.5 pr-3 font-bold" style={{ color: allowed ? 'var(--lwd-success)' : 'var(--lwd-text-muted)' }}>
+                        {allowed ? 'Allowed' : '—'}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>

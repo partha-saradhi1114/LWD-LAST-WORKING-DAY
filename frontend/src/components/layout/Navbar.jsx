@@ -25,6 +25,7 @@ const ROUTE_LABELS = {
   '/company': 'Company Profile',
   '/contacts': 'Contact Activity',
   '/plans': 'Plans & Credits',
+  '/notifications': 'Notifications',
   '/settings': 'Settings',
 };
 
@@ -135,7 +136,7 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
         <button
           type="button"
           onClick={() => navigate('/settings')}
-          className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer"
+          className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border cursor-pointer transition hover:opacity-85"
           style={{
             backgroundColor: job360Config.connected ? 'var(--lwd-success-soft)' : 'var(--lwd-warning-soft)',
             borderColor: 'var(--lwd-border)',
@@ -143,6 +144,12 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
           }}
           title="Job360 Integration Status"
         >
+          <span
+            className="w-2 h-2 rounded-full"
+            style={{
+              backgroundColor: job360Config.connected ? 'var(--lwd-success)' : 'var(--lwd-warning)',
+            }}
+          />
           <RefreshCw className="w-3 h-3" />
           {job360Config.connected ? 'Job360 Live' : 'Job360 Sandbox'}
         </button>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Send, Clock, ChevronRight } from 'lucide-react';
+import { Send, Clock, ChevronRight, Columns3, LayoutList } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import EmptyState from '../components/common/EmptyState';
 
@@ -14,6 +14,8 @@ const PIPELINE_STAGES = [
   'Rejected',
 ];
 
+const KANBAN_COLUMNS = ['Applied', 'Screening', 'Technical Interview', 'HR Round', 'Offer', 'Hired'];
+
 export default function ApplicationsPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -22,10 +24,11 @@ export default function ApplicationsPage() {
   const { applications, candidates, jobs, updateApplicationStage } = useWorkspace();
   const [jobFilter, setJobFilter] = useState(initialJobId);
   const [stageFilter, setStageFilter] = useState('All');
+  const [viewMode, setViewMode] = useState('list'); // 'list' | 'kanban'
 
   const filtered = applications.filter((app) => {
     if (jobFilter && app.jobId !== jobFilter) return false;
-    if (stageFilter !== 'All' && app.stage !== stageFilter) return false;
+    if (viewMode === 'list' && stageFilter !== 'All' && app.stage !== stageFilter) return false;
     return true;
   });
 
@@ -41,47 +44,153 @@ export default function ApplicationsPage() {
           </p>
         </div>
 
-        <select
-          value={jobFilter}
-          onChange={(e) => setJobFilter(e.target.value)}
-          className="px-3 py-2 text-xs font-semibold lwd-input"
-        >
-          <option value="">All Job Postings</option>
-          {jobs.map((j) => (
-            <option key={j.id} value={j.id}>
-              {j.title}
-            </option>
-          ))}
-        </select>
-      </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <select
+            value={jobFilter}
+            onChange={(e) => setJobFilter(e.target.value)}
+            className="px-3 py-2 text-xs font-semibold lwd-input"
+          >
+            <option value="">All Job Postings</option>
+            {jobs.map((j) => (
+              <option key={j.id} value={j.id}>
+                {j.title}
+              </option>
+            ))}
+          </select>
 
-      {/* Stage Filter Chips */}
-      <div className="flex flex-wrap gap-1.5">
-        {['All', ...PIPELINE_STAGES].map((st) => {
-          const active = stageFilter === st;
-          const count =
-            st === 'All'
-              ? applications.length
-              : applications.filter((a) => a.stage === st).length;
-          return (
+          <div
+            className="flex items-center rounded-xl border p-0.5"
+            style={{ borderColor: 'var(--lwd-border)', backgroundColor: 'var(--lwd-surface)' }}
+          >
             <button
-              key={st}
               type="button"
-              onClick={() => setStageFilter(st)}
-              className="px-3 py-1.5 text-xs font-bold rounded-full border cursor-pointer"
+              onClick={() => setViewMode('list')}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
               style={{
-                backgroundColor: active ? 'var(--lwd-primary)' : 'var(--lwd-surface)',
-                borderColor: active ? 'var(--lwd-primary)' : 'var(--lwd-border)',
-                color: active ? '#fff' : 'var(--lwd-text-secondary)',
+                backgroundColor: viewMode === 'list' ? 'var(--lwd-primary)' : 'transparent',
+                color: viewMode === 'list' ? '#fff' : 'var(--lwd-text-muted)',
               }}
             >
-              {st} ({count})
+              <LayoutList className="w-3.5 h-3.5" /> List
             </button>
-          );
-        })}
+            <button
+              type="button"
+              onClick={() => setViewMode('kanban')}
+              className="px-2.5 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1 cursor-pointer"
+              style={{
+                backgroundColor: viewMode === 'kanban' ? 'var(--lwd-primary)' : 'transparent',
+                color: viewMode === 'kanban' ? '#fff' : 'var(--lwd-text-muted)',
+              }}
+            >
+              <Columns3 className="w-3.5 h-3.5" /> Board
+            </button>
+          </div>
+        </div>
       </div>
 
-      {filtered.length === 0 ? (
+      {/* Stage Filter Chips (List Mode) */}
+      {viewMode === 'list' && (
+        <div className="flex flex-wrap gap-1.5">
+          {['All', ...PIPELINE_STAGES].map((st) => {
+            const active = stageFilter === st;
+            const count =
+              st === 'All'
+                ? applications.length
+                : applications.filter((a) => a.stage === st).length;
+            return (
+              <button
+                key={st}
+                type="button"
+                onClick={() => setStageFilter(st)}
+                className="px-3 py-1.5 text-xs font-bold rounded-full border cursor-pointer transition"
+                style={{
+                  backgroundColor: active ? 'var(--lwd-primary)' : 'var(--lwd-surface)',
+                  borderColor: active ? 'var(--lwd-primary)' : 'var(--lwd-border)',
+                  color: active ? '#fff' : 'var(--lwd-text-secondary)',
+                }}
+              >
+                {st} ({count})
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {viewMode === 'kanban' ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-3 items-start">
+          {KANBAN_COLUMNS.map((colStage) => {
+            const colItems = filtered.filter((a) => a.stage === colStage);
+            return (
+              <div
+                key={colStage}
+                className="lwd-card p-3 space-y-2.5 min-h-[260px]"
+                style={{ backgroundColor: 'var(--lwd-surface-muted)' }}
+              >
+                <div className="flex items-center justify-between pb-2 border-b" style={{ borderColor: 'var(--lwd-border)' }}>
+                  <span className="text-xs font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+                    {colStage}
+                  </span>
+                  <span
+                    className="text-[10px] font-bold px-2 py-0.5 rounded-full font-mono-code"
+                    style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-accent-text)' }}
+                  >
+                    {colItems.length}
+                  </span>
+                </div>
+
+                {colItems.length === 0 ? (
+                  <p className="text-[11px] py-6 text-center" style={{ color: 'var(--lwd-text-muted)' }}>
+                    No candidates
+                  </p>
+                ) : (
+                  colItems.map((app) => {
+                    const cand = candidates.find((c) => c.id === app.candidateId);
+                    const job = jobs.find((j) => j.id === app.jobId);
+                    if (!cand || !job) return null;
+
+                    return (
+                      <div key={app.id} className="lwd-card p-3 space-y-2">
+                        <div className="flex items-center gap-2">
+                          <div
+                            className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-extrabold text-white shrink-0"
+                            style={{ backgroundColor: cand.avatarColor }}
+                          >
+                            {cand.initials}
+                          </div>
+                          <div className="min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/candidates/${cand.id}`)}
+                              className="text-xs font-bold truncate block hover:underline cursor-pointer"
+                              style={{ color: 'var(--lwd-text)' }}
+                            >
+                              {cand.name}
+                            </button>
+                            <p className="text-[10px] truncate" style={{ color: 'var(--lwd-text-muted)' }}>
+                              {job.title}
+                            </p>
+                          </div>
+                        </div>
+                        <select
+                          value={app.stage}
+                          onChange={(e) => updateApplicationStage(app.id, e.target.value)}
+                          className="w-full px-2 py-1 text-[11px] font-semibold lwd-input"
+                        >
+                          {PIPELINE_STAGES.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : filtered.length === 0 ? (
         <EmptyState
           icon={Send}
           title="No applications match this filter"
@@ -95,11 +204,11 @@ export default function ApplicationsPage() {
             if (!cand || !job) return null;
 
             return (
-              <div key={app.id} className="lwd-card p-5 space-y-4">
+              <div key={app.id} className="lwd-card lwd-card-hover p-5 space-y-4">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <div
-                      className="w-12 h-12 rounded-xl flex items-center justify-center font-extrabold text-white shrink-0"
+                      className="w-12 h-12 rounded-full flex items-center justify-center font-extrabold text-white shrink-0"
                       style={{ backgroundColor: cand.avatarColor }}
                     >
                       {cand.initials}
