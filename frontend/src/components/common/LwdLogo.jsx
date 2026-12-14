@@ -22,16 +22,10 @@ export default function LwdLogo({
       {showText && (
         <div className="leading-tight text-left">
           <span
-            className="text-lg font-extrabold font-display tracking-tight block"
+            className="text-xl font-extrabold font-display tracking-tight block"
             style={{ color: onDark ? '#ffffff' : 'var(--lwd-text)' }}
           >
             LWD
-          </span>
-          <span
-            className="text-[11px] font-medium block -mt-0.5"
-            style={{ color: onDark ? 'var(--lwd-sidebar-text-muted)' : 'var(--lwd-text-muted)' }}
-          >
-            Last Working Day
           </span>
         </div>
       )}

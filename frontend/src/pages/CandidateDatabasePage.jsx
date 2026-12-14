@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'react';
+import { useMemo, useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search,
@@ -12,6 +12,7 @@ import {
   Sparkles,
   ArrowRight,
   UserSearch,
+  X,
 } from 'lucide-react';
 import StatSparkCard from '../components/common/StatSparkCard';
 import Pagination from '../components/common/Pagination';
@@ -61,6 +62,9 @@ export default function CandidateDatabasePage() {
     ...INITIAL_FILTERS,
     query: searchParams.get('q') || '',
   }));
+  const [searchDraft, setSearchDraft] = useState(() => searchParams.get('q') || '');
+  const [locationDraft, setLocationDraft] = useState('');
+  const resultsRef = useRef(null);
   const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'all');
   const [sortBy, setSortBy] = useState('relevant');
   const [viewMode, setViewMode] = useState('list');
@@ -74,10 +78,15 @@ export default function CandidateDatabasePage() {
   useEffect(() => {
     const q = searchParams.get('q');
     if (q !== null) {
+      setSearchDraft(q);
       setFilters((p) => ({ ...p, query: q }));
       setPage(1);
     }
   }, [searchParams]);
+
+  useEffect(() => {
+    setLocationDraft(filters.location);
+  }, [filters.location]);
 
   const counts = useMemo(() => {
     return {
@@ -215,9 +224,22 @@ export default function CandidateDatabasePage() {
   const paginatedCandidates = filteredCandidates.slice((page - 1) * pageSize, page * pageSize);
 
   const handleReset = () => {
+    setSearchDraft('');
+    setLocationDraft('');
     setFilters(INITIAL_FILTERS);
     setActiveTab('all');
     setPage(1);
+  };
+
+  const handleHeroSearch = (e) => {
+    e.preventDefault();
+    setFilters((p) => ({
+      ...p,
+      query: searchDraft.trim(),
+      location: locationDraft,
+    }));
+    setPage(1);
+    resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   const handleOpenProfile = (id) => {
@@ -237,7 +259,7 @@ export default function CandidateDatabasePage() {
     <div className="space-y-5">
       {/* Hero Banner with Unified Search Bar (matching reference image architecture) */}
       <section
-        className="p-6 lg:p-7 rounded-2xl relative overflow-hidden border"
+        className="p-6 lg:p-7 rounded-2xl lwd-hero-orb border"
         style={{
           background: 'var(--lwd-hero-bg)',
           color: 'var(--lwd-hero-text)',
@@ -270,10 +292,7 @@ export default function CandidateDatabasePage() {
 
         {/* Unified Search Input Bar */}
         <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            setPage(1);
-          }}
+          onSubmit={handleHeroSearch}
           className="p-2 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center gap-2 shadow-xl"
           style={{ backgroundColor: 'var(--lwd-surface)' }}
         >
@@ -281,15 +300,27 @@ export default function CandidateDatabasePage() {
             <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--lwd-text-muted)' }} />
             <input
               type="text"
-              value={filters.query}
-              onChange={(e) => {
-                setFilters((p) => ({ ...p, query: e.target.value }));
-                setPage(1);
-              }}
+              value={searchDraft}
+              onChange={(e) => setSearchDraft(e.target.value)}
               placeholder="Search by name, skills, designation, company, or Job360 ID (e.g. React, Ananya, Hyderabad)"
               className="w-full text-xs sm:text-sm bg-transparent focus:outline-none"
               style={{ color: 'var(--lwd-text)' }}
             />
+            {searchDraft && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchDraft('');
+                  setFilters((p) => ({ ...p, query: '' }));
+                  setPage(1);
+                }}
+                className="p-1 rounded-full hover:opacity-75 cursor-pointer"
+                style={{ color: 'var(--lwd-text-muted)' }}
+                aria-label="Clear search query"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
 
           <div
@@ -300,11 +331,8 @@ export default function CandidateDatabasePage() {
           <div className="flex items-center gap-2 px-3 py-1.5 md:w-52">
             <MapPin className="w-4 h-4 shrink-0" style={{ color: 'var(--lwd-primary)' }} />
             <select
-              value={filters.location}
-              onChange={(e) => {
-                setFilters((p) => ({ ...p, location: e.target.value }));
-                setPage(1);
-              }}
+              value={locationDraft}
+              onChange={(e) => setLocationDraft(e.target.value)}
               className="w-full text-xs sm:text-sm bg-transparent focus:outline-none font-semibold"
               style={{ color: 'var(--lwd-text)' }}
             >
@@ -380,7 +408,29 @@ export default function CandidateDatabasePage() {
           />
         </div>
 
-        <div className="lg:col-span-8 xl:col-span-9 space-y-4">
+        <div ref={resultsRef} className="lg:col-span-8 xl:col-span-9 space-y-4">
+          {(filters.query || filters.location) && (
+            <div
+              className="lwd-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+              style={{ backgroundColor: 'var(--lwd-accent-soft)', borderColor: 'var(--lwd-border-strong)' }}
+            >
+              <span className="font-semibold" style={{ color: 'var(--lwd-accent-text)' }}>
+                Showing <strong>{filteredCandidates.length}</strong> candidate
+                {filteredCandidates.length === 1 ? '' : 's'}
+                {filters.query ? ` matching "${filters.query}"` : ''}
+                {filters.location ? ` in ${filters.location} (current or preferred)` : ''}
+              </span>
+              <button
+                type="button"
+                onClick={handleReset}
+                className="font-bold hover:underline cursor-pointer"
+                style={{ color: 'var(--lwd-primary)' }}
+              >
+                Clear Search
+              </button>
+            </div>
+          )}
+
           {/* Tabs + Sort + View Mode Bar */}
           <div className="lwd-card px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-1.5">

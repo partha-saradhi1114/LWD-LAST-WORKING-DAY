@@ -15,8 +15,6 @@ import {
 } from 'lucide-react';
 import {
   ResponsiveContainer,
-  AreaChart,
-  Area,
   BarChart,
   Bar,
   PieChart,
@@ -31,7 +29,33 @@ import StatSparkCard from '../components/common/StatSparkCard';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { DASHBOARD_ANALYTICS } from '../data/previewData';
 
-const PIE_COLORS = ['var(--lwd-chart-1)', 'var(--lwd-chart-2)', 'var(--lwd-chart-3)', 'var(--lwd-chart-4)'];
+const PIE_COLORS = ['#155EEF', '#0EA5E9', '#38BDF8', '#10B981'];
+const PIE_DEPTH_COLORS = ['#0B3B9E', '#0369A1', '#0284C7', '#047857'];
+const DONUT_DEPTH_OFFSETS = ['57%', '55%', '53%', '51%', '49%'];
+
+function Bar3DShape({ x = 0, y = 0, width = 0, height = 0, frontColor, topColor, sideColor }) {
+  if (height <= 0 || width <= 0) return null;
+  const depth = Math.min(7, Math.max(4, Math.round(width * 0.35)));
+  const frontPath = `M${x},${y} L${x + width},${y} L${x + width},${y + height} L${x},${y + height} Z`;
+  const topPath = `M${x},${y} L${x + depth},${y - depth} L${x + width + depth},${y - depth} L${x + width},${y} Z`;
+  const sidePath = `M${x + width},${y} L${x + width + depth},${y - depth} L${x + width + depth},${y + height - depth} L${x + width},${y + height} Z`;
+
+  return (
+    <g>
+      <path d={sidePath} fill={sideColor} />
+      <path d={topPath} fill={topColor} />
+      <path d={frontPath} fill={frontColor} />
+      <line
+        x1={x}
+        y1={y}
+        x2={x + width}
+        y2={y}
+        stroke="rgba(255,255,255,0.45)"
+        strokeWidth={1}
+      />
+    </g>
+  );
+}
 
 export default function DashboardPage() {
   const navigate = useNavigate();
@@ -58,7 +82,7 @@ export default function DashboardPage() {
     <div className="space-y-6">
       {/* Header Banner */}
       <div
-        className="p-6 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative overflow-hidden border"
+        className="p-6 lg:p-7 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4 lwd-hero-orb border"
         style={{
           background: 'var(--lwd-hero-bg)',
           color: 'var(--lwd-hero-text)',
@@ -212,19 +236,20 @@ export default function DashboardPage() {
 
       {/* Main Analytics Charts Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-        {/* Hiring Activity & Discovery Velocity */}
-        <div className="xl:col-span-2 lwd-card p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+        {/* Hiring Activity & Discovery Velocity (3D Bar Graph) */}
+        <div className="xl:col-span-2 lwd-card p-5 flex flex-col justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
-                Hiring Activity & Discovery Funnel
+                Hiring Activity & Discovery Funnel (3D)
               </h2>
-              <p className="text-xs" style={{ color: 'var(--lwd-text-muted)' }}>
-                Weekly profile views, shortlists, and scheduled interviews
+              <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
+                3D weekly profile views (left axis) vs shortlists & interviews (right axis)
               </p>
             </div>
+
             <span
-              className="text-[11px] font-semibold px-2.5 py-1 rounded-full flex items-center gap-1"
+              className="text-[11px] font-semibold px-2.5 py-1 rounded-full inline-flex items-center gap-1"
               style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-accent-text)' }}
             >
               <TrendingUp className="w-3.5 h-3.5" /> +24% Velocity
@@ -233,21 +258,13 @@ export default function DashboardPage() {
 
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={DASHBOARD_ANALYTICS.hiringVelocity}>
-                <defs>
-                  <linearGradient id="dashViews" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--lwd-chart-1)" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="var(--lwd-chart-1)" stopOpacity={0} />
-                  </linearGradient>
-                  <linearGradient id="dashShortlists" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="var(--lwd-chart-2)" stopOpacity={0.35} />
-                    <stop offset="95%" stopColor="var(--lwd-chart-2)" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--lwd-border)" />
-                <XAxis dataKey="week" stroke="var(--lwd-text-muted)" fontSize={11} />
-                <YAxis stroke="var(--lwd-text-muted)" fontSize={11} />
+              <BarChart data={DASHBOARD_ANALYTICS.hiringVelocity} barGap={8} margin={{ top: 16, right: 12, left: 0, bottom: 4 }}>
+                <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--lwd-border)" />
+                <XAxis dataKey="week" axisLine={false} tickLine={false} stroke="var(--lwd-text-muted)" fontSize={11} />
+                <YAxis yAxisId="left" axisLine={false} tickLine={false} stroke="var(--lwd-text-muted)" fontSize={11} />
+                <YAxis yAxisId="right" orientation="right" axisLine={false} tickLine={false} stroke="var(--lwd-text-muted)" fontSize={11} />
                 <Tooltip
+                  cursor={{ fill: 'var(--lwd-surface-muted)', opacity: 0.45 }}
                   contentStyle={{
                     backgroundColor: 'var(--lwd-surface-elevated)',
                     borderColor: 'var(--lwd-border)',
@@ -256,80 +273,188 @@ export default function DashboardPage() {
                     fontSize: 12,
                   }}
                 />
-                <Area
-                  type="monotone"
+                <Bar
+                  yAxisId="left"
                   dataKey="views"
                   name="Profile Views"
-                  stroke="var(--lwd-chart-1)"
-                  strokeWidth={2.5}
-                  fill="url(#dashViews)"
+                  fill="#155EEF"
+                  barSize={16}
+                  shape={(props) => (
+                    <Bar3DShape
+                      {...props}
+                      frontColor="#155EEF"
+                      topColor="#60A5FA"
+                      sideColor="#0B3B9E"
+                    />
+                  )}
                 />
-                <Area
-                  type="monotone"
+                <Bar
+                  yAxisId="right"
                   dataKey="shortlists"
                   name="Shortlists"
-                  stroke="var(--lwd-chart-2)"
-                  strokeWidth={2.5}
-                  fill="url(#dashShortlists)"
+                  fill="#0EA5E9"
+                  barSize={16}
+                  shape={(props) => (
+                    <Bar3DShape
+                      {...props}
+                      frontColor="#0EA5E9"
+                      topColor="#7DD3FC"
+                      sideColor="#0369A1"
+                    />
+                  )}
                 />
-              </AreaChart>
+                <Bar
+                  yAxisId="right"
+                  dataKey="interviews"
+                  name="Interviews"
+                  fill="#10B981"
+                  barSize={16}
+                  shape={(props) => (
+                    <Bar3DShape
+                      {...props}
+                      frontColor="#10B981"
+                      topColor="#6EE7B7"
+                      sideColor="#047857"
+                    />
+                  )}
+                />
+              </BarChart>
             </ResponsiveContainer>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 pt-3 mt-2 border-t text-[11px]" style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-secondary)' }}>
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#155EEF' }} />
+              Profile Views
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#0EA5E9' }} />
+              Shortlists
+            </span>
+            <span className="inline-flex items-center gap-1.5 font-semibold">
+              <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#10B981' }} />
+              Interviews
+            </span>
           </div>
         </div>
 
-        {/* Notice / LWD Availability Breakdown */}
+        {/* Notice / LWD Availability Breakdown (3D Donut + Donut Symbol) */}
         <div className="lwd-card p-5 flex flex-col justify-between">
-          <div>
-            <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
-              Candidate LWD Readiness
-            </h2>
-            <p className="text-xs" style={{ color: 'var(--lwd-text-muted)' }}>
-              Notice period distribution across synced Job360 pool
-            </p>
-          </div>
-
-          <div className="h-48 my-2">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={DASHBOARD_ANALYTICS.discoveryBreakdown}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={45}
-                  outerRadius={74}
-                  paddingAngle={4}
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-base font-bold font-display flex items-center gap-2" style={{ color: 'var(--lwd-text)' }}>
+                <span
+                  className="w-6 h-6 rounded-lg inline-flex items-center justify-center"
+                  style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-primary)' }}
+                  title="Donut Chart"
                 >
-                  {DASHBOARD_ANALYTICS.discoveryBreakdown.map((entry, idx) => (
-                    <Cell key={entry.name} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'var(--lwd-surface-elevated)',
-                    borderColor: 'var(--lwd-border)',
-                    borderRadius: 10,
-                    fontSize: 12,
-                  }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
+                    <circle cx="12" cy="12" r="8" strokeOpacity="0.28" />
+                    <path d="M12 4a8 8 0 0 1 8 8" strokeLinecap="round" />
+                    <path d="M19.5 15a8 8 0 0 1-11 4" strokeLinecap="round" stroke="#0EA5E9" />
+                  </svg>
+                </span>
+                Candidate LWD Readiness (3D)
+              </h2>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
+                3D notice period distribution across synced Job360 pool
+              </p>
+            </div>
           </div>
 
-          <div className="space-y-1.5">
-            {DASHBOARD_ANALYTICS.discoveryBreakdown.map((item, idx) => (
-              <div key={item.name} className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-2" style={{ color: 'var(--lwd-text-secondary)' }}>
-                  <span
-                    className="w-2.5 h-2.5 rounded-full"
-                    style={{ backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }}
+          <div
+            className="h-48 my-1 relative"
+            style={{
+              perspective: '700px',
+              filter: 'drop-shadow(0 14px 16px rgba(10, 30, 74, 0.22))',
+            }}
+          >
+            <div className="w-full h-full" style={{ transform: 'rotateX(34deg)' }}>
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  {/* Multi-layer 3D extruded wall thickness per slice */}
+                  {DONUT_DEPTH_OFFSETS.map((cyOffset) => (
+                    <Pie
+                      key={cyOffset}
+                      data={DASHBOARD_ANALYTICS.discoveryBreakdown}
+                      dataKey="value"
+                      nameKey="name"
+                      cx="50%"
+                      cy={cyOffset}
+                      innerRadius={52}
+                      outerRadius={78}
+                      paddingAngle={5}
+                      cornerRadius={8}
+                      stroke="none"
+                      isAnimationActive={false}
+                      tooltipType="none"
+                    >
+                      {DASHBOARD_ANALYTICS.discoveryBreakdown.map((entry, idx) => (
+                        <Cell key={`${cyOffset}-${entry.name}`} fill={PIE_DEPTH_COLORS[idx % PIE_DEPTH_COLORS.length]} />
+                      ))}
+                    </Pie>
+                  ))}
+
+                  {/* Bright 3D top face */}
+                  <Pie
+                    data={DASHBOARD_ANALYTICS.discoveryBreakdown}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="45%"
+                    innerRadius={52}
+                    outerRadius={78}
+                    paddingAngle={5}
+                    cornerRadius={8}
+                    stroke="rgba(255,255,255,0.45)"
+                    strokeWidth={1.5}
+                  >
+                    {DASHBOARD_ANALYTICS.discoveryBreakdown.map((entry, idx) => (
+                      <Cell key={entry.name} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--lwd-surface-elevated)',
+                      borderColor: 'var(--lwd-border)',
+                      borderRadius: 10,
+                      fontSize: 12,
+                    }}
                   />
-                  {item.name}
-                </span>
-                <span className="font-bold" style={{ color: 'var(--lwd-text)' }}>
-                  {item.value}%
-                </span>
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pb-2">
+              <span className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+                {candidates.length}
+              </span>
+              <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--lwd-text-muted)' }}>
+                Synced
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {DASHBOARD_ANALYTICS.discoveryBreakdown.map((item, idx) => (
+              <div key={item.name} className="space-y-1">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-2 font-medium" style={{ color: 'var(--lwd-text-secondary)' }}>
+                    <span
+                      className="w-2.5 h-2.5 rounded-full"
+                      style={{ backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }}
+                    />
+                    {item.name}
+                  </span>
+                  <span className="font-bold font-mono-code" style={{ color: 'var(--lwd-text)' }}>
+                    {item.value}%
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--lwd-surface-muted)' }}>
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${item.value}%`, backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }}
+                  />
+                </div>
               </div>
             ))}
           </div>
@@ -348,11 +473,25 @@ export default function DashboardPage() {
           </p>
           <div className="h-56">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={DASHBOARD_ANALYTICS.jobPerformance}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--lwd-border)" />
-                <XAxis dataKey="job" stroke="var(--lwd-text-muted)" fontSize={10} />
-                <YAxis stroke="var(--lwd-text-muted)" fontSize={11} />
+              <BarChart
+                data={DASHBOARD_ANALYTICS.jobPerformance}
+                layout="vertical"
+                margin={{ left: 6, right: 12 }}
+                barGap={4}
+              >
+                <CartesianGrid horizontal={false} strokeDasharray="3 3" stroke="var(--lwd-border)" />
+                <XAxis type="number" axisLine={false} tickLine={false} stroke="var(--lwd-text-muted)" fontSize={11} />
+                <YAxis
+                  type="category"
+                  dataKey="job"
+                  width={92}
+                  axisLine={false}
+                  tickLine={false}
+                  stroke="var(--lwd-text-secondary)"
+                  fontSize={11}
+                />
                 <Tooltip
+                  cursor={{ fill: 'var(--lwd-surface-muted)', opacity: 0.5 }}
                   contentStyle={{
                     backgroundColor: 'var(--lwd-surface-elevated)',
                     borderColor: 'var(--lwd-border)',
@@ -360,8 +499,8 @@ export default function DashboardPage() {
                     fontSize: 12,
                   }}
                 />
-                <Bar dataKey="applicants" name="Applicants" fill="var(--lwd-chart-1)" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="shortlisted" name="Shortlisted" fill="var(--lwd-chart-2)" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="applicants" name="Applicants" fill="var(--lwd-chart-1)" radius={[0, 8, 8, 0]} barSize={10} />
+                <Bar dataKey="shortlisted" name="Shortlisted" fill="var(--lwd-chart-4)" radius={[0, 8, 8, 0]} barSize={10} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -393,7 +532,7 @@ export default function DashboardPage() {
               <div
                 key={cand.id}
                 onClick={() => navigate(`/candidates/${cand.id}`)}
-                className="p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer hover:opacity-90 transition"
+                className="p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer hover:border-[var(--lwd-primary)] transition"
                 style={{
                   backgroundColor: 'var(--lwd-surface-muted)',
                   borderColor: 'var(--lwd-border)',
@@ -415,12 +554,20 @@ export default function DashboardPage() {
                     </p>
                   </div>
                 </div>
-                <span
-                  className="text-[11px] font-extrabold px-2 py-1 rounded-lg shrink-0"
-                  style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-accent-text)' }}
-                >
-                  {cand.matchScore}% Match
-                </span>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span
+                    className="text-[11px] font-extrabold px-2 py-0.5 rounded-full"
+                    style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-accent-text)' }}
+                  >
+                    {cand.matchScore}% Match
+                  </span>
+                  <div className="w-14 h-1 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--lwd-border)' }}>
+                    <div
+                      className="h-full rounded-full"
+                      style={{ width: `${cand.matchScore}%`, backgroundColor: 'var(--lwd-primary)' }}
+                    />
+                  </div>
+                </div>
               </div>
             ))}
           </div>

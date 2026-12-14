@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { FolderPlus, BookmarkCheck, Trash2, Eye, MessageSquarePlus } from 'lucide-react';
+import { FolderPlus, BookmarkCheck, Eye, MessageSquarePlus } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import EmptyState from '../components/common/EmptyState';
+import Modal from '../components/common/Modal';
 
 const SHORTLIST_STATUSES = ['Saved', 'Contacted', 'Interviewing', 'Finalist', 'On Hold'];
 
@@ -14,11 +15,13 @@ export default function ShortlistsPage() {
     shortlistFolders,
     createShortlistFolder,
     updateShortlistEntry,
-    toggleShortlist,
   } = useWorkspace();
 
   const [selectedFolder, setSelectedFolder] = useState('ALL');
   const [newFolder, setNewFolder] = useState('');
+  const [folderModalOpen, setFolderModalOpen] = useState(false);
+  const [modalFolderName, setModalFolderName] = useState('');
+  const [modalFolderDesc, setModalFolderDesc] = useState('');
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [noteDraft, setNoteDraft] = useState('');
 
@@ -26,11 +29,34 @@ export default function ShortlistsPage() {
     selectedFolder === 'ALL' ? true : s.folderId === selectedFolder
   );
 
-  const handleAddFolder = (e) => {
+  const handleAddFolder = async (e) => {
     e.preventDefault();
-    if (!newFolder.trim()) return;
-    createShortlistFolder(newFolder.trim(), 'Custom shortlist folder');
+    if (!newFolder.trim()) {
+      setModalFolderName('');
+      setModalFolderDesc('');
+      setFolderModalOpen(true);
+      return;
+    }
+    const created = await createShortlistFolder(newFolder.trim(), 'Custom shortlist folder');
+    if (created?.id) {
+      setSelectedFolder(created.id);
+    }
     setNewFolder('');
+  };
+
+  const handleModalCreateFolder = async (e) => {
+    e.preventDefault();
+    if (!modalFolderName.trim()) return;
+    const created = await createShortlistFolder(
+      modalFolderName.trim(),
+      modalFolderDesc.trim() || 'Custom shortlist folder'
+    );
+    if (created?.id) {
+      setSelectedFolder(created.id);
+    }
+    setFolderModalOpen(false);
+    setModalFolderName('');
+    setModalFolderDesc('');
   };
 
   return (
@@ -53,7 +79,10 @@ export default function ShortlistsPage() {
             placeholder="New shortlist folder name..."
             className="px-3 py-2 text-xs lwd-input"
           />
-          <button type="submit" className="px-3.5 py-2 text-xs font-bold lwd-btn-primary flex items-center gap-1.5 cursor-pointer">
+          <button
+            type="submit"
+            className="px-3.5 py-2 text-xs font-bold lwd-btn-primary flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
             <FolderPlus className="w-4 h-4" /> Create Folder
           </button>
         </form>
@@ -170,16 +199,6 @@ export default function ShortlistsPage() {
                       >
                         <Eye className="w-4 h-4" />
                       </button>
-
-                      <button
-                        type="button"
-                        onClick={() => toggleShortlist(cand.id)}
-                        className="p-2 rounded-lg border cursor-pointer"
-                        style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-danger)' }}
-                        title="Remove from Shortlist"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
                     </div>
                   </div>
 
@@ -241,6 +260,55 @@ export default function ShortlistsPage() {
           )}
         </div>
       </div>
+
+      {/* Create Folder Modal (when clicking Create Folder without inline text) */}
+      <Modal
+        open={folderModalOpen}
+        onClose={() => setFolderModalOpen(false)}
+        title="Create Shortlist Folder"
+        subtitle="Group shortlisted Job360 candidates by role, department, or notice window"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleModalCreateFolder} className="space-y-3 text-xs">
+          <div>
+            <label className="block font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+              Folder Name
+            </label>
+            <input
+              autoFocus
+              required
+              value={modalFolderName}
+              onChange={(e) => setModalFolderName(e.target.value)}
+              placeholder="e.g. Q1 React Immediate Joiners"
+              className="w-full px-3 py-2 lwd-input"
+            />
+          </div>
+          <div>
+            <label className="block font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+              Description (Optional)
+            </label>
+            <input
+              value={modalFolderDesc}
+              onChange={(e) => setModalFolderDesc(e.target.value)}
+              placeholder="e.g. Candidates with LWD within 15 days"
+              className="w-full px-3 py-2 lwd-input"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setFolderModalOpen(false)}
+              className="px-4 py-2 font-semibold rounded-lg border cursor-pointer"
+              style={{ borderColor: 'var(--lwd-border)' }}
+            >
+              Cancel
+            </button>
+            <button type="submit" className="px-4 py-2 font-bold lwd-btn-primary cursor-pointer">
+              Create Folder
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

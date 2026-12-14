@@ -14,10 +14,10 @@ import {
 } from 'lucide-react';
 
 const EXP_BUCKETS = [
-  { id: 'fresher', label: 'Fresher (0 – 1 year)', min: 0, max: 1 },
-  { id: '1-3', label: '1 – 3 years', min: 1, max: 3 },
-  { id: '3-5', label: '3 – 5 years', min: 3, max: 5 },
-  { id: '5+', label: '5+ years', min: 5, max: 50 },
+  { id: 'fresher', label: 'Fresher (0 – 1 year)' },
+  { id: '1-3', label: '1 – 3 years' },
+  { id: '3-5', label: '3 – 5 years' },
+  { id: '5+', label: '5+ years' },
 ];
 
 const QUICK_SKILLS = [
@@ -33,8 +33,53 @@ const QUICK_SKILLS = [
   'Kubernetes',
 ];
 
+function FilterSection({ icon: Icon, title, defaultOpen = true, badge, children }) {
+  const [open, setOpen] = useState(defaultOpen);
+
+  return (
+    <div className="pb-3 border-b last:border-b-0 last:pb-0" style={{ borderColor: 'var(--lwd-border)' }}>
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        className="w-full flex items-center justify-between py-1 text-left cursor-pointer group"
+      >
+        <span className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
+          <Icon className="w-3.5 h-3.5" style={{ color: 'var(--lwd-primary)' }} />
+          {title}
+          {badge > 0 && (
+            <span
+              className="text-[10px] px-1.5 py-0.2 rounded-full font-bold"
+              style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-accent-text)' }}
+            >
+              {badge}
+            </span>
+          )}
+        </span>
+        {open ? (
+          <ChevronUp className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-muted)' }} />
+        ) : (
+          <ChevronDown className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-muted)' }} />
+        )}
+      </button>
+      {open && <div className="mt-2.5">{children}</div>}
+    </div>
+  );
+}
+
 export default function CandidateFilters({ filters, setFilters, onReset, onApply }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const activeFilterCount =
+    filters.expBuckets.length +
+    (filters.location ? 1 : 0) +
+    (filters.salaryRange ? 1 : 0) +
+    (filters.qualification ? 1 : 0) +
+    (filters.noticePeriod !== '' ? 1 : 0) +
+    filters.skills.length +
+    (filters.department ? 1 : 0) +
+    (filters.workMode ? 1 : 0) +
+    (filters.resumeOnly ? 1 : 0) +
+    (filters.verifiedOnly ? 1 : 0);
 
   const toggleBucket = (id) => {
     setFilters((prev) => {
@@ -57,13 +102,23 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
   };
 
   return (
-    <aside className="lwd-card p-4 space-y-4">
+    <aside className="lwd-card p-4 space-y-3.5 sticky top-20">
       {/* Header */}
       <div className="flex items-center justify-between pb-2.5 border-b" style={{ borderColor: 'var(--lwd-border)' }}>
-        <h2 className="text-sm font-extrabold font-display flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
-          <SlidersHorizontal className="w-4 h-4" style={{ color: 'var(--lwd-primary)' }} />
-          Filter Candidates
-        </h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-sm font-extrabold font-display flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
+            <SlidersHorizontal className="w-4 h-4" style={{ color: 'var(--lwd-primary)' }} />
+            Filter Candidates
+          </h2>
+          {activeFilterCount > 0 && (
+            <span
+              className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+              style={{ backgroundColor: 'var(--lwd-primary)', color: '#fff' }}
+            >
+              {activeFilterCount}
+            </span>
+          )}
+        </div>
         <button
           type="button"
           onClick={onReset}
@@ -74,13 +129,9 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
         </button>
       </div>
 
-      {/* Experience Checkboxes (matching reference pic) */}
-      <div className="pb-3 border-b" style={{ borderColor: 'var(--lwd-border)' }}>
-        <p className="text-xs font-bold mb-2 flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
-          <Briefcase className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-muted)' }} />
-          Experience
-        </p>
-        <div className="space-y-1.5">
+      {/* Experience */}
+      <FilterSection icon={Briefcase} title="Experience" defaultOpen badge={filters.expBuckets.length}>
+        <div className="space-y-2">
           {EXP_BUCKETS.map((b) => (
             <label key={b.id} className="flex items-center gap-2 text-xs cursor-pointer" style={{ color: 'var(--lwd-text-secondary)' }}>
               <input
@@ -93,14 +144,10 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
             </label>
           ))}
         </div>
-      </div>
+      </FilterSection>
 
       {/* Location */}
-      <div>
-        <label className="text-xs font-bold mb-1.5 flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
-          <MapPin className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-muted)' }} />
-          Preferred Location
-        </label>
+      <FilterSection icon={MapPin} title="Preferred Location" defaultOpen badge={filters.location ? 1 : 0}>
         <select
           value={filters.location}
           onChange={(e) => setFilters((p) => ({ ...p, location: e.target.value }))}
@@ -114,14 +161,10 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
           <option value="Delhi NCR">Delhi NCR</option>
           <option value="Remote">Remote</option>
         </select>
-      </div>
+      </FilterSection>
 
       {/* Expected Salary */}
-      <div>
-        <label className="text-xs font-bold mb-1.5 flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
-          <IndianRupee className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-muted)' }} />
-          Expected Salary (LPA)
-        </label>
+      <FilterSection icon={IndianRupee} title="Expected Salary (LPA)" defaultOpen={false} badge={filters.salaryRange ? 1 : 0}>
         <select
           value={filters.salaryRange}
           onChange={(e) => setFilters((p) => ({ ...p, salaryRange: e.target.value }))}
@@ -133,14 +176,10 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
           <option value="12-20">₹12 – 20 LPA</option>
           <option value="20+">₹20+ LPA</option>
         </select>
-      </div>
+      </FilterSection>
 
       {/* Education */}
-      <div>
-        <label className="text-xs font-bold mb-1.5 flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
-          <GraduationCap className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-muted)' }} />
-          Education & Qualification
-        </label>
+      <FilterSection icon={GraduationCap} title="Education & Qualification" defaultOpen={false} badge={filters.qualification ? 1 : 0}>
         <select
           value={filters.qualification}
           onChange={(e) => setFilters((p) => ({ ...p, qualification: e.target.value }))}
@@ -150,14 +189,10 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
           <option value="Bachelor's">Bachelor&apos;s (B.Tech / B.E.)</option>
           <option value="Master's">Master&apos;s (MBA / M.Des / M.Tech)</option>
         </select>
-      </div>
+      </FilterSection>
 
       {/* Notice Period / LWD */}
-      <div>
-        <label className="text-xs font-bold mb-1.5 flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
-          <Clock className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-muted)' }} />
-          Notice Period / LWD
-        </label>
+      <FilterSection icon={Clock} title="Notice Period / LWD" defaultOpen badge={filters.noticePeriod !== '' ? 1 : 0}>
         <select
           value={filters.noticePeriod}
           onChange={(e) => setFilters((p) => ({ ...p, noticePeriod: e.target.value }))}
@@ -169,14 +204,10 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
           <option value="30">Up to 30 Days</option>
           <option value="60">60+ Days</option>
         </select>
-      </div>
+      </FilterSection>
 
       {/* Skills Chips */}
-      <div>
-        <p className="text-xs font-bold mb-2 flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
-          <Code2 className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-muted)' }} />
-          Skills
-        </p>
+      <FilterSection icon={Code2} title="Skills" defaultOpen badge={filters.skills.length}>
         <div className="flex flex-wrap gap-1.5">
           {QUICK_SKILLS.map((skill) => {
             const active = filters.skills.includes(skill);
@@ -185,7 +216,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
                 key={skill}
                 type="button"
                 onClick={() => toggleSkill(skill)}
-                className="px-2 py-1 text-[11px] font-semibold rounded-lg border transition cursor-pointer"
+                className="px-2.5 py-1 text-[11px] font-semibold rounded-full border transition cursor-pointer"
                 style={{
                   backgroundColor: active ? 'var(--lwd-primary)' : 'var(--lwd-surface-muted)',
                   borderColor: active ? 'var(--lwd-primary)' : 'var(--lwd-border)',
@@ -197,17 +228,17 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
             );
           })}
         </div>
-      </div>
+      </FilterSection>
 
       {/* Advanced Filters Toggle */}
-      <div className="pt-2 border-t" style={{ borderColor: 'var(--lwd-border)' }}>
+      <div>
         <button
           type="button"
           onClick={() => setShowAdvanced((s) => !s)}
-          className="w-full flex items-center justify-between text-xs font-bold cursor-pointer"
+          className="w-full flex items-center justify-between text-xs font-bold cursor-pointer py-1"
           style={{ color: 'var(--lwd-accent-text)' }}
         >
-          <span>Advanced Filters (12+)</span>
+          <span>More Filters (Department, Mode, Verified)</span>
           {showAdvanced ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
         </button>
 
@@ -241,6 +272,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
                 />
               </div>
             </div>
+
             <div>
               <label className="block text-[11px] font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
                 Department
@@ -273,70 +305,55 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
               />
             </div>
 
-            <div>
-              <label className="block text-[11px] font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
-                Work Mode & Employment
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  value={filters.workMode}
-                  onChange={(e) => setFilters((p) => ({ ...p, workMode: e.target.value }))}
-                  className="px-2 py-1.5 text-xs lwd-input"
-                >
-                  <option value="">Any Mode</option>
-                  <option value="Remote">Remote</option>
-                  <option value="Hybrid">Hybrid</option>
-                  <option value="Onsite">Onsite</option>
-                </select>
-                <select
-                  value={filters.employmentType}
-                  onChange={(e) => setFilters((p) => ({ ...p, employmentType: e.target.value }))}
-                  className="px-2 py-1.5 text-xs lwd-input"
-                >
-                  <option value="">Any Type</option>
-                  <option value="Full-time">Full-time</option>
-                  <option value="Contract">Contract</option>
-                </select>
-              </div>
+            <div className="grid grid-cols-2 gap-2">
+              <select
+                value={filters.workMode}
+                onChange={(e) => setFilters((p) => ({ ...p, workMode: e.target.value }))}
+                className="px-2 py-1.5 text-xs lwd-input"
+              >
+                <option value="">Any Mode</option>
+                <option value="Remote">Remote</option>
+                <option value="Hybrid">Hybrid</option>
+                <option value="Onsite">Onsite</option>
+              </select>
+              <select
+                value={filters.employmentType}
+                onChange={(e) => setFilters((p) => ({ ...p, employmentType: e.target.value }))}
+                className="px-2 py-1.5 text-xs lwd-input"
+              >
+                <option value="">Any Type</option>
+                <option value="Full-time">Full-time</option>
+                <option value="Contract">Contract</option>
+              </select>
             </div>
 
-            <div>
-              <label className="block text-[11px] font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
-                Language & English Proficiency
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                <input
-                  type="text"
-                  placeholder="Language"
-                  value={filters.language}
-                  onChange={(e) => setFilters((p) => ({ ...p, language: e.target.value }))}
-                  className="px-2 py-1.5 text-xs lwd-input"
-                />
-                <select
-                  value={filters.englishProficiency}
-                  onChange={(e) => setFilters((p) => ({ ...p, englishProficiency: e.target.value }))}
-                  className="px-2 py-1.5 text-xs lwd-input"
-                >
-                  <option value="">English Level</option>
-                  <option value="Native">Native / Bilingual</option>
-                  <option value="Fluent">Fluent / C1</option>
-                  <option value="Professional">Professional / B2</option>
-                </select>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
-                Certification Keyword
-              </label>
+            <div className="grid grid-cols-2 gap-2">
               <input
                 type="text"
-                placeholder="e.g. AWS, SHRM, CKA"
-                value={filters.certification}
-                onChange={(e) => setFilters((p) => ({ ...p, certification: e.target.value }))}
-                className="w-full px-2.5 py-1.5 text-xs lwd-input"
+                placeholder="Language"
+                value={filters.language}
+                onChange={(e) => setFilters((p) => ({ ...p, language: e.target.value }))}
+                className="px-2.5 py-1.5 text-xs lwd-input"
               />
+              <select
+                value={filters.englishProficiency}
+                onChange={(e) => setFilters((p) => ({ ...p, englishProficiency: e.target.value }))}
+                className="px-2 py-1.5 text-xs lwd-input"
+              >
+                <option value="">English Level</option>
+                <option value="Native">Native / Bilingual</option>
+                <option value="Fluent">Fluent / C1</option>
+                <option value="Professional">Professional / B2</option>
+              </select>
             </div>
+
+            <input
+              type="text"
+              placeholder="Certification (e.g. AWS, SHRM)"
+              value={filters.certification}
+              onChange={(e) => setFilters((p) => ({ ...p, certification: e.target.value }))}
+              className="w-full px-2.5 py-1.5 text-xs lwd-input"
+            />
 
             <div className="space-y-1.5">
               <label className="flex items-center gap-2 text-xs cursor-pointer" style={{ color: 'var(--lwd-text-secondary)' }}>
@@ -357,7 +374,6 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
               </label>
             </div>
 
-            {/* Privacy & Anti-Discrimination Compliance Notice */}
             <div
               className="p-2.5 rounded-xl border text-[11px]"
               style={{
@@ -371,8 +387,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
                 Fair-Hiring Guardrails Active
               </p>
               <p className="mt-0.5 leading-snug">
-                Demographic filters (age/gender) are disabled by default and restricted to lawful,
-                BFOQ-compliant hiring policies. Current salary is shown only with candidate consent.
+                Demographic filters are restricted; current salary appears only with candidate consent.
               </p>
             </div>
           </div>

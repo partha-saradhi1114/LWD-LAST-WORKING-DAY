@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Phone, Mail, Unlock, Eye, MessageSquare } from 'lucide-react';
+import { Phone, Mail, Unlock, Eye, MessageSquare, Copy } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import EmptyState from '../components/common/EmptyState';
 
@@ -15,9 +15,17 @@ const FOLLOW_UP_STATUSES = [
 
 export default function ContactActivityPage() {
   const navigate = useNavigate();
-  const { contacts, candidates, updateContactFollowUp } = useWorkspace();
+  const { contacts, candidates, updateContactFollowUp, notify } = useWorkspace();
   const [editingId, setEditingId] = useState(null);
   const [noteDraft, setNoteDraft] = useState('');
+
+  const copyValue = (label, value) => {
+    navigator.clipboard?.writeText(value);
+    notify(`${label} copied to clipboard.`);
+  };
+
+  const interviewsCount = contacts.filter((c) => c.followUpStatus === 'Interview Scheduled').length;
+  const pendingCount = contacts.filter((c) => c.followUpStatus.includes('Awaiting') || c.followUpStatus.includes('Pending')).length;
 
   return (
     <div className="space-y-5">
@@ -38,6 +46,24 @@ export default function ContactActivityPage() {
           <Unlock className="w-4 h-4" style={{ color: 'var(--lwd-primary)' }} />
           <span>{contacts.length} Unique Contacts Unlocked</span>
         </div>
+      </div>
+
+      {/* Summary Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        {[
+          { label: 'Total Unlocked Contacts', val: contacts.length },
+          { label: 'Interviews Scheduled', val: interviewsCount },
+          { label: 'Pending / Awaiting Reply', val: pendingCount },
+        ].map((s) => (
+          <div key={s.label} className="lwd-card p-4 flex items-center justify-between">
+            <span className="text-xs font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>
+              {s.label}
+            </span>
+            <span className="text-xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+              {s.val}
+            </span>
+          </div>
+        ))}
       </div>
 
       {contacts.length === 0 ? (
@@ -62,11 +88,11 @@ export default function ContactActivityPage() {
             if (!cand) return null;
 
             return (
-              <div key={rec.id} className="lwd-card p-5 space-y-3">
+              <div key={rec.id} className="lwd-card lwd-card-hover p-5 space-y-3">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5">
                     <div
-                      className="w-12 h-12 rounded-xl flex items-center justify-center font-extrabold text-white"
+                      className="w-12 h-12 rounded-full flex items-center justify-center font-extrabold text-white shrink-0"
                       style={{ backgroundColor: cand.avatarColor }}
                     >
                       {cand.initials}
@@ -92,14 +118,28 @@ export default function ContactActivityPage() {
                         {cand.designation} • Unlocked by {rec.unlockedBy} on {rec.unlockedAt}
                       </p>
                       <div className="flex flex-wrap items-center gap-4 mt-1.5 text-xs font-mono-code">
-                        <span className="inline-flex items-center gap-1" style={{ color: 'var(--lwd-text)' }}>
+                        <button
+                          type="button"
+                          onClick={() => copyValue('Email', cand.unlockedEmail)}
+                          className="inline-flex items-center gap-1.5 hover:underline cursor-pointer"
+                          style={{ color: 'var(--lwd-text)' }}
+                          title="Copy Email"
+                        >
                           <Mail className="w-3.5 h-3.5" style={{ color: 'var(--lwd-primary)' }} />
                           {cand.unlockedEmail}
-                        </span>
-                        <span className="inline-flex items-center gap-1" style={{ color: 'var(--lwd-text)' }}>
+                          <Copy className="w-3 h-3 opacity-50" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => copyValue('Phone', cand.unlockedPhone)}
+                          className="inline-flex items-center gap-1.5 hover:underline cursor-pointer"
+                          style={{ color: 'var(--lwd-text)' }}
+                          title="Copy Phone"
+                        >
                           <Phone className="w-3.5 h-3.5" style={{ color: 'var(--lwd-primary)' }} />
                           {cand.unlockedPhone}
-                        </span>
+                          <Copy className="w-3 h-3 opacity-50" />
+                        </button>
                       </div>
                     </div>
                   </div>

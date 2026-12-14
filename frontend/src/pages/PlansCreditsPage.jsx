@@ -171,7 +171,7 @@ export default function PlansCreditsPage() {
           </thead>
           <tbody>
             {transactions.map((txn) => (
-              <tr key={txn.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--lwd-border)' }}>
+              <tr key={txn.id} className="lwd-table-row border-b last:border-b-0" style={{ borderColor: 'var(--lwd-border)' }}>
                 <td className="py-3 pr-4 font-mono-code font-bold">{txn.id}</td>
                 <td className="py-3 pr-4">{txn.date}</td>
                 <td className="py-3 pr-4 font-medium">{txn.description}</td>

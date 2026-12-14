@@ -15,15 +15,16 @@ export default function StatSparkCard({
   return (
     <div
       onClick={onClick}
-      className={`lwd-card lwd-card-hover p-4 flex items-center justify-between gap-3 ${
+      className={`lwd-card lwd-card-hover p-4 sm:p-5 flex items-center justify-between gap-3 ${
         onClick ? 'cursor-pointer' : ''
       }`}
     >
-      <div className="flex items-center gap-3 min-w-0">
+      <div className="flex items-center gap-3.5 min-w-0">
         <div
-          className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+          className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border"
           style={{
             backgroundColor: 'var(--lwd-accent-soft)',
+            borderColor: 'var(--lwd-border)',
             color: accentColor,
           }}
         >
@@ -31,11 +32,14 @@ export default function StatSparkCard({
         </div>
         <div className="min-w-0">
           <div className="flex items-baseline gap-2">
-            <span className="text-2xl font-extrabold font-display tracking-tight" style={{ color: 'var(--lwd-text)' }}>
+            <span
+              className="text-2xl font-extrabold font-display tracking-tight"
+              style={{ color: 'var(--lwd-text)' }}
+            >
               {value}
             </span>
           </div>
-          <p className="text-xs font-medium truncate" style={{ color: 'var(--lwd-text-secondary)' }}>
+          <p className="text-xs font-semibold truncate mt-0.5" style={{ color: 'var(--lwd-text-secondary)' }}>
             {label}
           </p>
         </div>
@@ -44,7 +48,7 @@ export default function StatSparkCard({
       <div className="flex flex-col items-end shrink-0">
         {trend && (
           <span
-            className="text-[11px] font-bold px-1.5 py-0.5 rounded-md mb-1"
+            className="text-[11px] font-bold px-2 py-0.5 rounded-full mb-1"
             style={{
               backgroundColor: 'var(--lwd-success-soft)',
               color: 'var(--lwd-success)',
@@ -66,7 +70,7 @@ export default function StatSparkCard({
                 type="monotone"
                 dataKey="v"
                 stroke={accentColor}
-                strokeWidth={2}
+                strokeWidth={2.2}
                 fill={`url(#${gradientId})`}
                 isAnimationActive={false}
               />
