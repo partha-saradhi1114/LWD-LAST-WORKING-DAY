@@ -19,6 +19,8 @@ const jobSchema = new mongoose.Schema(
     description: { type: String, required: true },
     status: { type: String, enum: ['Active', 'Paused', 'Archived'], default: 'Active', index: true },
     viewsCount: { type: Number, default: 0 },
+    job360JobId: { type: String, default: null, index: true },
+    syncStatus: { type: String, enum: ['Local', 'Synced', 'Sync Error'], default: 'Local' },
   },
   { timestamps: true, collection: 'jobs' }
 );

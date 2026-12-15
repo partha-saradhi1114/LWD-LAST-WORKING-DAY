@@ -1,23 +1,26 @@
 import crypto from 'crypto';
 import { z } from 'zod';
 import CandidateProfile from '../../models/CandidateProfile.js';
+import IntegrationConfig from '../../models/IntegrationConfig.js';
 import SyncLog from '../../models/SyncLog.js';
 import { fetchEligibleCandidatesFromJob360, getJob360Status } from './job360Client.js';
 
-const job360CandidateSchema = z.object({
-  job360CandidateId: z.string().min(3),
-  name: z.string().min(1),
-  designation: z.string().min(1),
-  contactEmail: z.string().email(),
-  contactPhone: z.string().min(6),
-  consent: z.object({
-    discoverableInLwd: z.boolean(),
-    allowResumeView: z.boolean().optional().default(true),
-    allowContactUnlock: z.boolean().optional().default(true),
-    shareCurrentSalary: z.boolean().optional().default(false),
-    visibilityScope: z.string().optional().default('Verified Employers Only'),
-  }),
-});
+const job360CandidateSchema = z
+  .object({
+    job360CandidateId: z.string().min(3),
+    name: z.string().min(1),
+    designation: z.string().min(1),
+    contactEmail: z.string().email(),
+    contactPhone: z.string().min(6),
+    consent: z.object({
+      discoverableInLwd: z.boolean(),
+      allowResumeView: z.boolean().optional().default(true),
+      allowContactUnlock: z.boolean().optional().default(true),
+      shareCurrentSalary: z.boolean().optional().default(false),
+      visibilityScope: z.string().optional().default('Verified Employers Only'),
+    }),
+  })
+  .passthrough();
 
 export function verifyJob360WebhookSignature(rawBody, signatureHeader) {
   const secret = process.env.JOB360_WEBHOOK_SECRET;
@@ -32,11 +35,16 @@ export function verifyJob360WebhookSignature(rawBody, signatureHeader) {
 
 export async function syncJob360Candidates(incomingList = null, modeOverride = null) {
   const status = getJob360Status();
+  const config = await IntegrationConfig.findOne({ provider: 'job360' });
+  const enforceConsent = config ? config.enforceConsent : true;
   let sourceMode = modeOverride || (status.connected ? 'Live REST Pull' : 'Sandbox Pull');
   let rawCandidates = incomingList;
 
   if (!rawCandidates) {
-    const pulled = await fetchEligibleCandidatesFromJob360();
+    const lastLog = await SyncLog.findOne({ errorCount: 0 }).sort({ createdAt: -1 }).select('createdAt');
+    const pulled = await fetchEligibleCandidatesFromJob360({
+      updatedSince: lastLog?.createdAt ? lastLog.createdAt.toISOString() : undefined,
+    });
     rawCandidates = pulled.candidates;
     sourceMode = modeOverride || pulled.sourceMode;
   }
@@ -59,19 +67,20 @@ export async function syncJob360Candidates(incomingList = null, modeOverride = n
       continue;
     }
 
-    if (!item.consent?.discoverableInLwd) {
+    const validItem = parsed.data;
+    if (enforceConsent && !validItem.consent?.discoverableInLwd) {
       // Respect opt-out consent: remove or hide if previously synced
       await CandidateProfile.updateOne(
-        { job360CandidateId: item.job360CandidateId },
+        { job360CandidateId: validItem.job360CandidateId },
         { $set: { 'consent.discoverableInLwd': false, lastSyncedAt: new Date() } }
       );
       skippedConsent += 1;
       continue;
     }
 
-    const { consent, ...profileFields } = item;
+    const { consent, ...profileFields } = validItem;
     await CandidateProfile.findOneAndUpdate(
-      { job360CandidateId: item.job360CandidateId },
+      { job360CandidateId: validItem.job360CandidateId },
       {
         $set: {
           ...profileFields,

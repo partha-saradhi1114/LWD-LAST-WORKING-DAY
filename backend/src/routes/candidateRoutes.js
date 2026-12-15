@@ -8,6 +8,10 @@ import { requireAuth, requirePermission } from '../middleware/auth.js';
 
 const router = express.Router();
 
+function escapeRegex(str) {
+  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function sanitizeCandidateForEmployer(cand, unlocked) {
   const obj = cand.toObject ? cand.toObject() : { ...cand };
   const safe = { ...obj };
@@ -43,7 +47,7 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
     const filter = { 'consent.discoverableInLwd': true };
 
     if (q) {
-      const regex = new RegExp(String(q).trim(), 'i');
+      const regex = new RegExp(escapeRegex(String(q).trim()), 'i');
       filter.$or = [
         { name: regex },
         { designation: regex },
@@ -56,7 +60,10 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
     if (location) {
       filter.$and = filter.$and || [];
       filter.$and.push({
-        $or: [{ location: new RegExp(location, 'i') }, { preferredLocations: new RegExp(location, 'i') }],
+        $or: [
+          { location: new RegExp(escapeRegex(location), 'i') },
+          { preferredLocations: new RegExp(escapeRegex(location), 'i') },
+        ],
       });
     }
     if (minExp !== undefined || maxExp !== undefined) {
@@ -69,7 +76,7 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
     if (noticeMaxDays !== undefined && noticeMaxDays !== '') {
       filter.noticePeriodDays = { $lte: Number(noticeMaxDays) };
     }
-    if (skill) filter.skills = { $in: [new RegExp(skill, 'i')] };
+    if (skill) filter.skills = { $in: [new RegExp(escapeRegex(skill), 'i')] };
     if (verifiedOnly === 'true') filter.verified = true;
     if (resumeOnly === 'true') {
       filter.resumeAvailable = true;

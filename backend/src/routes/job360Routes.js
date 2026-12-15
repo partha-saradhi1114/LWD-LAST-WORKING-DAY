@@ -49,7 +49,7 @@ router.put('/config', requireAuth, requirePermission('manageJob360Api'), async (
   }
 });
 
-router.get('/logs', requireAuth, async (req, res) => {
+router.get('/logs', requireAuth, requirePermission('manageJob360Api'), async (req, res) => {
   try {
     const logs = await SyncLog.find().sort({ createdAt: -1 }).limit(30);
     res.json({ logs });
@@ -73,7 +73,7 @@ router.post('/sync', requireAuth, requirePermission('manageJob360Api'), async (r
 router.post('/webhook', async (req, res) => {
   try {
     const signature = req.headers['x-job360-signature'];
-    const rawBody = JSON.stringify(req.body);
+    const rawBody = req.rawBody ? req.rawBody.toString('utf8') : JSON.stringify(req.body);
     if (process.env.JOB360_MODE === 'live' && !verifyJob360WebhookSignature(rawBody, signature)) {
       return res.status(401).json({ message: 'Invalid Job360 webhook HMAC signature.' });
     }

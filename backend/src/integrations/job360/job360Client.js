@@ -53,3 +53,31 @@ export async function fetchEligibleCandidatesFromJob360({ updatedSince } = {}) {
     candidates: Array.isArray(data?.candidates) ? data.candidates : [],
   };
 }
+
+export async function syncJobToJob360(job, action = 'upsert') {
+  const status = getJob360Status();
+  if (!status.connected) {
+    return { synced: false, mode: 'sandbox' };
+  }
+
+  const base = status.apiBaseUrl.replace(/\/$/, '');
+  const url = action === 'delete' && job.job360JobId ? `${base}/jobs/${job.job360JobId}` : `${base}/jobs/sync`;
+  const method = action === 'delete' ? 'DELETE' : 'POST';
+
+  const response = await fetch(url, {
+    method,
+    headers: {
+      Authorization: `Bearer ${process.env.JOB360_API_KEY}`,
+      'X-LWD-Integration-Client': 'lwd-employer-portal',
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: action === 'delete' ? undefined : JSON.stringify({ lwdJobId: job._id.toString(), ...job.toObject() }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Job360 job sync failed with HTTP ${response.status}`);
+  }
+  const data = await response.json().catch(() => ({}));
+  return { synced: true, job360JobId: data?.job360JobId || job.job360JobId || null };
+}
