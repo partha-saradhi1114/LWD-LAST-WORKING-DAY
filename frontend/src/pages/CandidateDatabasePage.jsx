@@ -3,18 +3,14 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Search,
   MapPin,
-  Users,
-  Star,
-  BookmarkCheck,
-  Briefcase,
   LayoutList,
   LayoutGrid,
   Sparkles,
   ArrowRight,
   UserSearch,
   X,
+  CheckCircle2,
 } from 'lucide-react';
-import StatSparkCard from '../components/common/StatSparkCard';
 import Pagination from '../components/common/Pagination';
 import EmptyState from '../components/common/EmptyState';
 import CandidateFilters from '../components/candidates/CandidateFilters';
@@ -65,6 +61,8 @@ export default function CandidateDatabasePage() {
   const [searchDraft, setSearchDraft] = useState(() => searchParams.get('q') || '');
   const [locationDraft, setLocationDraft] = useState('');
   const resultsRef = useRef(null);
+  const heroSceneRef = useRef(null);
+  const hasAnimatedMount = useRef(false);
   const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'all');
   const [sortBy, setSortBy] = useState('relevant');
   const [viewMode, setViewMode] = useState('list');
@@ -74,6 +72,9 @@ export default function CandidateDatabasePage() {
   const [resumeCandidate, setResumeCandidate] = useState(null);
   const [unlockCandidate, setUnlockCandidate] = useState(null);
   const [shortlistCandidate, setShortlistCandidate] = useState(null);
+
+  const [statCounts, setStatCounts] = useState({ all: 0, active: 0, shortlisted: 0, apps: 0 });
+  const statAnimatedRef = useRef(false);
 
   useEffect(() => {
     const q = searchParams.get('q');
@@ -97,6 +98,69 @@ export default function CandidateDatabasePage() {
       available: candidates.filter((c) => c.noticePeriodDays <= 15).length,
     };
   }, [candidates, shortlists]);
+
+  // Count up stat numbers once on page load
+  useEffect(() => {
+    if (statAnimatedRef.current) {
+      setStatCounts({
+        all: counts.all,
+        active: counts.active,
+        shortlisted: counts.shortlisted,
+        apps: applications.length,
+      });
+      return;
+    }
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (reduced) {
+      statAnimatedRef.current = true;
+      setStatCounts({
+        all: counts.all,
+        active: counts.active,
+        shortlisted: counts.shortlisted,
+        apps: applications.length,
+      });
+      return;
+    }
+    statAnimatedRef.current = true;
+    const duration = 650;
+    const start = performance.now();
+    let rafId;
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const ease = 1 - Math.pow(1 - t, 3);
+      setStatCounts({
+        all: Math.round(counts.all * ease),
+        active: Math.round(counts.active * ease),
+        shortlisted: Math.round(counts.shortlisted * ease),
+        apps: Math.round(applications.length * ease),
+      });
+      if (t < 1) rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [counts.all, counts.active, counts.shortlisted, applications.length]);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      hasAnimatedMount.current = true;
+    }, 600);
+    return () => clearTimeout(id);
+  }, []);
+
+  const handleHeroPointerMove = (e) => {
+    if (!heroSceneRef.current) return;
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    heroSceneRef.current.style.transform = `rotateX(${(-ny * 8).toFixed(2)}deg) rotateY(${(nx * 10).toFixed(2)}deg)`;
+  };
+
+  const handleHeroPointerLeave = () => {
+    if (heroSceneRef.current) {
+      heroSceneRef.current.style.transform = 'rotateX(0deg) rotateY(0deg)';
+    }
+  };
 
   const filteredCandidates = useMemo(() => {
     let list = candidates.filter((c) => c.consent?.discoverableInLwd !== false);
@@ -257,54 +321,62 @@ export default function CandidateDatabasePage() {
 
   return (
     <div className="space-y-5">
-      {/* Hero Banner with Unified Search Bar (matching reference image architecture) */}
+      {/* Hero Banner with Unified Floating Search Bar & Pure CSS 3D Scene */}
       <section
-        className="p-6 lg:p-7 rounded-2xl lwd-hero-orb border"
-        style={{
-          background: 'var(--lwd-hero-bg)',
-          color: 'var(--lwd-hero-text)',
-          borderColor: 'var(--lwd-border)',
-        }}
+        onPointerMove={handleHeroPointerMove}
+        onPointerLeave={handleHeroPointerLeave}
+        className="lwd-hero-banner p-6 lg:p-8"
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold font-display tracking-tight">
-              Find the{' '}
-              <span style={{ color: 'var(--lwd-hero-accent)' }}>Right Talent</span>
-            </h1>
-            <p className="text-xs sm:text-sm mt-1" style={{ color: 'var(--lwd-hero-subtext)' }}>
-              Explore qualified, consented candidates synchronized from the Job360 network
-            </p>
-          </div>
-
-          <div
-            className="self-start lg:self-auto px-3.5 py-2 rounded-xl border flex items-center gap-2 text-xs font-bold"
-            style={{
-              backgroundColor: 'var(--lwd-hero-badge-bg)',
-              borderColor: 'var(--lwd-hero-badge-border)',
-              color: 'var(--lwd-hero-text)',
-            }}
-          >
-            <Sparkles className="w-4 h-4" style={{ color: 'var(--lwd-hero-accent)' }} />
-            Smart LWD Hiring Made Easy
+        {/* Pure CSS 3D Orbital Scene (hidden below 1100px) */}
+        <div className="lwd-hero-3d" aria-hidden="true">
+          <div ref={heroSceneRef} className="lwd-hero-3d-stage">
+            <div className="lwd-hero-ring lwd-hero-ring-1" />
+            <div className="lwd-hero-ring lwd-hero-ring-2" />
+            <div className="lwd-hero-sphere" />
+            <div className="lwd-hero-chip lwd-hero-chip-1">97% match</div>
+            <div className="lwd-hero-chip lwd-hero-chip-2">Ready to join</div>
+            <div className="lwd-hero-chip lwd-hero-chip-3 inline-flex items-center gap-1">
+              <CheckCircle2 className="w-3 h-3 text-[#22d3c5]" /> Verified by Job360
+            </div>
           </div>
         </div>
 
-        {/* Unified Search Input Bar */}
+        <div className="relative z-10 max-w-3xl">
+          <div
+            className="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-bold mb-3"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+              borderColor: 'rgba(255, 255, 255, 0.2)',
+              color: '#e6f9f7',
+            }}
+          >
+            <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--aqua)' }} />
+            Smart LWD Hiring Made Easy
+          </div>
+
+          <h1 className="text-2xl sm:text-4xl font-semibold font-display tracking-tight leading-tight text-white">
+            Hire people who can{' '}
+            <span style={{ color: 'var(--aqua)' }}>start now</span>
+          </h1>
+          <p className="text-xs sm:text-sm mt-2 max-w-xl" style={{ color: 'rgba(230, 234, 252, 0.84)' }}>
+            Explore qualified, consented candidates with verified Last Working Day dates synchronized from Job360
+          </p>
+        </div>
+
+        {/* Floating White Search Bar */}
         <form
           onSubmit={handleHeroSearch}
-          className="p-2 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center gap-2 shadow-xl"
-          style={{ backgroundColor: 'var(--lwd-surface)' }}
+          className="relative z-10 mt-6 p-2 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center gap-2 shadow-2xl"
+          style={{ backgroundColor: '#ffffff', color: '#12142b' }}
         >
           <div className="flex items-center gap-2.5 flex-1 px-3 py-1.5">
-            <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--lwd-text-muted)' }} />
+            <Search className="w-4 h-4 shrink-0 text-[#6a6e8a]" />
             <input
               type="text"
               value={searchDraft}
               onChange={(e) => setSearchDraft(e.target.value)}
               placeholder="Search by name, skills, designation, company, or Job360 ID (e.g. React, Ananya, Hyderabad)"
-              className="w-full text-xs sm:text-sm bg-transparent focus:outline-none"
-              style={{ color: 'var(--lwd-text)' }}
+              className="w-full text-xs sm:text-sm bg-transparent focus:outline-none text-[#12142b] placeholder:text-[#6a6e8a]"
             />
             {searchDraft && (
               <button
@@ -314,8 +386,7 @@ export default function CandidateDatabasePage() {
                   setFilters((p) => ({ ...p, query: '' }));
                   setPage(1);
                 }}
-                className="p-1 rounded-full hover:opacity-75 cursor-pointer"
-                style={{ color: 'var(--lwd-text-muted)' }}
+                className="p-1 rounded-full hover:opacity-75 cursor-pointer text-[#6a6e8a]"
                 aria-label="Clear search query"
               >
                 <X className="w-3.5 h-3.5" />
@@ -323,18 +394,14 @@ export default function CandidateDatabasePage() {
             )}
           </div>
 
-          <div
-            className="hidden md:block h-7 w-px"
-            style={{ backgroundColor: 'var(--lwd-border)' }}
-          />
+          <div className="hidden md:block h-7 w-px bg-[#e4e6ef]" />
 
           <div className="flex items-center gap-2 px-3 py-1.5 md:w-52">
-            <MapPin className="w-4 h-4 shrink-0" style={{ color: 'var(--lwd-primary)' }} />
+            <MapPin className="w-4 h-4 shrink-0 text-[#4b4ff0]" />
             <select
               value={locationDraft}
               onChange={(e) => setLocationDraft(e.target.value)}
-              className="w-full text-xs sm:text-sm bg-transparent focus:outline-none font-semibold"
-              style={{ color: 'var(--lwd-text)' }}
+              className="w-full text-xs sm:text-sm bg-transparent focus:outline-none font-semibold text-[#12142b]"
             >
               <option value="">All Locations</option>
               <option value="Hyderabad">Hyderabad</option>
@@ -355,43 +422,36 @@ export default function CandidateDatabasePage() {
         </form>
       </section>
 
-      {/* 4 KPI Sparkline Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatSparkCard
-          icon={Users}
-          label="Total Candidates"
-          value={counts.all}
-          trend="+12%"
-          sparkData={[4, 5, 5, 6, 7, 8, counts.all]}
-          onClick={() => setActiveTab('all')}
-        />
-        <StatSparkCard
-          icon={Star}
-          label="Recently Active"
-          value={counts.active}
-          trend="+8%"
-          accentColor="var(--lwd-secondary)"
-          sparkData={[2, 3, 4, 3, 4, 5, counts.active]}
-          onClick={() => setActiveTab('active')}
-        />
-        <StatSparkCard
-          icon={BookmarkCheck}
-          label="Shortlisted"
-          value={counts.shortlisted}
-          trend="+15%"
-          accentColor="var(--lwd-success)"
-          sparkData={[1, 2, 2, 2, 3, 3, counts.shortlisted]}
-          onClick={() => setActiveTab('shortlisted')}
-        />
-        <StatSparkCard
-          icon={Briefcase}
-          label="Applied for Jobs"
-          value={applications.length}
-          trend="+10%"
-          accentColor="var(--lwd-warning)"
-          sparkData={[1, 2, 2, 3, 3, 4, applications.length]}
-          onClick={() => navigate('/applications')}
-        />
+      {/* Joined Stats Strip with Dividers */}
+      <section className="lwd-stats-strip" aria-label="Candidate database statistics">
+        {[
+          { label: 'Total Candidates', value: statCounts.all, delta: '+12%', onClick: () => setActiveTab('all') },
+          { label: 'Recently Active', value: statCounts.active, delta: '+8%', onClick: () => setActiveTab('active') },
+          { label: 'Shortlisted', value: statCounts.shortlisted, delta: '+15%', onClick: () => setActiveTab('shortlisted') },
+          { label: 'Applied for Jobs', value: statCounts.apps, delta: '+10%', onClick: () => navigate('/applications') },
+        ].map((st) => (
+          <button
+            key={st.label}
+            type="button"
+            onClick={st.onClick}
+            className="lwd-stat-cell text-left cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold" style={{ color: 'var(--mute)' }}>
+                {st.label}
+              </span>
+              <span
+                className="text-[11px] font-bold px-2 py-0.5 rounded-full"
+                style={{ backgroundColor: 'var(--lwd-success-soft)', color: 'var(--ok)' }}
+              >
+                {st.delta}
+              </span>
+            </div>
+            <div className="text-2xl sm:text-3xl font-semibold stat-num lwd-stat-gradient mt-1">
+              {st.value}
+            </div>
+          </button>
+        ))}
       </section>
 
       {/* Split Workspace: Left Filters + Right Tabbed Candidate List */}
@@ -450,11 +510,11 @@ export default function CandidateDatabasePage() {
                       setActiveTab(t.id);
                       setPage(1);
                     }}
-                    className="px-3 py-1.5 text-xs font-bold rounded-full border transition cursor-pointer whitespace-nowrap"
+                    className="px-3.5 py-1.5 text-xs font-bold rounded-full border transition cursor-pointer whitespace-nowrap"
                     style={{
-                      backgroundColor: active ? 'var(--lwd-primary)' : 'var(--lwd-surface-muted)',
-                      borderColor: active ? 'var(--lwd-primary)' : 'var(--lwd-border)',
-                      color: active ? '#fff' : 'var(--lwd-text-secondary)',
+                      backgroundColor: active ? 'var(--ink)' : 'var(--chip)',
+                      borderColor: active ? 'var(--ink)' : 'var(--line)',
+                      color: active ? 'var(--surface)' : 'var(--lwd-text-secondary)',
                     }}
                   >
                     {t.label}
@@ -536,11 +596,12 @@ export default function CandidateDatabasePage() {
                     : 'space-y-4'
                 }
               >
-                {paginatedCandidates.map((cand) => (
+                {paginatedCandidates.map((cand, idx) => (
                   <CandidateCard
                     key={cand.id}
                     candidate={cand}
                     viewMode={viewMode}
+                    staggerIndex={hasAnimatedMount.current ? -1 : idx}
                     isShortlisted={isCandidateShortlisted(cand.id)}
                     isUnlocked={isContactUnlocked(cand.id)}
                     onViewProfile={() => handleOpenProfile(cand.id)}

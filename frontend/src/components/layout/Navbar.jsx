@@ -67,10 +67,10 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
 
   return (
     <header
-      className="h-16 px-4 lg:px-6 border-b flex items-center justify-between gap-3 sticky top-0 z-30 backdrop-blur-md"
+      className="h-16 px-4 lg:px-6 border-b flex items-center justify-between gap-3 sticky top-0 z-30 backdrop-blur-xl"
       style={{
-        backgroundColor: 'var(--lwd-surface)',
-        borderColor: 'var(--lwd-border)',
+        backgroundColor: 'color-mix(in srgb, var(--surface) 82%, transparent)',
+        borderColor: 'var(--line)',
       }}
     >
       {/* Left: Hamburger & Breadcrumb */}
@@ -78,8 +78,8 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
         <button
           type="button"
           onClick={onOpenMobile}
-          className="lg:hidden p-2 rounded-lg border cursor-pointer"
-          style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text)' }}
+          className="lwd-mobile-menu-btn p-2 rounded-xl border cursor-pointer"
+          style={{ borderColor: 'var(--line)', color: 'var(--ink)' }}
           aria-label="Open menu"
         >
           <Menu className="w-4 h-4" />
@@ -87,8 +87,8 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
         <button
           type="button"
           onClick={onToggleSidebar}
-          className="hidden lg:inline-flex p-2 rounded-lg border cursor-pointer hover:opacity-80"
-          style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-secondary)' }}
+          className="lwd-desktop-collapse-btn p-2 rounded-xl border cursor-pointer hover:opacity-80"
+          style={{ borderColor: 'var(--line)', color: 'var(--lwd-text-secondary)' }}
           aria-label="Collapse sidebar"
         >
           <Menu className="w-4 h-4" />

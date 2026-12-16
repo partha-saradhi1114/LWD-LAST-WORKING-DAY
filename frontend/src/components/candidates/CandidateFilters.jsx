@@ -125,7 +125,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
           className="text-xs font-semibold flex items-center gap-1 hover:underline cursor-pointer"
           style={{ color: 'var(--lwd-primary)' }}
         >
-          Reset All <RotateCcw className="w-3 h-3" />
+          Reset all <RotateCcw className="w-3 h-3" />
         </button>
       </div>
 
@@ -138,7 +138,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
                 type="checkbox"
                 checked={filters.expBuckets.includes(b.id)}
                 onChange={() => toggleBucket(b.id)}
-                className="rounded accent-[var(--lwd-primary)]"
+                className="rounded accent-[var(--brand)]"
               />
               {b.label}
             </label>
