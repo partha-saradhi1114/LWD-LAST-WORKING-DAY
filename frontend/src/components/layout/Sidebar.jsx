@@ -52,31 +52,44 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
         key={item.to}
         to={item.to}
         onClick={onCloseMobile}
-        className="flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all group hover:bg-white/8"
+        className="relative flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all group hover:bg-white/8"
         style={({ isActive }) =>
           isActive
             ? {
-              background: 'var(--lwd-sidebar-active-bg)',
-              color: 'var(--lwd-sidebar-active-text)',
-              fontWeight: 700,
-              boxShadow: '0 8px 20px -6px rgba(13, 76, 212, 0.55)',
-            }
+                background: 'rgba(124, 92, 245, 0.22)',
+                color: '#ffffff',
+                fontWeight: 700,
+              }
             : {
               color: 'var(--lwd-sidebar-text)',
             }
         }
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <Icon className="w-4 h-4 shrink-0 opacity-90 group-hover:opacity-100" />
-          {!collapsed && <span className="truncate">{item.label}</span>}
-        </div>
-        {!collapsed && item.badge !== undefined && (
-          <span
-            className="text-[11px] font-bold px-2 py-0.5 rounded-full font-mono-code"
-            style={{ backgroundColor: 'rgba(255,255,255,0.16)' }}
-          >
-            {item.badge}
-          </span>
+        {({ isActive }) => (
+          <>
+            {isActive && (
+              <span
+                aria-hidden="true"
+                className="absolute left-1.5 top-2 bottom-2 w-[3px] rounded-full"
+                style={{ background: 'linear-gradient(180deg, var(--aqua) 0%, var(--brand2) 100%)' }}
+              />
+            )}
+            <div className="flex items-center gap-3 min-w-0 pl-1">
+              <Icon className="w-4 h-4 shrink-0 opacity-90 group-hover:opacity-100" />
+              {!collapsed && <span className="truncate">{item.label}</span>}
+            </div>
+            {!collapsed && item.badge !== undefined && (
+              <span
+                className="text-[11px] font-bold px-2 py-0.5 rounded-full font-mono-code"
+                style={{
+                  backgroundColor: isActive ? 'rgba(34, 211, 197, 0.22)' : 'rgba(255,255,255,0.14)',
+                  color: isActive ? '#9ef7ef' : '#ffffff',
+                }}
+              >
+                {item.badge}
+              </span>
+            )}
+          </>
         )}
       </NavLink>
     );
@@ -148,27 +161,27 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
       {!collapsed && (
         <div className="p-3">
           <div
-            className="p-4 rounded-2xl border relative overflow-hidden"
+            className="p-4 rounded-2xl border relative overflow-hidden backdrop-blur-md"
             style={{
-              background: 'linear-gradient(155deg, rgba(255,255,255,0.08) 0%, rgba(21,94,239,0.14) 100%)',
-              borderColor: 'var(--lwd-sidebar-border)',
+              background: 'linear-gradient(155deg, rgba(255,255,255,0.09) 0%, rgba(124,92,245,0.18) 100%)',
+              borderColor: 'rgba(255,255,255,0.14)',
             }}
           >
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-white/80 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5" style={{ color: '#60A5FA' }} />
+                <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--aqua)' }} />
                 Credits Left
               </span>
-              <span className="text-sm font-extrabold font-mono-code text-white">{credits}</span>
+              <span className="text-sm font-extrabold font-mono-code text-white stat-num">{credits}</span>
             </div>
 
             {/* Credit Usage Bar */}
-            <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-2.5">
+            <div className="w-full h-1.5 rounded-full bg-white/12 overflow-hidden mb-2.5">
               <div
                 className="h-full rounded-full transition-all duration-300"
                 style={{
                   width: `${creditPct}%`,
-                  background: 'linear-gradient(90deg, #38BDF8 0%, #3B82F6 100%)',
+                  background: 'linear-gradient(90deg, var(--aqua) 0%, var(--brand2) 100%)',
                 }}
               />
             </div>
@@ -185,11 +198,7 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
                 navigate('/plans');
                 onCloseMobile?.();
               }}
-              className="mt-3 w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition hover:brightness-110"
-              style={{
-                background: 'var(--lwd-sidebar-active-bg)',
-                color: 'var(--lwd-sidebar-active-text)',
-              }}
+              className="mt-3 w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer lwd-btn-gradient"
             >
               Upgrade Plan <ArrowRight className="w-3.5 h-3.5" />
             </button>
@@ -201,9 +210,9 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
 
   return (
     <>
-      <div className="hidden lg:block h-screen sticky top-0 shrink-0">{sidebarContent}</div>
+      <div className="lwd-desktop-sidebar h-screen sticky top-0 shrink-0">{sidebarContent}</div>
       {openMobile && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
+        <div className="fixed inset-0 z-50 flex">
           <div className="h-full">{sidebarContent}</div>
           <div className="flex-1 bg-black/50 backdrop-blur-xs" onClick={onCloseMobile} />
         </div>

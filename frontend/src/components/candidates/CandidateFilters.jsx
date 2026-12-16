@@ -315,7 +315,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
           className="text-xs font-semibold flex items-center gap-1 hover:underline cursor-pointer"
           style={{ color: 'var(--lwd-primary)' }}
         >
-          Clear All <RotateCcw className="w-3 h-3" />
+          Reset all <RotateCcw className="w-3 h-3" />
         </button>
       </div>
 
@@ -348,11 +348,10 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
               style={{ color: 'var(--lwd-text-secondary)' }}
             >
               <input
-                type="radio"
-                name="locationDistance"
-                checked={filters.locationDistance === dist}
-                onChange={() => setFilters((p) => ({ ...p, locationDistance: dist }))}
-                className="accent-[var(--lwd-primary)]"
+                type="checkbox"
+                checked={filters.expBuckets.includes(b.id)}
+                onChange={() => toggleBucket(b.id)}
+                className="rounded accent-[var(--brand)]"
               />
               {dist}
             </label>
