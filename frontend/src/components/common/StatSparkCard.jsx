@@ -15,13 +15,13 @@ export default function StatSparkCard({
   return (
     <div
       onClick={onClick}
-      className={`lwd-card lwd-card-hover p-4 sm:p-5 flex items-center justify-between gap-3 ${
-        onClick ? 'cursor-pointer' : ''
+      className={`lwd-card-3d p-4 sm:p-5 flex items-center justify-between gap-3 ${
+        onClick ? 'lwd-card-3d-interactive cursor-pointer' : ''
       }`}
     >
       <div className="flex items-center gap-3.5 min-w-0">
         <div
-          className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border"
+          className="w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 border lwd-icon-3d"
           style={{
             backgroundColor: 'var(--lwd-accent-soft)',
             borderColor: 'var(--lwd-border)',

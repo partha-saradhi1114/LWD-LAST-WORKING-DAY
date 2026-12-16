@@ -26,8 +26,10 @@ export default function RegisterPage() {
     setError('');
     const res = await register(form);
     if (res.ok) {
-      setDevOtpHint(res.devOtp || '482910');
+      setDevOtpHint(res.devOtp || '');
       setStep('otp');
+    } else {
+      setError(res.message || 'Registration failed.');
     }
   };
 

@@ -1,17 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import {
-  PREVIEW_APPLICATIONS,
-  PREVIEW_CANDIDATES,
-  PREVIEW_COMPANY,
-  PREVIEW_CONTACTS,
-  PREVIEW_JOBS,
-  PREVIEW_SHORTLIST_FOLDERS,
-  PREVIEW_SHORTLISTS,
-  PREVIEW_SYNC_LOGS,
-  PREVIEW_TRANSACTIONS,
-  PREVIEW_USERS,
-  SUBSCRIPTION_PLANS,
-} from '../data/previewData';
+import { SUBSCRIPTION_PLANS } from '../config/constants';
 import {
   applicationApi,
   candidateApi,
@@ -52,7 +40,8 @@ function normalizeFolder(f) {
 }
 
 function normalizeShortlist(s, folders = []) {
-  const candidateId = typeof s.candidateId === 'object' ? s.candidateId?._id || s.candidateId?.id : s.candidateId;
+  const candidateId =
+    typeof s.candidateId === 'object' ? s.candidateId?._id || s.candidateId?.id : s.candidateId;
   let folderId = s.folderId;
   if (!folderId && s.folderName && folders.length > 0) {
     const matched = folders.find((f) => f.name === s.folderName);
@@ -72,7 +61,8 @@ function normalizeApplication(a) {
   return {
     ...a,
     id: a._id || a.id,
-    candidateId: typeof a.candidateId === 'object' ? a.candidateId?._id || a.candidateId?.id : a.candidateId,
+    candidateId:
+      typeof a.candidateId === 'object' ? a.candidateId?._id || a.candidateId?.id : a.candidateId,
     jobId: typeof a.jobId === 'object' ? a.jobId?._id || a.jobId?.id : a.jobId,
     appliedAt: a.appliedAt || (a.createdAt ? String(a.createdAt).slice(0, 10) : ''),
   };
@@ -82,8 +72,10 @@ function normalizeContact(c) {
   return {
     ...c,
     id: c._id || c.id,
-    candidateId: typeof c.candidateId === 'object' ? c.candidateId?._id || c.candidateId?.id : c.candidateId,
-    unlockedBy: typeof c.unlockedBy === 'object' ? c.unlockedBy?.name || 'Recruiter' : c.unlockedBy || 'Recruiter',
+    candidateId:
+      typeof c.candidateId === 'object' ? c.candidateId?._id || c.candidateId?.id : c.candidateId,
+    unlockedBy:
+      typeof c.unlockedBy === 'object' ? c.unlockedBy?.name || 'Recruiter' : c.unlockedBy || 'Recruiter',
     unlockedAt:
       c.unlockedAt || (c.createdAt ? String(c.createdAt).replace('T', ' ').slice(0, 16) : ''),
   };
@@ -111,41 +103,41 @@ export function WorkspaceProvider({ children }) {
   const { user, permissions, isAuthenticated } = useAuth();
 
   const [backendConnected, setBackendConnected] = useState(false);
-  const [candidates, setCandidates] = useState(PREVIEW_CANDIDATES);
-  const [company, setCompany] = useState(PREVIEW_COMPANY);
-  const [jobs, setJobs] = useState(PREVIEW_JOBS);
-  const [shortlistFolders, setShortlistFolders] = useState(PREVIEW_SHORTLIST_FOLDERS);
-  const [shortlists, setShortlists] = useState(PREVIEW_SHORTLISTS);
-  const [applications, setApplications] = useState(PREVIEW_APPLICATIONS);
-  const [contacts, setContacts] = useState(PREVIEW_CONTACTS);
-  const [teamUsers, setTeamUsers] = useState(PREVIEW_USERS);
+  const [candidates, setCandidates] = useState([]);
+  const [company, setCompany] = useState({
+    id: '',
+    name: user?.companyName || 'Company Workspace',
+    shortCode: 'LW',
+    industry: '',
+    size: '50 - 250 Employees',
+    website: '',
+    location: '',
+    verificationStatus: 'Pending',
+    description: '',
+  });
+  const [jobs, setJobs] = useState([]);
+  const [shortlistFolders, setShortlistFolders] = useState([]);
+  const [shortlists, setShortlists] = useState([]);
+  const [applications, setApplications] = useState([]);
+  const [contacts, setContacts] = useState([]);
+  const [teamUsers, setTeamUsers] = useState([]);
 
   const [currentPlanId, setCurrentPlanId] = useState('growth');
-  const [credits, setCredits] = useState(248);
-  const [transactions, setTransactions] = useState(PREVIEW_TRANSACTIONS);
-  const [profileViewsCount, setProfileViewsCount] = useState(312);
+  const [credits, setCredits] = useState(0);
+  const [transactions, setTransactions] = useState([]);
+  const [profileViewsCount, setProfileViewsCount] = useState(0);
 
   const [job360Config, setJob360Config] = useState({
     connected: false,
-    mode: 'Sandbox Adapter (Preview)',
+    mode: 'Sandbox / Awaiting Credentials',
     apiBaseUrl: 'https://api.job360.example/v1',
     webhookUrl: 'http://localhost:5000/api/integrations/job360/webhook',
     syncFrequency: 'Every 15 Minutes',
     enforceConsent: true,
-    lastSyncAt: '2026-12-12 08:25:00',
+    lastSyncAt: 'Never',
   });
-  const [syncLogs, setSyncLogs] = useState(PREVIEW_SYNC_LOGS);
-
-  const [notifications, setNotifications] = useState([
-    {
-      id: 'ntf-1',
-      title: 'Job360 Sandbox Sync Completed',
-      detail: '8 consented candidate profiles verified (1 skipped per consent settings).',
-      time: '12m ago',
-      unread: true,
-    },
-  ]);
-
+  const [syncLogs, setSyncLogs] = useState([]);
+  const [notifications, setNotifications] = useState([]);
   const [toast, setToast] = useState(null);
 
   const notify = (message, type = 'success') => {
@@ -218,7 +210,9 @@ export function WorkspaceProvider({ children }) {
         setApplications(rawApps.map(normalizeApplication));
       }
       if (jobsRes.status === 'fulfilled') {
-        setJobs((jobsRes.value.data?.jobs || []).map((j) => normalizeJob(j, rawApps)));
+        const loadedJobs = (jobsRes.value.data?.jobs || []).map((j) => normalizeJob(j, rawApps));
+        setJobs(loadedJobs);
+        setProfileViewsCount(loadedJobs.reduce((acc, j) => acc + (j.viewsCount || 0), 0));
       }
 
       const normFolders =
@@ -229,7 +223,9 @@ export function WorkspaceProvider({ children }) {
         setShortlistFolders(normFolders);
       }
       if (shortlistsRes.status === 'fulfilled') {
-        setShortlists((shortlistsRes.value.data?.shortlists || []).map((s) => normalizeShortlist(s, normFolders)));
+        setShortlists(
+          (shortlistsRes.value.data?.shortlists || []).map((s) => normalizeShortlist(s, normFolders))
+        );
       }
 
       if (contactsRes.status === 'fulfilled') {
@@ -248,7 +244,9 @@ export function WorkspaceProvider({ children }) {
           (notifRes.value.data?.notifications || []).map((n) => ({
             ...n,
             id: n._id || n.id,
-            time: n.createdAt ? new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Recent',
+            time: n.createdAt
+              ? new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+              : 'Recent',
           }))
         );
       }
@@ -257,12 +255,14 @@ export function WorkspaceProvider({ children }) {
         setJob360Config((prev) => ({
           ...prev,
           connected: Boolean(st.connected),
-          mode: st.connected ? 'Live REST API' : 'Sandbox Adapter (MongoDB)',
+          mode: st.connected ? 'Live REST API' : 'Sandbox / Awaiting Credentials',
           apiBaseUrl: st.apiBaseUrl || prev.apiBaseUrl,
           webhookUrl: st.webhookUrl || prev.webhookUrl,
           syncFrequency: st.syncFrequency || prev.syncFrequency,
           enforceConsent: st.enforceConsent ?? prev.enforceConsent,
-          lastSyncAt: st.lastSyncAt ? String(st.lastSyncAt).replace('T', ' ').slice(0, 19) : prev.lastSyncAt,
+          lastSyncAt: st.lastSyncAt
+            ? String(st.lastSyncAt).replace('T', ' ').slice(0, 19)
+            : prev.lastSyncAt,
         }));
       }
       if (j360LogsRes.status === 'fulfilled') {
@@ -275,7 +275,7 @@ export function WorkspaceProvider({ children }) {
 
   useEffect(() => {
     hydrateWorkspace();
-  }, [hydrateWorkspace, user?.id, user?.mode]);
+  }, [hydrateWorkspace, user?.id]);
 
   const isCandidateShortlisted = (candidateId) =>
     shortlists.some((s) => s.candidateId === candidateId);
@@ -292,79 +292,46 @@ export function WorkspaceProvider({ children }) {
     const defaultNote =
       note || `Shortlisted from LWD Candidate Database (${candidate?.availability || 'Job360'}).`;
 
-    if (backendConnected) {
-      try {
-        const res = await shortlistApi.toggle({ candidateId, folderId, note: defaultNote });
-        if (res.data?.shortlisted) {
-          const normalized = normalizeShortlist(res.data.shortlist, shortlistFolders);
-          setShortlists((prev) => [normalized, ...prev]);
-          notify(`Shortlisted ${candidate?.name || 'candidate'} in MongoDB.`);
-          return true;
-        }
-        setShortlists((prev) => prev.filter((s) => s.candidateId !== candidateId));
-        notify('Removed candidate from shortlist.', 'info');
-        return false;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to update shortlist.', 'error');
-        return false;
+    try {
+      const res = await shortlistApi.toggle({ candidateId, folderId, note: defaultNote });
+      if (res.data?.shortlisted) {
+        const normalized = normalizeShortlist(res.data.shortlist, shortlistFolders);
+        setShortlists((prev) => [normalized, ...prev]);
+        notify(`Shortlisted ${candidate?.name || 'candidate'}.`);
+        return true;
       }
-    }
-
-    const existing = shortlists.find((s) => s.candidateId === candidateId);
-    if (existing) {
       setShortlists((prev) => prev.filter((s) => s.candidateId !== candidateId));
       notify('Removed candidate from shortlist.', 'info');
       return false;
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to update shortlist.', 'error');
+      return false;
     }
-    const entry = {
-      id: `sl-${Date.now()}`,
-      candidateId,
-      folderId: folderId || shortlistFolders[0]?.id || 'fld-1',
-      status: 'Saved',
-      note: defaultNote,
-      addedBy: user?.name || 'Recruiter',
-      addedAt: new Date().toISOString().slice(0, 10),
-    };
-    setShortlists((prev) => [entry, ...prev]);
-    notify(`Shortlisted ${candidate?.name || 'candidate'} successfully.`);
-    return true;
   };
 
   const updateShortlistEntry = async (shortlistId, updates) => {
-    if (backendConnected) {
-      try {
-        const res = await shortlistApi.updateNote(shortlistId, updates);
-        const normalized = normalizeShortlist(res.data.shortlist, shortlistFolders);
-        setShortlists((prev) => prev.map((s) => (s.id === shortlistId ? { ...s, ...normalized } : s)));
-        notify('Shortlist details saved to MongoDB.');
-        return;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to update shortlist.', 'error');
-        return;
-      }
+    try {
+      const res = await shortlistApi.updateNote(shortlistId, updates);
+      const normalized = normalizeShortlist(res.data.shortlist, shortlistFolders);
+      setShortlists((prev) => prev.map((s) => (s.id === shortlistId ? { ...s, ...normalized } : s)));
+      notify('Shortlist details updated.');
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to update shortlist.', 'error');
     }
-    setShortlists((prev) => prev.map((s) => (s.id === shortlistId ? { ...s, ...updates } : s)));
-    notify('Shortlist details updated.');
   };
 
   const createShortlistFolder = async (name, description = '') => {
     if (!name.trim()) return null;
-    if (backendConnected) {
-      try {
-        const res = await shortlistApi.createFolder({ name: name.trim(), description });
-        const folder = normalizeFolder(res.data.folder);
-        setShortlistFolders((prev) => (prev.some((f) => f.id === folder.id) ? prev : [...prev, folder]));
-        notify(`Created shortlist folder "${folder.name}".`);
-        return folder;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to create folder.', 'error');
-        return null;
-      }
+    try {
+      const res = await shortlistApi.createFolder({ name: name.trim(), description });
+      const folder = normalizeFolder(res.data.folder);
+      setShortlistFolders((prev) => (prev.some((f) => f.id === folder.id) ? prev : [...prev, folder]));
+      notify(`Created shortlist folder "${folder.name}".`);
+      return folder;
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to create folder.', 'error');
+      return null;
     }
-    const newFolder = { id: `fld-${Date.now()}`, name: name.trim(), description };
-    setShortlistFolders((prev) => [...prev, newFolder]);
-    notify(`Created shortlist folder "${newFolder.name}".`);
-    return newFolder;
   };
 
   const unlockCandidateContact = async (candidateId) => {
@@ -379,78 +346,47 @@ export function WorkspaceProvider({ children }) {
       return { ok: false, reason: 'consent_denied' };
     }
 
-    if (backendConnected) {
-      try {
-        const res = await candidateApi.unlockContact(candidateId);
-        const { alreadyUnlocked, creditsRemaining, contact, unlockedEmail, unlockedPhone } = res.data;
-        setCandidates((prev) =>
-          prev.map((c) => (c.id === candidateId ? { ...c, unlockedEmail, unlockedPhone } : c))
-        );
-        if (creditsRemaining !== undefined) setCredits(creditsRemaining);
+    try {
+      const res = await candidateApi.unlockContact(candidateId);
+      const { alreadyUnlocked, creditsRemaining, contact, unlockedEmail, unlockedPhone } = res.data;
+      setCandidates((prev) =>
+        prev.map((c) => (c.id === candidateId ? { ...c, unlockedEmail, unlockedPhone } : c))
+      );
+      if (creditsRemaining !== undefined) setCredits(creditsRemaining);
 
-        const normContact = normalizeContact(contact);
-        setContacts((prev) =>
-          prev.some((c) => c.candidateId === candidateId) ? prev : [normContact, ...prev]
-        );
+      const normContact = normalizeContact(contact);
+      setContacts((prev) =>
+        prev.some((c) => c.candidateId === candidateId) ? prev : [normContact, ...prev]
+      );
 
-        // Refresh transaction ledger
-        plansApi.overview().then((p) => {
+      plansApi
+        .overview()
+        .then((p) => {
           if (p.data?.transactions) setTransactions(p.data.transactions.map(normalizeTransaction));
-        }).catch(() => {});
+        })
+        .catch(() => {});
 
-        if (alreadyUnlocked) {
-          notify(`${candidate.name}'s contact is already unlocked. No extra credit charged.`, 'info');
-        } else {
-          notify(`Contact unlocked for ${candidate.name}. 1 credit deducted in MongoDB.`);
-        }
-        return { ok: true, alreadyUnlocked, contact: normContact };
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to unlock contact.', 'error');
-        return { ok: false, reason: 'api_error' };
+      if (alreadyUnlocked) {
+        notify(`${candidate.name}'s contact is already unlocked. No extra credit charged.`, 'info');
+      } else {
+        notify(`Contact unlocked for ${candidate.name}. 1 credit deducted.`);
       }
+      return { ok: true, alreadyUnlocked, contact: normContact };
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to unlock contact.', 'error');
+      return { ok: false, reason: 'api_error' };
     }
-
-    const existing = contacts.find((c) => c.candidateId === candidateId);
-    if (existing) {
-      notify(`${candidate.name}'s contact is already unlocked. No extra credit charged.`, 'info');
-      return { ok: true, alreadyUnlocked: true, contact: existing };
-    }
-    if (credits < 1) {
-      notify('Insufficient credits. Please upgrade your plan or top up credits.', 'error');
-      return { ok: false, reason: 'insufficient_credits' };
-    }
-
-    const newRecord = {
-      id: `cnt-${Date.now()}`,
-      candidateId,
-      unlockedBy: user?.name || 'Recruiter',
-      unlockedAt: new Date().toISOString().replace('T', ' ').slice(0, 16),
-      creditsCharged: 1,
-      channel: 'Phone & Email',
-      followUpStatus: 'Unlocked — Pending Outreach',
-      lastNote: `Contact unlocked via Job360 reference ${candidate.job360CandidateId}.`,
-    };
-    setCredits((c) => c - 1);
-    setContacts((prev) => [newRecord, ...prev]);
-    notify(`Contact unlocked for ${candidate.name}. 1 credit deducted.`);
-    return { ok: true, alreadyUnlocked: false, contact: newRecord };
   };
 
   const updateContactFollowUp = async (contactId, updates) => {
-    if (backendConnected) {
-      try {
-        const res = await contactApi.update(contactId, updates);
-        const norm = normalizeContact(res.data.contact);
-        setContacts((prev) => prev.map((c) => (c.id === contactId ? { ...c, ...norm } : c)));
-        notify('Contact follow-up saved to MongoDB.');
-        return;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to update contact record.', 'error');
-        return;
-      }
+    try {
+      const res = await contactApi.update(contactId, updates);
+      const norm = normalizeContact(res.data.contact);
+      setContacts((prev) => prev.map((c) => (c.id === contactId ? { ...c, ...norm } : c)));
+      notify('Contact follow-up updated.');
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to update contact record.', 'error');
     }
-    setContacts((prev) => prev.map((c) => (c.id === contactId ? { ...c, ...updates } : c)));
-    notify('Contact follow-up record updated.');
   };
 
   const recordProfileView = () => {
@@ -462,39 +398,20 @@ export function WorkspaceProvider({ children }) {
       notify('Your role cannot create or edit job postings.', 'error');
       return;
     }
-    if (backendConnected) {
-      try {
-        if (jobPayload.id) {
-          const res = await jobApi.update(jobPayload.id, jobPayload);
-          const norm = normalizeJob(res.data.job, applications);
-          setJobs((prev) => prev.map((j) => (j.id === jobPayload.id ? norm : j)));
-          notify(`Updated job "${norm.title}" in MongoDB.`);
-        } else {
-          const res = await jobApi.create(jobPayload);
-          const norm = normalizeJob(res.data.job, applications);
-          setJobs((prev) => [norm, ...prev]);
-          notify(`Published new job "${norm.title}" to MongoDB.`);
-        }
-        return;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to save job.', 'error');
-        return;
+    try {
+      if (jobPayload.id) {
+        const res = await jobApi.update(jobPayload.id, jobPayload);
+        const norm = normalizeJob(res.data.job, applications);
+        setJobs((prev) => prev.map((j) => (j.id === jobPayload.id ? norm : j)));
+        notify(`Updated job "${norm.title}".`);
+      } else {
+        const res = await jobApi.create(jobPayload);
+        const norm = normalizeJob(res.data.job, applications);
+        setJobs((prev) => [norm, ...prev]);
+        notify(`Published new job "${norm.title}".`);
       }
-    }
-    if (jobPayload.id) {
-      setJobs((prev) => prev.map((j) => (j.id === jobPayload.id ? { ...j, ...jobPayload } : j)));
-      notify(`Updated job "${jobPayload.title}".`);
-    } else {
-      const created = {
-        ...jobPayload,
-        id: `job-${Date.now()}`,
-        applicantsCount: 0,
-        shortlistedCount: 0,
-        viewsCount: 1,
-        postedAt: new Date().toISOString().slice(0, 10),
-      };
-      setJobs((prev) => [created, ...prev]);
-      notify(`Published new job "${created.title}".`);
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to save job.', 'error');
     }
   };
 
@@ -503,30 +420,19 @@ export function WorkspaceProvider({ children }) {
       notify('Your role cannot archive or delete jobs.', 'error');
       return;
     }
-    if (backendConnected) {
-      try {
-        if (archiveOnly) {
-          const res = await jobApi.update(jobId, { status: 'Archived' });
-          const norm = normalizeJob(res.data.job, applications);
-          setJobs((prev) => prev.map((j) => (j.id === jobId ? norm : j)));
-          notify('Job posting archived in MongoDB.');
-        } else {
-          await jobApi.remove(jobId);
-          setJobs((prev) => prev.filter((j) => j.id !== jobId));
-          notify('Job posting deleted from MongoDB.', 'info');
-        }
-        return;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to update job.', 'error');
-        return;
+    try {
+      if (archiveOnly) {
+        const res = await jobApi.update(jobId, { status: 'Archived' });
+        const norm = normalizeJob(res.data.job, applications);
+        setJobs((prev) => prev.map((j) => (j.id === jobId ? norm : j)));
+        notify('Job posting archived.');
+      } else {
+        await jobApi.remove(jobId);
+        setJobs((prev) => prev.filter((j) => j.id !== jobId));
+        notify('Job posting deleted.', 'info');
       }
-    }
-    if (archiveOnly) {
-      setJobs((prev) => prev.map((j) => (j.id === jobId ? { ...j, status: 'Archived' } : j)));
-      notify('Job posting archived.');
-    } else {
-      setJobs((prev) => prev.filter((j) => j.id !== jobId));
-      notify('Job posting removed.', 'info');
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to update job.', 'error');
     }
   };
 
@@ -535,34 +441,14 @@ export function WorkspaceProvider({ children }) {
       notify('Your role cannot update application stages.', 'error');
       return;
     }
-    if (backendConnected) {
-      try {
-        const res = await applicationApi.updateStage(applicationId, { stage, recruiterNote });
-        const norm = normalizeApplication(res.data.application);
-        setApplications((prev) => prev.map((a) => (a.id === applicationId ? norm : a)));
-        notify(`Application moved to "${stage}" in MongoDB.`);
-        return;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to update stage.', 'error');
-        return;
-      }
+    try {
+      const res = await applicationApi.updateStage(applicationId, { stage, recruiterNote });
+      const norm = normalizeApplication(res.data.application);
+      setApplications((prev) => prev.map((a) => (a.id === applicationId ? norm : a)));
+      notify(`Application moved to "${stage}".`);
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to update stage.', 'error');
     }
-    setApplications((prev) =>
-      prev.map((app) => {
-        if (app.id !== applicationId) return app;
-        const nextTimeline = [
-          ...app.timeline,
-          { label: `Moved to ${stage}`, date: new Date().toISOString().slice(0, 10) },
-        ];
-        return {
-          ...app,
-          stage,
-          recruiterNote: recruiterNote !== undefined ? recruiterNote : app.recruiterNote,
-          timeline: nextTimeline,
-        };
-      })
-    );
-    notify(`Application moved to "${stage}".`);
   };
 
   const updateCompany = async (updates) => {
@@ -570,20 +456,14 @@ export function WorkspaceProvider({ children }) {
       notify('Only Admins or HR Managers can update company profile.', 'error');
       return;
     }
-    if (backendConnected) {
-      try {
-        const res = await companyApi.update(updates);
-        const comp = res.data.company;
-        setCompany({ ...comp, id: comp._id || comp.id });
-        notify('Company profile saved to MongoDB.');
-        return;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to save company.', 'error');
-        return;
-      }
+    try {
+      const res = await companyApi.update(updates);
+      const comp = res.data.company;
+      setCompany({ ...comp, id: comp._id || comp.id });
+      notify('Company profile updated.');
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to save company.', 'error');
     }
-    setCompany((prev) => ({ ...prev, ...updates }));
-    notify('Company profile updated successfully.');
   };
 
   const upgradePlan = async (planId) => {
@@ -593,24 +473,17 @@ export function WorkspaceProvider({ children }) {
     }
     const plan = SUBSCRIPTION_PLANS.find((p) => p.id === planId);
     if (!plan) return;
-    if (backendConnected) {
-      try {
-        const res = await plansApi.upgrade({ planId });
-        const sub = res.data.subscription;
-        setCurrentPlanId(sub.planId);
-        setCredits(sub.creditsBalance);
-        const overview = await plansApi.overview();
-        if (overview.data?.transactions) setTransactions(overview.data.transactions.map(normalizeTransaction));
-        notify(`Upgraded to ${plan.name} and persisted credits in MongoDB.`);
-        return;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Upgrade failed.', 'error');
-        return;
-      }
+    try {
+      const res = await plansApi.upgrade({ planId });
+      const sub = res.data.subscription;
+      setCurrentPlanId(sub.planId);
+      setCredits(sub.creditsBalance);
+      const overview = await plansApi.overview();
+      if (overview.data?.transactions) setTransactions(overview.data.transactions.map(normalizeTransaction));
+      notify(`Upgraded to ${plan.name}.`);
+    } catch (err) {
+      notify(err.response?.data?.message || 'Upgrade failed.', 'error');
     }
-    setCurrentPlanId(planId);
-    setCredits((c) => c + plan.creditsIncluded);
-    notify(`Upgraded to ${plan.name} and added ${plan.creditsIncluded} credits.`);
   };
 
   const topUpCredits = async (packCredits, priceLabel) => {
@@ -618,21 +491,15 @@ export function WorkspaceProvider({ children }) {
       notify('Only Company Admin or Super Admin can purchase credit packs.', 'error');
       return;
     }
-    if (backendConnected) {
-      try {
-        const res = await plansApi.topup({ credits: packCredits, amountDisplay: priceLabel });
-        setCredits(res.data.subscription.creditsBalance);
-        const overview = await plansApi.overview();
-        if (overview.data?.transactions) setTransactions(overview.data.transactions.map(normalizeTransaction));
-        notify(`Added ${packCredits} credits to MongoDB.`);
-        return;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Top-up failed.', 'error');
-        return;
-      }
+    try {
+      const res = await plansApi.topup({ credits: packCredits, amountDisplay: priceLabel });
+      setCredits(res.data.subscription.creditsBalance);
+      const overview = await plansApi.overview();
+      if (overview.data?.transactions) setTransactions(overview.data.transactions.map(normalizeTransaction));
+      notify(`Added ${packCredits} credits.`);
+    } catch (err) {
+      notify(err.response?.data?.message || 'Top-up failed.', 'error');
     }
-    setCredits((c) => c + packCredits);
-    notify(`Added ${packCredits} contact unlock credits.`);
   };
 
   const triggerJob360SandboxSync = async () => {
@@ -640,24 +507,17 @@ export function WorkspaceProvider({ children }) {
       notify('Restricted: Only Administrators can trigger Job360 synchronization.', 'error');
       return;
     }
-    if (backendConnected) {
-      try {
-        const res = await job360Api.triggerSync();
-        const log = normalizeSyncLog(res.data.log);
-        setSyncLogs((prev) => [log, ...prev]);
-        setJob360Config((prev) => ({ ...prev, lastSyncAt: log.timestamp }));
-        const candRes = await candidateApi.list({ limit: 100 });
-        setCandidates((candRes.data?.candidates || []).map(normalizeCandidate));
-        notify('Job360 sync completed & persisted to MongoDB.');
-        return;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Job360 sync failed.', 'error');
-        return;
-      }
+    try {
+      const res = await job360Api.triggerSync();
+      const log = normalizeSyncLog(res.data.log);
+      setSyncLogs((prev) => [log, ...prev]);
+      setJob360Config((prev) => ({ ...prev, lastSyncAt: log.timestamp }));
+      const candRes = await candidateApi.list({ limit: 100 });
+      setCandidates((candRes.data?.candidates || []).map(normalizeCandidate));
+      notify(log.message || 'Job360 synchronization completed.');
+    } catch (err) {
+      notify(err.response?.data?.message || 'Job360 sync failed.', 'error');
     }
-    const now = new Date().toISOString().replace('T', ' ').slice(0, 19);
-    setJob360Config((prev) => ({ ...prev, lastSyncAt: now }));
-    notify('Job360 synchronization completed (preview).');
   };
 
   const saveJob360Config = async (configUpdates) => {
@@ -665,26 +525,19 @@ export function WorkspaceProvider({ children }) {
       notify('Only Administrators can update Job360 settings.', 'error');
       return;
     }
-    if (backendConnected) {
-      try {
-        await job360Api.updateConfig(configUpdates);
-        notify('Job360 integration configuration saved to MongoDB.');
-        return;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to save Job360 config.', 'error');
-        return;
-      }
+    try {
+      await job360Api.updateConfig(configUpdates);
+      notify('Job360 integration configuration saved.');
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to save Job360 config.', 'error');
     }
-    notify('Job360 integration settings saved.');
   };
 
   const markAllNotificationsRead = async () => {
-    if (backendConnected) {
-      try {
-        await notificationApi.readAll();
-      } catch {
-        // Ignore network blip
-      }
+    try {
+      await notificationApi.readAll();
+    } catch {
+      // Ignore network blip
     }
     setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
   };
@@ -694,23 +547,14 @@ export function WorkspaceProvider({ children }) {
       notify('Only Administrators can invite or manage team members.', 'error');
       return;
     }
-    if (backendConnected) {
-      try {
-        const res = await companyApi.inviteUser(member);
-        const u = res.data.user;
-        setTeamUsers((prev) => [{ ...u, id: u._id || u.id, lastLogin: 'Never' }, ...prev]);
-        notify(`Invited ${u.name} (${u.role}) in MongoDB.`);
-        return;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to invite team member.', 'error');
-        return;
-      }
+    try {
+      const res = await companyApi.inviteUser(member);
+      const u = res.data.user;
+      setTeamUsers((prev) => [{ ...u, id: u._id || u.id, lastLogin: 'Never' }, ...prev]);
+      notify(`Invited ${u.name} (${u.role}).`);
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to invite team member.', 'error');
     }
-    setTeamUsers((prev) => [
-      { ...member, id: `usr-${Date.now()}`, status: 'Invited', lastLogin: 'Never' },
-      ...prev,
-    ]);
-    notify(`Invited ${member.name} as ${member.role}.`);
   };
 
   return (

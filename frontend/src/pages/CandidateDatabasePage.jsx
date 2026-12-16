@@ -9,7 +9,6 @@ import {
   Briefcase,
   LayoutList,
   LayoutGrid,
-  Sparkles,
   ArrowRight,
   UserSearch,
   X,
@@ -266,28 +265,14 @@ export default function CandidateDatabasePage() {
           borderColor: 'var(--lwd-border)',
         }}
       >
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-5">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold font-display tracking-tight">
-              Find the{' '}
-              <span style={{ color: 'var(--lwd-hero-accent)' }}>Right Talent</span>
-            </h1>
-            <p className="text-xs sm:text-sm mt-1" style={{ color: 'var(--lwd-hero-subtext)' }}>
-              Explore qualified, consented candidates synchronized from the Job360 network
-            </p>
-          </div>
-
-          <div
-            className="self-start lg:self-auto px-3.5 py-2 rounded-xl border flex items-center gap-2 text-xs font-bold"
-            style={{
-              backgroundColor: 'var(--lwd-hero-badge-bg)',
-              borderColor: 'var(--lwd-hero-badge-border)',
-              color: 'var(--lwd-hero-text)',
-            }}
-          >
-            <Sparkles className="w-4 h-4" style={{ color: 'var(--lwd-hero-accent)' }} />
-            Smart LWD Hiring Made Easy
-          </div>
+        <div className="mb-5">
+          <h1 className="text-2xl sm:text-3xl font-extrabold font-display tracking-tight">
+            Find the{' '}
+            <span style={{ color: 'var(--lwd-hero-accent)' }}>Right Talent</span>
+          </h1>
+          <p className="text-xs sm:text-sm mt-1" style={{ color: 'var(--lwd-hero-subtext)' }}>
+            Explore qualified, consented candidates synchronized from the Job360 network
+          </p>
         </div>
 
         {/* Unified Search Input Bar */}

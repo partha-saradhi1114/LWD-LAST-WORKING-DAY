@@ -3,7 +3,6 @@ import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
 import ToastBanner from '../common/ToastBanner';
-import { PREVIEW_BANNER_NOTICE } from '../../data/previewData';
 import { useWorkspace } from '../../context/WorkspaceContext';
 
 export default function MainLayout() {
@@ -30,7 +29,7 @@ export default function MainLayout() {
           <p className="mt-6 text-[11px] text-center opacity-75" style={{ color: 'var(--lwd-text-muted)' }}>
             {backendConnected
               ? `Connected to MongoDB (lwd_database) • ${job360Config.connected ? 'Job360 Live API' : 'Job360 Sandbox Mode'}`
-              : PREVIEW_BANNER_NOTICE}
+              : 'LWD Employer Portal • Sign in to connect to MongoDB'}
           </p>
         </main>
       </div>

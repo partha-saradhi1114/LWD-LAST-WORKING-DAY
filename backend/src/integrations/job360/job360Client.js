@@ -1,5 +1,3 @@
-import { SANDBOX_JOB360_PAYLOAD } from './sandboxCandidates.js';
-
 /**
  * Separated Job360 Authenticated REST Client.
  * Never claims live integration unless JOB360_MODE === 'live' AND JOB360_API_KEY is supplied.
@@ -17,7 +15,7 @@ export function getJob360Status() {
     hasApiKey,
     note: liveConnected
       ? 'Connected to live Job360 REST API.'
-      : 'Running in isolated Job360 Sandbox mode. Supply JOB360_MODE=live and JOB360_API_KEY in backend/.env to connect live.',
+      : 'Awaiting live Job360 REST API credentials (JOB360_MODE=live and JOB360_API_KEY in backend/.env).',
   };
 }
 
@@ -26,8 +24,8 @@ export async function fetchEligibleCandidatesFromJob360({ updatedSince } = {}) {
 
   if (!status.connected) {
     return {
-      sourceMode: 'Sandbox Pull',
-      candidates: SANDBOX_JOB360_PAYLOAD,
+      sourceMode: 'Unconfigured (Awaiting Job360 API Credentials)',
+      candidates: [],
     };
   }
 

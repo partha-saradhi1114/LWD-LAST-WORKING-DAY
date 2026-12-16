@@ -8,8 +8,8 @@ import LwdLogo from '../../components/common/LwdLogo';
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('meera.krishnan@acmecorp.demo');
-  const [password, setPassword] = useState('LwdEnterprise#2026');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -22,7 +22,7 @@ export default function LoginPage() {
     if (res.ok) {
       navigate('/candidates');
     } else {
-      setError('Invalid credentials.');
+      setError(res.message || 'Invalid credentials.');
     }
   };
 

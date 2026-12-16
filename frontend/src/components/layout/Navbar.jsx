@@ -6,15 +6,14 @@ import {
   Search,
   ChevronRight,
   ChevronDown,
-  ShieldCheck,
   LogOut,
   RefreshCw,
-  UserCheck,
+  Building2,
+  Settings,
 } from 'lucide-react';
 import ThemeSwitcher from '../common/ThemeSwitcher';
 import { useAuth } from '../../context/AuthContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { ROLE_PERMISSIONS } from '../../data/previewData';
 
 const ROUTE_LABELS = {
   '/dashboard': 'Dashboard',
@@ -32,8 +31,8 @@ const ROUTE_LABELS = {
 export default function Navbar({ onToggleSidebar, onOpenMobile }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, switchDemoRole, logout } = useAuth();
-  const { company, notifications, markAllNotificationsRead, job360Config } = useWorkspace();
+  const { user, logout } = useAuth();
+  const { notifications, markAllNotificationsRead, job360Config } = useWorkspace();
 
   const [globalQuery, setGlobalQuery] = useState('');
   const [notifOpen, setNotifOpen] = useState(false);
@@ -241,17 +240,14 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
             }}
           >
             <span
-              className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 uppercase"
               style={{ background: 'var(--lwd-primary)' }}
             >
-              {company.shortCode}
+              {(user?.name || 'LW').slice(0, 2)}
             </span>
             <div className="hidden sm:block text-left leading-tight">
-              <p className="text-xs font-bold" style={{ color: 'var(--lwd-text)' }}>
-                {company.name.split(' ')[0]} Corp
-              </p>
-              <p className="text-[10px]" style={{ color: 'var(--lwd-text-muted)' }}>
-                {user?.role}
+              <p className="text-xs font-bold capitalize" style={{ color: 'var(--lwd-text)' }}>
+                {user?.name || 'Account'}
               </p>
             </div>
             <ChevronDown className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-muted)' }} />
@@ -262,49 +258,38 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
               className="absolute right-0 mt-2 w-64 p-3 z-50 lwd-card"
               style={{ backgroundColor: 'var(--lwd-surface-elevated)' }}
             >
-              <div className="pb-2.5 mb-2.5 border-b" style={{ borderColor: 'var(--lwd-border)' }}>
-                <p className="text-xs font-bold" style={{ color: 'var(--lwd-text)' }}>
+              <div className="pb-2.5 mb-2 border-b" style={{ borderColor: 'var(--lwd-border)' }}>
+                <p className="text-xs font-bold capitalize" style={{ color: 'var(--lwd-text)' }}>
                   {user?.name}
                 </p>
-                <p className="text-[11px]" style={{ color: 'var(--lwd-text-muted)' }}>
+                <p className="text-[11px] truncate" style={{ color: 'var(--lwd-text-muted)' }}>
                   {user?.email}
                 </p>
-                <span
-                  className="inline-flex items-center gap-1 mt-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold"
-                  style={{
-                    backgroundColor: 'var(--lwd-accent-soft)',
-                    color: 'var(--lwd-accent-text)',
-                  }}
-                >
-                  <ShieldCheck className="w-3 h-3" /> {user?.role}
-                </span>
               </div>
 
-              <p className="text-[10px] font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--lwd-text-muted)' }}>
-                Preview RBAC Role Switcher
-              </p>
-              <div className="space-y-1 mb-2.5">
-                {Object.keys(ROLE_PERMISSIONS).map((roleKey) => (
-                  <button
-                    key={roleKey}
-                    type="button"
-                    onClick={() => {
-                      switchDemoRole(roleKey);
-                      setProfileOpen(false);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs flex items-center justify-between cursor-pointer"
-                    style={{
-                      backgroundColor: user?.role === roleKey ? 'var(--lwd-accent-soft)' : 'transparent',
-                      color: user?.role === roleKey ? 'var(--lwd-accent-text)' : 'var(--lwd-text-secondary)',
-                      fontWeight: user?.role === roleKey ? 700 : 500,
-                    }}
-                  >
-                    <span className="flex items-center gap-1.5">
-                      <UserCheck className="w-3.5 h-3.5" /> {roleKey}
-                    </span>
-                    {user?.role === roleKey && <span className="text-[10px]">Active</span>}
-                  </button>
-                ))}
+              <div className="space-y-1 mb-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate('/company');
+                    setProfileOpen(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--lwd-surface-muted)] cursor-pointer"
+                  style={{ color: 'var(--lwd-text-secondary)' }}
+                >
+                  <Building2 className="w-3.5 h-3.5" /> Company Profile
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigate('/settings');
+                    setProfileOpen(false);
+                  }}
+                  className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--lwd-surface-muted)] cursor-pointer"
+                  style={{ color: 'var(--lwd-text-secondary)' }}
+                >
+                  <Settings className="w-3.5 h-3.5" /> Settings
+                </button>
               </div>
 
               <button

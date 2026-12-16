@@ -1,73 +1,53 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { authApi } from '../services/api';
-import { ROLE_PERMISSIONS } from '../data/previewData';
+import { ROLE_PERMISSIONS } from '../config/constants';
 
 const AuthContext = createContext(null);
-
-const DEFAULT_USER = {
-  id: 'usr-1',
-  name: 'Meera Krishnan',
-  email: 'meera.krishnan@acmecorp.demo',
-  role: 'Company Admin',
-  companyName: 'Acme Talent Labs Pvt. Ltd.',
-  otpVerified: true,
-  mode: 'preview',
-};
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     const saved = localStorage.getItem('lwd_user');
-    return saved ? JSON.parse(saved) : DEFAULT_USER;
+    return saved ? JSON.parse(saved) : null;
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return localStorage.getItem('lwd_authenticated') !== 'false';
+    return Boolean(localStorage.getItem('lwd_token'));
   });
 
   const [pendingOtpEmail, setPendingOtpEmail] = useState(null);
   const [authReady, setAuthReady] = useState(false);
 
-  // Sync JWT session with live backend on startup when available
   useEffect(() => {
     let active = true;
     async function hydrateAuth() {
-      if (localStorage.getItem('lwd_authenticated') === 'false') {
-        if (active) setAuthReady(true);
+      const token = localStorage.getItem('lwd_token');
+      if (!token) {
+        if (active) {
+          setIsAuthenticated(false);
+          setAuthReady(true);
+        }
         return;
       }
 
-      const token = localStorage.getItem('lwd_token');
-      if (token) {
-        try {
-          const res = await authApi.me();
-          if (active && res.data?.user) {
-            const liveUser = { ...res.data.user, id: res.data.user._id || res.data.user.id, mode: 'live' };
-            setUser(liveUser);
-            localStorage.setItem('lwd_user', JSON.stringify(liveUser));
-            setAuthReady(true);
-            return;
-          }
-        } catch {
-          localStorage.removeItem('lwd_token');
-        }
-      }
-
-      // Attempt automatic demo JWT sign-in when backend is online for seamless DB connection
       try {
-        const res = await authApi.login({
-          email: 'meera.krishnan@acmecorp.demo',
-          password: 'LwdEnterprise#2026',
-        });
-        if (active && res.data?.token) {
-          localStorage.setItem('lwd_token', res.data.token);
-          const liveUser = { ...res.data.user, mode: 'live' };
+        const res = await authApi.me();
+        if (active && res.data?.user) {
+          const liveUser = {
+            ...res.data.user,
+            id: res.data.user._id || res.data.user.id,
+            mode: 'live',
+          };
           setUser(liveUser);
           localStorage.setItem('lwd_user', JSON.stringify(liveUser));
-          localStorage.setItem('lwd_authenticated', 'true');
           setIsAuthenticated(true);
         }
       } catch {
-        // Backend offline — stay in sandbox preview mode cleanly
+        if (active) {
+          localStorage.removeItem('lwd_token');
+          localStorage.removeItem('lwd_user');
+          setUser(null);
+          setIsAuthenticated(false);
+        }
       } finally {
         if (active) setAuthReady(true);
       }
@@ -88,25 +68,15 @@ export function AuthProvider({ children }) {
       const sessionUser = { ...apiUser, mode: 'live' };
       setUser(sessionUser);
       localStorage.setItem('lwd_user', JSON.stringify(sessionUser));
-      localStorage.setItem('lwd_authenticated', 'true');
       setIsAuthenticated(true);
       return { ok: true, mode: 'live' };
     } catch (err) {
-      if (err.response) {
-        return { ok: false, message: err.response.data?.message || 'Invalid email or password.' };
-      }
-      // Offline preview fallback when backend server is unreachable
-      const previewUser = {
-        ...DEFAULT_USER,
-        email: email || DEFAULT_USER.email,
-        name: email ? email.split('@')[0].replace('.', ' ') : DEFAULT_USER.name,
-        mode: 'preview',
+      return {
+        ok: false,
+        message: !err.response
+          ? 'Cannot reach backend server on http://localhost:5000. Start it with "npm start" in backend/.'
+          : err.response.data?.message || 'Invalid email or password.',
       };
-      setUser(previewUser);
-      localStorage.setItem('lwd_user', JSON.stringify(previewUser));
-      localStorage.setItem('lwd_authenticated', 'true');
-      setIsAuthenticated(true);
-      return { ok: true, mode: 'preview' };
     }
   };
 
@@ -116,15 +86,14 @@ export function AuthProvider({ children }) {
       setPendingOtpEmail(payload.email);
       return { ok: true, mode: 'live', devOtp: res.data?.devOtp };
     } catch (err) {
-      if (err.response) {
-        return { ok: false, message: err.response.data?.message || 'Registration failed.' };
-      }
-      setPendingOtpEmail(payload.email);
-      return { ok: true, mode: 'preview', devOtp: '482910' };
+      return {
+        ok: false,
+        message: err.response?.data?.message || 'Registration failed. Please try again.',
+      };
     }
   };
 
-  const verifyOtp = async ({ email, otp, name, companyName, role }) => {
+  const verifyOtp = async ({ email, otp }) => {
     try {
       const res = await authApi.verifyOtp({ email, otp });
       const { token, user: apiUser } = res.data;
@@ -132,32 +101,14 @@ export function AuthProvider({ children }) {
       const sessionUser = { ...apiUser, mode: 'live' };
       setUser(sessionUser);
       localStorage.setItem('lwd_user', JSON.stringify(sessionUser));
-      localStorage.setItem('lwd_authenticated', 'true');
       setIsAuthenticated(true);
       setPendingOtpEmail(null);
       return { ok: true };
     } catch (err) {
-      if (err.response) {
-        return { ok: false, message: err.response.data?.message || 'Invalid OTP code.' };
-      }
-      if (otp !== '482910' && otp.length !== 6) {
-        return { ok: false, message: 'Enter the 6-digit sandbox OTP (482910).' };
-      }
-      const newUser = {
-        id: `usr-${Date.now()}`,
-        name: name || 'Employer User',
-        email,
-        role: role || 'Company Admin',
-        companyName: companyName || 'Acme Talent Labs Pvt. Ltd.',
-        otpVerified: true,
-        mode: 'preview',
+      return {
+        ok: false,
+        message: err.response?.data?.message || 'Invalid or expired OTP code.',
       };
-      setUser(newUser);
-      localStorage.setItem('lwd_user', JSON.stringify(newUser));
-      localStorage.setItem('lwd_authenticated', 'true');
-      setIsAuthenticated(true);
-      setPendingOtpEmail(null);
-      return { ok: true };
     }
   };
 
@@ -171,20 +122,17 @@ export function AuthProvider({ children }) {
           const updated = { ...res.data.user, mode: 'live' };
           setUser(updated);
           localStorage.setItem('lwd_user', JSON.stringify(updated));
-          return;
         }
       } catch {
-        // Fallback local update
+        // Ignore if disabled in production
       }
     }
-    const updated = { ...user, role };
-    setUser(updated);
-    localStorage.setItem('lwd_user', JSON.stringify(updated));
   };
 
   const logout = () => {
     localStorage.removeItem('lwd_token');
-    localStorage.setItem('lwd_authenticated', 'false');
+    localStorage.removeItem('lwd_user');
+    setUser(null);
     setIsAuthenticated(false);
   };
 

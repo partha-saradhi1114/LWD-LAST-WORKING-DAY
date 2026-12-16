@@ -1,7 +1,7 @@
 import { Gem, CheckCircle2, Zap, ShieldCheck, ArrowUpRight } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
-import { SUBSCRIPTION_PLANS } from '../data/previewData';
+import { SUBSCRIPTION_PLANS } from '../config/constants';
 
 export default function PlansCreditsPage() {
   const { credits, currentPlanId, transactions, contacts, upgradePlan, topUpCredits } = useWorkspace();
