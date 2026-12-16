@@ -49,7 +49,7 @@ export default function SettingsPage() {
           Workspace Settings & Job360 Integration
         </h1>
         <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-          Configure employer account, RBAC permissions, security policies, and Job360 REST synchronization
+          Manage your employer account, team roles, notification preferences, and integrations
         </p>
       </div>
 
@@ -59,7 +59,6 @@ export default function SettingsPage() {
           { id: 'account', label: 'Account & Security', icon: Lock },
           { id: 'team', label: 'Users & RBAC Roles', icon: Users },
           { id: 'notifications', label: 'Notifications', icon: Bell },
-          { id: 'job360', label: 'Job360 API Integration', icon: PlugZap },
         ].map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;

@@ -48,9 +48,14 @@ export async function fetchEligibleCandidatesFromJob360({ updatedSince } = {}) {
   }
 
   const data = await response.json();
+  const candidates = Array.isArray(data?.data?.candidates)
+    ? data.data.candidates
+    : Array.isArray(data?.candidates)
+      ? data.candidates
+      : [];
   return {
     sourceMode: 'Live REST API Pull',
-    candidates: Array.isArray(data?.candidates) ? data.candidates : [],
+    candidates,
   };
 }
 

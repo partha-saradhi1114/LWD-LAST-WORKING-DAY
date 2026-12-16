@@ -88,7 +88,7 @@ async function start() {
 
   const intervalMs = Number(process.env.JOB360_SYNC_INTERVAL_MS) || 900000;
   let syncing = false;
-  setInterval(async () => {
+  const runSync = async () => {
     if (syncing) return;
     syncing = true;
     try {
@@ -99,7 +99,9 @@ async function start() {
     } finally {
       syncing = false;
     }
-  }, intervalMs);
+  };
+  runSync();
+  setInterval(runSync, intervalMs);
 }
 
 start().catch((err) => {

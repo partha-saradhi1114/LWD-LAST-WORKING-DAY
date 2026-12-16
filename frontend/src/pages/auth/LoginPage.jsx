@@ -88,6 +88,13 @@ export default function LoginPage() {
       {/* Right Sign In Form */}
       <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
         <div className="w-full max-w-md lwd-card p-7 lg:p-8">
+          <a
+            href={import.meta.env.VITE_JOB360_URL || 'http://localhost:3000'}
+            className="inline-flex items-center gap-1.5 text-xs font-semibold mb-4 hover:underline transition"
+            style={{ color: 'var(--lwd-text-muted)' }}
+          >
+            ← Return to Job360 Homepage
+          </a>
           <h2 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
             Employer Sign In
           </h2>

@@ -1,4 +1,5 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import CandidateProfile from '../models/CandidateProfile.js';
 import CandidateContact from '../models/CandidateContact.js';
 import Subscription from '../models/Subscription.js';
@@ -101,6 +102,9 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
 
 router.get('/:id', requireAuth, requirePermission('viewCandidates'), async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid candidate ID.' });
+    }
     const candidate = await CandidateProfile.findById(req.params.id);
     if (!candidate || !candidate.consent?.discoverableInLwd) {
       return res.status(404).json({ message: 'Candidate not found or not discoverable.' });
@@ -124,6 +128,9 @@ router.get('/:id', requireAuth, requirePermission('viewCandidates'), async (req,
 
 router.get('/:id/resume', requireAuth, requirePermission('viewResumes'), async (req, res) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid candidate ID.' });
+    }
     const candidate = await CandidateProfile.findById(req.params.id);
     if (!candidate || !candidate.consent?.discoverableInLwd) {
       return res.status(404).json({ message: 'Candidate not found.' });

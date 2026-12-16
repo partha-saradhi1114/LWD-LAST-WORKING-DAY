@@ -17,6 +17,7 @@ const jobSchema = new mongoose.Schema(
     salaryRange: { type: String, default: 'Competitive' },
     skills: [{ type: String }],
     description: { type: String, required: true },
+    applyUrl: { type: String, default: '', trim: true },
     status: { type: String, enum: ['Active', 'Paused', 'Archived'], default: 'Active', index: true },
     viewsCount: { type: Number, default: 0 },
     job360JobId: { type: String, default: null, index: true },

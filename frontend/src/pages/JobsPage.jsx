@@ -25,6 +25,7 @@ const EMPTY_JOB = {
   salaryRange: '₹10 - 16 LPA',
   skills: 'React.js, Node.js, MongoDB',
   status: 'Active',
+  applyUrl: '',
   description: '',
 };
 
@@ -409,6 +410,16 @@ export default function JobsPage() {
               required
               value={editingJob.skills}
               onChange={(e) => setEditingJob({ ...editingJob, skills: e.target.value })}
+              className="w-full px-3 py-2 lwd-input"
+            />
+          </div>
+          <div>
+            <label className="block font-bold mb-1">Apply / Career URL (Optional)</label>
+            <input
+              type="url"
+              value={editingJob.applyUrl || ''}
+              onChange={(e) => setEditingJob({ ...editingJob, applyUrl: e.target.value })}
+              placeholder="https://careers.yourcompany.com/jobs/..."
               className="w-full px-3 py-2 lwd-input"
             />
           </div>
