@@ -56,14 +56,14 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
         style={({ isActive }) =>
           isActive
             ? {
-                background: 'var(--lwd-sidebar-active-bg)',
-                color: 'var(--lwd-sidebar-active-text)',
-                fontWeight: 700,
-                boxShadow: '0 8px 20px -6px rgba(13, 76, 212, 0.55)',
-              }
+              background: 'var(--lwd-sidebar-active-bg)',
+              color: 'var(--lwd-sidebar-active-text)',
+              fontWeight: 700,
+              boxShadow: '0 8px 20px -6px rgba(13, 76, 212, 0.55)',
+            }
             : {
-                color: 'var(--lwd-sidebar-text)',
-              }
+              color: 'var(--lwd-sidebar-text)',
+            }
         }
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -84,9 +84,8 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
 
   const sidebarContent = (
     <aside
-      className={`h-full flex flex-col justify-between transition-all duration-200 ${
-        collapsed ? 'w-20' : 'w-64'
-      }`}
+      className={`h-full flex flex-col justify-between transition-all duration-200 ${collapsed ? 'w-20' : 'w-64'
+        }`}
       style={{
         background: 'var(--lwd-sidebar-bg)',
         color: 'var(--lwd-sidebar-text)',

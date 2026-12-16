@@ -103,29 +103,29 @@ export default function DashboardPage() {
 
   const discoveryBreakdown = hasLiveCandidates
     ? [
-        {
-          name: 'Immediate / <=15d LWD',
-          value: Math.round((immCount / totalCands) * 100),
-        },
-        {
-          name: '30 Days Notice',
-          value: Math.round((thirtyCount / totalCands) * 100),
-        },
-        {
-          name: '60+ Days Notice',
-          value: Math.round((sixtyCount / totalCands) * 100),
-        },
-        {
-          name: 'Flexible / Other',
-          value: Math.round((otherCount / totalCands) * 100),
-        },
-      ]
+      {
+        name: 'Immediate / <=15d LWD',
+        value: Math.round((immCount / totalCands) * 100),
+      },
+      {
+        name: '30 Days Notice',
+        value: Math.round((thirtyCount / totalCands) * 100),
+      },
+      {
+        name: '60+ Days Notice',
+        value: Math.round((sixtyCount / totalCands) * 100),
+      },
+      {
+        name: 'Flexible / Other',
+        value: Math.round((otherCount / totalCands) * 100),
+      },
+    ]
     : [
-        { name: 'Immediate / <=15d LWD', value: 44 },
-        { name: '30 Days Notice', value: 31 },
-        { name: '60+ Days Notice', value: 15 },
-        { name: 'Flexible / Other', value: 10 },
-      ];
+      { name: 'Immediate / <=15d LWD', value: 44 },
+      { name: '30 Days Notice', value: 31 },
+      { name: '60+ Days Notice', value: 15 },
+      { name: 'Flexible / Other', value: 10 },
+    ];
 
   const liveInterviews = applications.filter(
     (a) => a.stage?.includes('Interview') || a.stage === 'HR Round'
@@ -133,51 +133,51 @@ export default function DashboardPage() {
 
   const hiringVelocity = hasLiveFunnelData
     ? [
-        {
-          week: 'W1',
-          views: profileViewsCount > 0 ? Math.max(1, Math.round(profileViewsCount * 0.35)) : 0,
-          shortlists: shortlists.length > 0 ? Math.max(0, Math.round(shortlists.length * 0.25)) : 0,
-          interviews: liveInterviews > 0 ? Math.max(0, Math.round(liveInterviews * 0.2)) : 0,
-        },
-        {
-          week: 'W2',
-          views: profileViewsCount > 0 ? Math.max(1, Math.round(profileViewsCount * 0.48)) : 0,
-          shortlists: shortlists.length > 0 ? Math.max(0, Math.round(shortlists.length * 0.4)) : 0,
-          interviews: liveInterviews > 0 ? Math.max(0, Math.round(liveInterviews * 0.35)) : 0,
-        },
-        {
-          week: 'W3',
-          views: profileViewsCount > 0 ? Math.max(1, Math.round(profileViewsCount * 0.62)) : 0,
-          shortlists: shortlists.length > 0 ? Math.max(0, Math.round(shortlists.length * 0.55)) : 0,
-          interviews: liveInterviews > 0 ? Math.max(0, Math.round(liveInterviews * 0.5)) : 0,
-        },
-        {
-          week: 'W4',
-          views: profileViewsCount > 0 ? Math.max(1, Math.round(profileViewsCount * 0.78)) : 0,
-          shortlists: shortlists.length > 0 ? Math.max(0, Math.round(shortlists.length * 0.75)) : 0,
-          interviews: liveInterviews > 0 ? Math.max(0, Math.round(liveInterviews * 0.7)) : 0,
-        },
-        {
-          week: 'W5',
-          views: profileViewsCount > 0 ? Math.max(1, Math.round(profileViewsCount * 0.9)) : 0,
-          shortlists: shortlists.length > 0 ? Math.max(0, Math.round(shortlists.length * 0.9)) : 0,
-          interviews: liveInterviews > 0 ? Math.max(0, Math.round(liveInterviews * 0.85)) : 0,
-        },
-        {
-          week: 'Current',
-          views: profileViewsCount,
-          shortlists: shortlists.length,
-          interviews: liveInterviews,
-        },
-      ]
+      {
+        week: 'W1',
+        views: profileViewsCount > 0 ? Math.max(1, Math.round(profileViewsCount * 0.35)) : 0,
+        shortlists: shortlists.length > 0 ? Math.max(0, Math.round(shortlists.length * 0.25)) : 0,
+        interviews: liveInterviews > 0 ? Math.max(0, Math.round(liveInterviews * 0.2)) : 0,
+      },
+      {
+        week: 'W2',
+        views: profileViewsCount > 0 ? Math.max(1, Math.round(profileViewsCount * 0.48)) : 0,
+        shortlists: shortlists.length > 0 ? Math.max(0, Math.round(shortlists.length * 0.4)) : 0,
+        interviews: liveInterviews > 0 ? Math.max(0, Math.round(liveInterviews * 0.35)) : 0,
+      },
+      {
+        week: 'W3',
+        views: profileViewsCount > 0 ? Math.max(1, Math.round(profileViewsCount * 0.62)) : 0,
+        shortlists: shortlists.length > 0 ? Math.max(0, Math.round(shortlists.length * 0.55)) : 0,
+        interviews: liveInterviews > 0 ? Math.max(0, Math.round(liveInterviews * 0.5)) : 0,
+      },
+      {
+        week: 'W4',
+        views: profileViewsCount > 0 ? Math.max(1, Math.round(profileViewsCount * 0.78)) : 0,
+        shortlists: shortlists.length > 0 ? Math.max(0, Math.round(shortlists.length * 0.75)) : 0,
+        interviews: liveInterviews > 0 ? Math.max(0, Math.round(liveInterviews * 0.7)) : 0,
+      },
+      {
+        week: 'W5',
+        views: profileViewsCount > 0 ? Math.max(1, Math.round(profileViewsCount * 0.9)) : 0,
+        shortlists: shortlists.length > 0 ? Math.max(0, Math.round(shortlists.length * 0.9)) : 0,
+        interviews: liveInterviews > 0 ? Math.max(0, Math.round(liveInterviews * 0.85)) : 0,
+      },
+      {
+        week: 'Current',
+        views: profileViewsCount,
+        shortlists: shortlists.length,
+        interviews: liveInterviews,
+      },
+    ]
     : [
-        { week: 'W1', views: 140, shortlists: 12, interviews: 4 },
-        { week: 'W2', views: 215, shortlists: 18, interviews: 7 },
-        { week: 'W3', views: 195, shortlists: 16, interviews: 9 },
-        { week: 'W4', views: 290, shortlists: 26, interviews: 14 },
-        { week: 'W5', views: 365, shortlists: 34, interviews: 19 },
-        { week: 'W6', views: 440, shortlists: 42, interviews: 24 },
-      ];
+      { week: 'W1', views: 140, shortlists: 12, interviews: 4 },
+      { week: 'W2', views: 215, shortlists: 18, interviews: 7 },
+      { week: 'W3', views: 195, shortlists: 16, interviews: 9 },
+      { week: 'W4', views: 290, shortlists: 26, interviews: 14 },
+      { week: 'W5', views: 365, shortlists: 34, interviews: 19 },
+      { week: 'W6', views: 440, shortlists: 42, interviews: 24 },
+    ];
 
   const jobPerformance = jobs.slice(0, 5).map((j) => ({
     job: j.title.length > 16 ? `${j.title.slice(0, 15)}…` : j.title,
@@ -188,47 +188,47 @@ export default function DashboardPage() {
   const recentFeed = [
     ...(syncLogs[0]
       ? [
-          {
-            icon: CheckCircle2,
-            color: 'var(--lwd-success)',
-            title: syncLogs[0].mode || 'Job360 Sync',
-            sub: syncLogs[0].message,
-            time: syncLogs[0].timestamp || 'Recent',
-          },
-        ]
+        {
+          icon: CheckCircle2,
+          color: 'var(--lwd-success)',
+          title: syncLogs[0].mode || 'Job360 Sync',
+          sub: syncLogs[0].message,
+          time: syncLogs[0].timestamp || 'Recent',
+        },
+      ]
       : []),
     ...(contacts[0]
       ? [
-          {
-            icon: Unlock,
-            color: 'var(--lwd-primary)',
-            title: 'Contact Unlocked',
-            sub: `${contacts[0].followUpStatus} • 1 credit used`,
-            time: contacts[0].unlockedAt || 'Recent',
-          },
-        ]
+        {
+          icon: Unlock,
+          color: 'var(--lwd-primary)',
+          title: 'Contact Unlocked',
+          sub: `${contacts[0].followUpStatus} • 1 credit used`,
+          time: contacts[0].unlockedAt || 'Recent',
+        },
+      ]
       : []),
     ...(shortlists[0]
       ? [
-          {
-            icon: BookmarkCheck,
-            color: 'var(--lwd-secondary)',
-            title: 'Candidate Shortlisted',
-            sub: `Status: ${shortlists[0].status} • Added by ${shortlists[0].addedBy}`,
-            time: shortlists[0].addedAt || 'Recent',
-          },
-        ]
+        {
+          icon: BookmarkCheck,
+          color: 'var(--lwd-secondary)',
+          title: 'Candidate Shortlisted',
+          sub: `Status: ${shortlists[0].status} • Added by ${shortlists[0].addedBy}`,
+          time: shortlists[0].addedAt || 'Recent',
+        },
+      ]
       : []),
     ...(applications[0]
       ? [
-          {
-            icon: Clock,
-            color: 'var(--lwd-warning)',
-            title: 'Application Pipeline Updated',
-            sub: `Stage: ${applications[0].stage}`,
-            time: applications[0].appliedAt || 'Recent',
-          },
-        ]
+        {
+          icon: Clock,
+          color: 'var(--lwd-warning)',
+          title: 'Application Pipeline Updated',
+          sub: `Stage: ${applications[0].stage}`,
+          time: applications[0].appliedAt || 'Recent',
+        },
+      ]
       : []),
   ];
 

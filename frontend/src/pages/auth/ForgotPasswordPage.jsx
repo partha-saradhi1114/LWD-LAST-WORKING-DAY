@@ -6,15 +6,30 @@ import { authApi } from '../../services/api';
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    try {
-      await authApi.forgotPassword({ email });
-    } catch {
-      // Sandbox fallback confirmation
+    setError('');
+    const trimmedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError('Please enter a valid work email address.');
+      return;
     }
-    setSent(true);
+
+    setLoading(true);
+    try {
+      await authApi.forgotPassword({ email: trimmedEmail });
+      setSent(true);
+    } catch (err) {
+      setError(
+        err.response?.data?.message ||
+          'Unable to reach backend server to request reset token. Ensure the backend is running.'
+      );
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -30,13 +45,22 @@ export default function ForgotPasswordPage() {
           Enter your registered work email to receive a password reset OTP token.
         </p>
 
+        {error && (
+          <div
+            className="mt-4 p-3 rounded-xl text-xs font-semibold"
+            style={{ backgroundColor: 'var(--lwd-danger-soft)', color: 'var(--lwd-danger)' }}
+          >
+            {error}
+          </div>
+        )}
+
         {sent ? (
           <div className="mt-6 space-y-4">
             <div className="p-4 rounded-xl flex items-start gap-2.5 text-xs" style={{ backgroundColor: 'var(--lwd-success-soft)', color: 'var(--lwd-success)' }}>
               <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
               <div>
-                <p className="font-bold">Reset instructions prepared for {email}</p>
-                <p className="mt-1 opacity-90">Proceed to the reset page with your OTP token.</p>
+                <p className="font-bold">Reset instructions prepared for {email.trim()}</p>
+                <p className="mt-1 opacity-90">Proceed to the reset page with your reset token.</p>
               </div>
             </div>
             <Link to="/reset-password" className="block text-center w-full py-2.5 text-xs font-bold lwd-btn-primary">
@@ -61,8 +85,12 @@ export default function ForgotPasswordPage() {
                 />
               </div>
             </div>
-            <button type="submit" className="w-full py-2.5 text-sm font-bold lwd-btn-primary cursor-pointer">
-              Send Reset Token
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-2.5 text-sm font-bold lwd-btn-primary cursor-pointer disabled:opacity-60"
+            >
+              {loading ? 'Sending...' : 'Send Reset Token'}
             </button>
           </form>
         )}

@@ -15,9 +15,8 @@ export default function StatSparkCard({
   return (
     <div
       onClick={onClick}
-      className={`lwd-card-3d p-4 sm:p-5 flex items-center justify-between gap-3 ${
-        onClick ? 'lwd-card-3d-interactive cursor-pointer' : ''
-      }`}
+      className={`lwd-card-3d p-4 sm:p-5 flex items-center justify-between gap-3 ${onClick ? 'lwd-card-3d-interactive cursor-pointer' : ''
+        }`}
     >
       <div className="flex items-center gap-3.5 min-w-0">
         <div

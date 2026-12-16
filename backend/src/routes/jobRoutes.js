@@ -1,13 +1,86 @@
 import express from 'express';
+import { z } from 'zod';
 import Job from '../models/Job.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { formatZodError, isValidObjectId } from '../utils/validation.js';
 
 const router = express.Router();
+
+const jobFieldsSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(2, 'Job title must be at least 2 characters')
+    .max(150)
+    .refine((val) => !/\d/.test(val), 'Job title cannot contain numbers')
+    .refine((val) => /^[A-Z]/.test(val), 'Job title must start with a capital letter')
+    .refine(
+      (val) => /^[A-Z][A-Za-z &/|]*$/.test(val),
+      'Job title only allows letters, spaces, & and / (or |); other special characters are not allowed'
+    ),
+  department: z
+    .string()
+    .trim()
+    .min(2, 'Department is required')
+    .max(100)
+    .refine((val) => !/\d/.test(val), 'Department cannot contain numbers')
+    .refine((val) => /^[A-Z]/.test(val), 'Department must start with a capital letter')
+    .default('Engineering'),
+  location: z
+    .string()
+    .trim()
+    .min(2, 'Location is required')
+    .max(250)
+    .refine(
+      (val) => {
+        const parts = val
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+        return parts.length > 0 && parts.every((p) => p.length >= 2);
+      },
+      'Provide valid comma-separated locations (at least 2 characters each)'
+    ),
+  workMode: z.enum(['Fulltime', 'Hybrid', 'Remote', 'Onsite']).default('Hybrid'),
+  employmentType: z.enum(['Full-time', 'Contract', 'Internship']).default('Full-time'),
+  experience: z.union([z.string().trim().max(50), z.number().min(0).max(50)]).optional(),
+  experienceMin: z.coerce.number().min(0).max(50).optional(),
+  experienceMax: z.coerce.number().min(0).max(50).optional(),
+  noticePeriod: z
+    .string()
+    .trim()
+    .min(2, 'Notice period is required')
+    .max(80)
+    .refine((val) => /^[A-Z]/.test(val), 'Notice period must start with a capital letter')
+    .default('Up to 30 Days'),
+  negotiation: z.string().trim().max(80).default('Negotiable'),
+  salaryRange: z.string().trim().max(80).default('Competitive'),
+  skills: z
+    .union([
+      z.array(z.string().trim().min(1)).max(30),
+      z.string().transform((s) =>
+        s
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean)
+      ),
+    ])
+    .refine((arr) => arr.length > 0, 'At least one required skill must be provided'),
+  description: z.string().trim().min(10, 'Job description must be at least 10 characters').max(5000),
+  status: z.enum(['Active', 'Paused', 'Archived']).default('Active'),
+});
+
+const jobUpdateSchema = jobFieldsSchema.partial();
 
 router.get('/', requireAuth, async (req, res) => {
   try {
     const filter = { companyId: req.user.companyId };
-    if (req.query.status) filter.status = req.query.status;
+    if (req.query.status) {
+      if (!['Active', 'Paused', 'Archived'].includes(req.query.status)) {
+        return res.status(400).json({ message: 'Invalid job status filter.' });
+      }
+      filter.status = req.query.status;
+    }
     const jobs = await Job.find(filter).sort({ createdAt: -1 });
     res.json({ jobs });
   } catch (err) {
@@ -17,8 +90,28 @@ router.get('/', requireAuth, async (req, res) => {
 
 router.post('/', requireAuth, requirePermission('manageJobs'), async (req, res) => {
   try {
+    const parsed = jobFieldsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+
+    const data = parsed.data;
+    const expStr = data.experience !== undefined ? String(data.experience) : undefined;
     const job = await Job.create({
-      ...req.body,
+      title: data.title,
+      department: data.department,
+      location: data.location,
+      workMode: data.workMode,
+      employmentType: data.employmentType,
+      experience: expStr ?? '2',
+      experienceMin: data.experienceMin ?? 0,
+      experienceMax: data.experienceMax ?? 10,
+      noticePeriod: data.noticePeriod,
+      negotiation: data.negotiation,
+      salaryRange: data.salaryRange,
+      skills: data.skills,
+      description: data.description,
+      status: data.status,
       companyId: req.user.companyId,
       createdBy: req.user._id,
     });
@@ -30,10 +123,22 @@ router.post('/', requireAuth, requirePermission('manageJobs'), async (req, res) 
 
 router.put('/:id', requireAuth, requirePermission('manageJobs'), async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid job ID.' });
+    }
+    const parsed = jobUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const updates = { ...parsed.data };
+    if (updates.experience !== undefined) {
+      updates.experience = String(updates.experience);
+    }
+
     const job = await Job.findOneAndUpdate(
       { _id: req.params.id, companyId: req.user.companyId },
-      { $set: req.body },
-      { new: true }
+      { $set: updates },
+      { new: true, runValidators: true }
     );
     if (!job) return res.status(404).json({ message: 'Job not found.' });
     res.json({ job });
@@ -44,6 +149,9 @@ router.put('/:id', requireAuth, requirePermission('manageJobs'), async (req, res
 
 router.delete('/:id', requireAuth, requirePermission('manageJobs'), async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid job ID.' });
+    }
     const deleted = await Job.findOneAndDelete({ _id: req.params.id, companyId: req.user.companyId });
     if (!deleted) return res.status(404).json({ message: 'Job not found.' });
     res.json({ deleted: true });

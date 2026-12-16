@@ -1,9 +1,39 @@
 import express from 'express';
+import { z } from 'zod';
 import Shortlist from '../models/Shortlist.js';
 import ShortlistFolder from '../models/ShortlistFolder.js';
+import CandidateProfile from '../models/CandidateProfile.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { formatZodError, isValidObjectId } from '../utils/validation.js';
 
 const router = express.Router();
+
+const SHORTLIST_STATUSES = ['Saved', 'Contacted', 'Interviewing', 'Finalist', 'On Hold'];
+
+const folderSchema = z.object({
+  name: z.string().trim().min(2, 'Folder name must be at least 2 characters').max(80),
+  description: z.string().trim().max(300).optional().default(''),
+});
+
+const toggleSchema = z.object({
+  candidateId: z.string().refine(isValidObjectId, 'Valid candidateId is required'),
+  folderId: z
+    .string()
+    .optional()
+    .refine((v) => !v || isValidObjectId(v), 'Invalid folderId'),
+  folderName: z.string().trim().max(80).optional(),
+  note: z.string().trim().max(2000).optional().default(''),
+});
+
+const patchShortlistSchema = z.object({
+  status: z.enum(SHORTLIST_STATUSES).optional(),
+  note: z.string().trim().max(2000).optional(),
+  folderName: z.string().trim().min(1).max(80).optional(),
+  folderId: z
+    .string()
+    .optional()
+    .refine((v) => !v || isValidObjectId(v), 'Invalid folderId'),
+});
 
 router.get('/folders', requireAuth, async (req, res) => {
   try {
@@ -16,9 +46,11 @@ router.get('/folders', requireAuth, async (req, res) => {
 
 router.post('/folders', requireAuth, requirePermission('manageShortlists'), async (req, res) => {
   try {
-    const name = String(req.body.name || '').trim();
-    const description = String(req.body.description || '').trim();
-    if (!name) return res.status(400).json({ message: 'Folder name is required.' });
+    const parsed = folderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { name, description } = parsed.data;
 
     const existing = await ShortlistFolder.findOne({ companyId: req.user.companyId, name });
     if (existing) return res.status(200).json({ folder: existing });
@@ -48,11 +80,21 @@ router.get('/', requireAuth, async (req, res) => {
 
 router.post('/toggle', requireAuth, requirePermission('manageShortlists'), async (req, res) => {
   try {
-    const { candidateId, folderId, folderName, note } = req.body;
+    const parsed = toggleSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { candidateId, folderId, folderName, note } = parsed.data;
+
     const existing = await Shortlist.findOne({ companyId: req.user.companyId, candidateId });
     if (existing) {
       await existing.deleteOne();
       return res.json({ shortlisted: false, candidateId });
+    }
+
+    const candidate = await CandidateProfile.findById(candidateId);
+    if (!candidate || !candidate.consent?.discoverableInLwd) {
+      return res.status(404).json({ message: 'Candidate not found or not discoverable.' });
     }
 
     let resolvedFolder = null;
@@ -69,7 +111,7 @@ router.post('/toggle', requireAuth, requirePermission('manageShortlists'), async
       addedBy: req.user._id,
       folderId: resolvedFolder?._id,
       folderName: resolvedFolder?.name || folderName || 'General Shortlist',
-      note: note || '',
+      note,
     });
     const populated = await Shortlist.findById(created._id).populate('addedBy', 'name role');
     res.status(201).json({ shortlisted: true, shortlist: populated });
@@ -80,7 +122,14 @@ router.post('/toggle', requireAuth, requirePermission('manageShortlists'), async
 
 router.patch('/:id', requireAuth, requirePermission('manageShortlists'), async (req, res) => {
   try {
-    const { status, note, folderName, folderId } = req.body;
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid shortlist ID.' });
+    }
+    const parsed = patchShortlistSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { status, note, folderName, folderId } = parsed.data;
     const updated = await Shortlist.findOneAndUpdate(
       { _id: req.params.id, companyId: req.user.companyId },
       {
@@ -91,7 +140,7 @@ router.patch('/:id', requireAuth, requirePermission('manageShortlists'), async (
           ...(folderId && { folderId }),
         },
       },
-      { new: true }
+      { new: true, runValidators: true }
     ).populate('addedBy', 'name role');
     if (!updated) return res.status(404).json({ message: 'Shortlist record not found.' });
     res.json({ shortlist: updated });

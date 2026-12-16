@@ -395,8 +395,9 @@ export function WorkspaceProvider({ children }) {
 
   const saveJob = async (jobPayload) => {
     if (!permissions.manageJobs) {
-      notify('Your role cannot create or edit job postings.', 'error');
-      return;
+      const message = 'Your role cannot create or edit job postings.';
+      notify(message, 'error');
+      return { ok: false, message };
     }
     try {
       if (jobPayload.id) {
@@ -410,8 +411,11 @@ export function WorkspaceProvider({ children }) {
         setJobs((prev) => [norm, ...prev]);
         notify(`Published new job "${norm.title}".`);
       }
+      return { ok: true };
     } catch (err) {
-      notify(err.response?.data?.message || 'Failed to save job.', 'error');
+      const message = err.response?.data?.message || 'Failed to save job.';
+      notify(message, 'error');
+      return { ok: false, message };
     }
   };
 
@@ -545,15 +549,17 @@ export function WorkspaceProvider({ children }) {
   const addTeamMember = async (member) => {
     if (!permissions.manageUsers) {
       notify('Only Administrators can invite or manage team members.', 'error');
-      return;
+      return false;
     }
     try {
       const res = await companyApi.inviteUser(member);
       const u = res.data.user;
       setTeamUsers((prev) => [{ ...u, id: u._id || u.id, lastLogin: 'Never' }, ...prev]);
       notify(`Invited ${u.name} (${u.role}).`);
+      return true;
     } catch (err) {
       notify(err.response?.data?.message || 'Failed to invite team member.', 'error');
+      return false;
     }
   };
 

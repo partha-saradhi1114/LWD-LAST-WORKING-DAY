@@ -26,23 +26,35 @@ import { useWorkspace } from '../context/WorkspaceContext';
 const INITIAL_FILTERS = {
   query: '',
   location: '',
+  includeApplied: true,
+  locationDistance: '',
+  activeInDays: '',
+  englishLevels: [],
+  departments: [],
+  languages: [],
   expBuckets: [],
   minExp: '',
   maxExp: '',
-  salaryRange: '',
-  qualification: '',
+  industries: [],
+  qualifications: [],
+  degrees: [],
+  genders: [],
+  minAge: '',
+  maxAge: '',
+  minSalary: '',
+  maxSalary: '',
+  includeWithoutSalary: true,
   noticePeriod: '',
   skills: [],
-  department: '',
-  industry: '',
   workMode: '',
   employmentType: '',
-  language: '',
-  englishProficiency: '',
   certification: '',
   resumeOnly: false,
   verifiedOnly: false,
 };
+
+const capitalizeFirstLetter = (val) =>
+  String(val || '').replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
 
 export default function CandidateDatabasePage() {
   const navigate = useNavigate();
@@ -59,9 +71,9 @@ export default function CandidateDatabasePage() {
 
   const [filters, setFilters] = useState(() => ({
     ...INITIAL_FILTERS,
-    query: searchParams.get('q') || '',
+    query: capitalizeFirstLetter(searchParams.get('q') || ''),
   }));
-  const [searchDraft, setSearchDraft] = useState(() => searchParams.get('q') || '');
+  const [searchDraft, setSearchDraft] = useState(() => capitalizeFirstLetter(searchParams.get('q') || ''));
   const [locationDraft, setLocationDraft] = useState('');
   const resultsRef = useRef(null);
   const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'all');
@@ -77,8 +89,9 @@ export default function CandidateDatabasePage() {
   useEffect(() => {
     const q = searchParams.get('q');
     if (q !== null) {
-      setSearchDraft(q);
-      setFilters((p) => ({ ...p, query: q }));
+      const formatted = capitalizeFirstLetter(q);
+      setSearchDraft(formatted);
+      setFilters((p) => ({ ...p, query: formatted }));
       setPage(1);
     }
   }, [searchParams]);
@@ -150,20 +163,94 @@ export default function CandidateDatabasePage() {
     if (filters.minExp !== '') list = list.filter((c) => c.experienceYears >= Number(filters.minExp));
     if (filters.maxExp !== '') list = list.filter((c) => c.experienceYears <= Number(filters.maxExp));
 
-    // Salary range
-    if (filters.salaryRange) {
+    if (filters.includeApplied === false) {
+      const appliedIds = new Set(applications.map((a) => a.candidateId));
+      list = list.filter((c) => !appliedIds.has(c.id));
+    }
+
+    if (filters.locationDistance) {
+      const kmMatch = filters.locationDistance.match(/^(\d+)\s*KM/i);
+      if (kmMatch) {
+        const maxKm = Number(kmMatch[1]);
+        list = list.filter(
+          (c) => c.locationDistanceKm === null || c.locationDistanceKm === undefined || c.locationDistanceKm <= maxKm
+        );
+      }
+    }
+
+    if (filters.activeInDays !== '') {
+      const maxMinutes = Number(filters.activeInDays) * 1440;
+      list = list.filter((c) => (c.lastActiveMinutes ?? 0) <= maxMinutes);
+    }
+
+    if (filters.englishLevels.length > 0) {
       list = list.filter((c) => {
-        const s = c.expectedSalaryLpa;
-        if (filters.salaryRange === '0-6') return s <= 6;
-        if (filters.salaryRange === '6-12') return s >= 6 && s <= 12;
-        if (filters.salaryRange === '12-20') return s >= 12 && s <= 20;
-        if (filters.salaryRange === '20+') return s >= 20;
-        return true;
+        const prof = String(c.englishProficiency || '').toLowerCase();
+        return filters.englishLevels.some((lvl) => prof.includes(lvl.toLowerCase()));
       });
     }
 
-    if (filters.qualification) {
-      list = list.filter((c) => c.qualification.toLowerCase().includes(filters.qualification.toLowerCase()));
+    if (filters.departments.length > 0) {
+      list = list.filter((c) =>
+        filters.departments.some((d) => String(c.department || '').toLowerCase() === d.toLowerCase())
+      );
+    }
+
+    if (filters.languages.length > 0) {
+      list = list.filter((c) =>
+        filters.languages.some((lang) =>
+          (c.languages || []).some((cl) => cl.toLowerCase().includes(lang.toLowerCase()))
+        )
+      );
+    }
+
+    if (filters.industries.length > 0) {
+      list = list.filter((c) =>
+        filters.industries.some((ind) =>
+          String(c.industry || '').toLowerCase().includes(ind.toLowerCase())
+        )
+      );
+    }
+
+    if (filters.qualifications.length > 0) {
+      list = list.filter((c) =>
+        filters.qualifications.some((q) =>
+          String(c.qualification || '').toLowerCase().includes(q.toLowerCase())
+        )
+      );
+    }
+
+    if (filters.degrees.length > 0) {
+      list = list.filter((c) =>
+        filters.degrees.some((deg) =>
+          String(c.degree || '').toLowerCase().includes(deg.toLowerCase())
+        )
+      );
+    }
+
+    if (filters.genders.length > 0) {
+      list = list.filter((c) =>
+        filters.genders.some((g) => String(c.gender || '').toLowerCase() === g.toLowerCase())
+      );
+    }
+
+    if (filters.minAge !== '') {
+      const minA = Number(filters.minAge);
+      list = list.filter((c) => c.age !== null && c.age !== undefined && Number(c.age) >= minA);
+    }
+    if (filters.maxAge !== '') {
+      const maxA = Number(filters.maxAge);
+      list = list.filter((c) => c.age !== null && c.age !== undefined && Number(c.age) <= maxA);
+    }
+
+    if (filters.minSalary !== '' || filters.maxSalary !== '' || filters.includeWithoutSalary === false) {
+      list = list.filter((c) => {
+        const sal = Number(c.expectedSalaryLpa || 0);
+        if (!sal) return filters.includeWithoutSalary !== false;
+        if (filters.minSalary !== '' && sal < Number(filters.minSalary)) return false;
+        if (filters.maxSalary !== '' && sal > Number(filters.maxSalary)) return false;
+        return true;
+      });
     }
 
     if (filters.noticePeriod !== '') {
@@ -178,29 +265,16 @@ export default function CandidateDatabasePage() {
     if (filters.skills.length > 0) {
       list = list.filter((c) =>
         filters.skills.every((sk) =>
-          c.skills.some((cs) => cs.toLowerCase().includes(sk.toLowerCase()))
+          (c.skills || []).some((cs) => cs.toLowerCase().includes(sk.toLowerCase()))
         )
       );
     }
 
-    if (filters.department) list = list.filter((c) => c.department === filters.department);
-    if (filters.industry)
-      list = list.filter((c) => c.industry.toLowerCase().includes(filters.industry.toLowerCase()));
     if (filters.workMode) list = list.filter((c) => c.workMode === filters.workMode);
     if (filters.employmentType) list = list.filter((c) => c.employmentType === filters.employmentType);
-    if (filters.language) {
-      list = list.filter((c) =>
-        c.languages.some((l) => l.toLowerCase().includes(filters.language.toLowerCase()))
-      );
-    }
-    if (filters.englishProficiency) {
-      list = list.filter((c) =>
-        c.englishProficiency.toLowerCase().includes(filters.englishProficiency.toLowerCase())
-      );
-    }
     if (filters.certification) {
       list = list.filter((c) =>
-        c.certifications.some((cert) =>
+        (c.certifications || []).some((cert) =>
           cert.toLowerCase().includes(filters.certification.toLowerCase())
         )
       );
@@ -217,7 +291,7 @@ export default function CandidateDatabasePage() {
     if (sortBy === 'salary') sorted.sort((a, b) => a.expectedSalaryLpa - b.expectedSalaryLpa);
 
     return sorted;
-  }, [candidates, activeTab, filters, sortBy, shortlists]);
+  }, [candidates, activeTab, filters, sortBy, shortlists, applications]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCandidates.length / pageSize));
   const paginatedCandidates = filteredCandidates.slice((page - 1) * pageSize, page * pageSize);
@@ -232,9 +306,11 @@ export default function CandidateDatabasePage() {
 
   const handleHeroSearch = (e) => {
     e.preventDefault();
+    const formattedQuery = capitalizeFirstLetter(searchDraft.trim());
+    setSearchDraft(formattedQuery);
     setFilters((p) => ({
       ...p,
-      query: searchDraft.trim(),
+      query: formattedQuery,
       location: locationDraft,
     }));
     setPage(1);
@@ -286,7 +362,7 @@ export default function CandidateDatabasePage() {
             <input
               type="text"
               value={searchDraft}
-              onChange={(e) => setSearchDraft(e.target.value)}
+              onChange={(e) => setSearchDraft(capitalizeFirstLetter(e.target.value))}
               placeholder="Search by name, skills, designation, company, or Job360 ID (e.g. React, Ananya, Hyderabad)"
               className="w-full text-xs sm:text-sm bg-transparent focus:outline-none"
               style={{ color: 'var(--lwd-text)' }}

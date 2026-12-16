@@ -24,7 +24,40 @@ export default function RegisterPage() {
   const handleRegister = async (e) => {
     e.preventDefault();
     setError('');
-    const res = await register(form);
+    const trimmedName = form.name.trim();
+    const trimmedCompany = form.companyName.trim();
+    const trimmedEmail = form.email.trim();
+    if (trimmedName.length < 2) {
+      setError('Full name must be at least 2 characters.');
+      return;
+    }
+    if (trimmedCompany.length < 2) {
+      setError('Company name must be at least 2 characters.');
+      return;
+    }
+    if (/\d/.test(trimmedCompany)) {
+      setError('Company name cannot contain numbers.');
+      return;
+    }
+    if (!/^[A-Z]/.test(trimmedCompany)) {
+      setError('Company name must start with a capital letter.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError('Please enter a valid work email address.');
+      return;
+    }
+    if (form.password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return;
+    }
+
+    const res = await register({
+      ...form,
+      name: trimmedName,
+      companyName: trimmedCompany,
+      email: trimmedEmail,
+    });
     if (res.ok) {
       setDevOtpHint(res.devOtp || '');
       setStep('otp');
@@ -36,7 +69,12 @@ export default function RegisterPage() {
   const handleVerify = async (e) => {
     e.preventDefault();
     setError('');
-    const res = await verifyOtp({ ...form, otp });
+    const cleanOtp = otp.trim();
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      setError('Please enter the 6-digit numeric OTP code.');
+      return;
+    }
+    const res = await verifyOtp({ ...form, email: form.email.trim(), otp: cleanOtp });
     if (res.ok) {
       navigate('/dashboard');
     } else {
@@ -96,7 +134,12 @@ export default function RegisterPage() {
                   <input
                     required
                     value={form.companyName}
-                    onChange={(e) => setForm({ ...form, companyName: e.target.value })}
+                    onChange={(e) => {
+                      const cleaned = e.target.value
+                        .replace(/\d+/g, '')
+                        .replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
+                      setForm({ ...form, companyName: cleaned });
+                    }}
                     className="w-full pl-9 pr-3 py-2 text-sm lwd-input"
                     placeholder="Acme Talent Labs"
                   />

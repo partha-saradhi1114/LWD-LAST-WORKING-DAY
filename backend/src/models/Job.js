@@ -7,7 +7,7 @@ const jobSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true },
     department: { type: String, default: 'Engineering' },
     location: { type: String, required: true },
-    workMode: { type: String, enum: ['Onsite', 'Hybrid', 'Remote'], default: 'Hybrid' },
+    workMode: { type: String, enum: ['Fulltime', 'Hybrid', 'Remote', 'Onsite'], default: 'Hybrid' },
     employmentType: { type: String, enum: ['Full-time', 'Contract', 'Internship'], default: 'Full-time' },
     experience: { type: String, default: '2 - 5 Years' },
     experienceMin: { type: Number, default: 0 },

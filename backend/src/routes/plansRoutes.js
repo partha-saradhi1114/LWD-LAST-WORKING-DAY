@@ -1,7 +1,9 @@
 import express from 'express';
+import { z } from 'zod';
 import Subscription from '../models/Subscription.js';
 import Transaction from '../models/Transaction.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { formatZodError } from '../utils/validation.js';
 
 const router = express.Router();
 
@@ -10,6 +12,15 @@ const PLAN_MAP = {
   growth: { planName: 'Growth Pro', credits: 250, price: '₹14,999' },
   enterprise: { planName: 'Enterprise Suite', credits: 1000, price: '₹39,999' },
 };
+
+const upgradeSchema = z.object({
+  planId: z.enum(['starter', 'growth', 'enterprise']),
+});
+
+const topupSchema = z.object({
+  credits: z.coerce.number().int('Credits must be a whole number').min(1, 'Minimum top-up is 1 credit').max(100000),
+  amountDisplay: z.string().trim().max(50).optional(),
+});
 
 router.get('/', requireAuth, async (req, res) => {
   try {
@@ -25,9 +36,12 @@ router.get('/', requireAuth, async (req, res) => {
 
 router.post('/upgrade', requireAuth, requirePermission('manageBilling'), async (req, res) => {
   try {
-    const { planId } = req.body;
+    const parsed = upgradeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { planId } = parsed.data;
     const meta = PLAN_MAP[planId];
-    if (!meta) return res.status(400).json({ message: 'Invalid planId.' });
 
     const sub = await Subscription.findOneAndUpdate(
       { companyId: req.user.companyId },
@@ -53,15 +67,16 @@ router.post('/upgrade', requireAuth, requirePermission('manageBilling'), async (
 
 router.post('/topup', requireAuth, requirePermission('manageBilling'), async (req, res) => {
   try {
-    const creditsToAdd = Number(req.body.credits);
-    if (!creditsToAdd || creditsToAdd <= 0) {
-      return res.status(400).json({ message: 'Positive credit amount required.' });
+    const parsed = topupSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
     }
+    const creditsToAdd = parsed.data.credits;
 
     const sub = await Subscription.findOneAndUpdate(
       { companyId: req.user.companyId },
       { $inc: { creditsBalance: creditsToAdd } },
-      { new: true }
+      { upsert: true, new: true }
     );
 
     await Transaction.create({
@@ -70,7 +85,7 @@ router.post('/topup', requireAuth, requirePermission('manageBilling'), async (re
       type: 'Credit',
       credits: creditsToAdd,
       description: `Credit Top-Up (+${creditsToAdd} Credits)`,
-      amountDisplay: req.body.amountDisplay || 'Top-Up',
+      amountDisplay: parsed.data.amountDisplay || 'Top-Up',
       status: 'Completed',
     });
 

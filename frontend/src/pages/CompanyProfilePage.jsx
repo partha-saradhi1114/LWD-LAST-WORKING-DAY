@@ -8,14 +8,43 @@ export default function CompanyProfilePage() {
   const { company, updateCompany, backendConnected, notify } = useWorkspace();
   const { permissions } = useAuth();
   const [form, setForm] = useState(company);
+  const [fieldErrors, setFieldErrors] = useState({});
 
   useEffect(() => {
     setForm(company);
   }, [company]);
 
+  const capitalizeFirstLetter = (val) =>
+    String(val || '').replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
+
+  const handleCompanyNameChange = (raw) => {
+    const hadDigits = /\d/.test(raw);
+    const cleaned = capitalizeFirstLetter(raw.replace(/\d+/g, ''));
+    setForm((prev) => ({ ...prev, name: cleaned }));
+    setFieldErrors((prev) => ({
+      ...prev,
+      name: hadDigits ? 'Company name does not allow numbers.' : '',
+    }));
+  };
+
+  const handleDescriptionChange = (raw) => {
+    const formatted = capitalizeFirstLetter(raw);
+    setForm((prev) => ({ ...prev, description: formatted }));
+    setFieldErrors((prev) => ({ ...prev, description: '' }));
+  };
+
   const handleLogoUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
+    if (!allowedTypes.includes(file.type)) {
+      notify('Only PNG, JPEG, or WebP logo images are allowed.', 'error');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      notify('Logo image size must not exceed 2 MB.', 'error');
+      return;
+    }
     if (!backendConnected) {
       notify('Logo preview staged for Cloudinary upload when backend connects.', 'info');
       return;
@@ -37,7 +66,44 @@ export default function CompanyProfilePage() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    updateCompany(form);
+    const trimmedName = String(form.name || '').trim();
+    const trimmedDescription = String(form.description || '').trim();
+    const trimmedWebsite = String(form.website || '').trim();
+    const trimmedIndustry = capitalizeFirstLetter(String(form.industry || '').trim());
+    const trimmedLocation = capitalizeFirstLetter(String(form.location || '').trim());
+    const nextErrors = {};
+
+    if (trimmedName.length < 2) {
+      nextErrors.name = 'Company name must be at least 2 characters.';
+    } else if (/\d/.test(trimmedName)) {
+      nextErrors.name = 'Company name does not allow numbers.';
+    } else if (!/^[A-Z]/.test(trimmedName)) {
+      nextErrors.name = 'Company name must start with a capital letter.';
+    }
+
+    if (trimmedDescription && !/^[A-Z]/.test(trimmedDescription)) {
+      nextErrors.description = 'Company description must start with a capital letter.';
+    }
+
+    if (trimmedWebsite && !/^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(trimmedWebsite)) {
+      nextErrors.website = 'Company website must start with http:// or https://';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setFieldErrors(nextErrors);
+      notify(Object.values(nextErrors)[0], 'error');
+      return;
+    }
+
+    setFieldErrors({});
+    updateCompany({
+      ...form,
+      name: trimmedName,
+      industry: trimmedIndustry,
+      location: trimmedLocation,
+      website: trimmedWebsite,
+      description: trimmedDescription,
+    });
   };
 
   return (
@@ -101,10 +167,16 @@ export default function CompanyProfilePage() {
             </label>
             <input
               disabled={!permissions.manageCompany}
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              value={form.name || ''}
+              onChange={(e) => handleCompanyNameChange(e.target.value)}
+              placeholder="e.g. Acme Technologies"
               className="w-full px-3 py-2 lwd-input disabled:opacity-60"
             />
+            {fieldErrors.name && (
+              <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                {fieldErrors.name}
+              </p>
+            )}
           </div>
           <div>
             <label className="font-bold mb-1 flex items-center gap-1" style={{ color: 'var(--lwd-text-secondary)' }}>
@@ -112,8 +184,8 @@ export default function CompanyProfilePage() {
             </label>
             <input
               disabled={!permissions.manageCompany}
-              value={form.industry}
-              onChange={(e) => setForm({ ...form, industry: e.target.value })}
+              value={form.industry || ''}
+              onChange={(e) => setForm({ ...form, industry: capitalizeFirstLetter(e.target.value) })}
               className="w-full px-3 py-2 lwd-input disabled:opacity-60"
             />
           </div>
@@ -143,8 +215,8 @@ export default function CompanyProfilePage() {
             </label>
             <input
               disabled={!permissions.manageCompany}
-              value={form.location}
-              onChange={(e) => setForm({ ...form, location: e.target.value })}
+              value={form.location || ''}
+              onChange={(e) => setForm({ ...form, location: capitalizeFirstLetter(e.target.value) })}
               className="w-full px-3 py-2 lwd-input disabled:opacity-60"
             />
           </div>
@@ -154,10 +226,19 @@ export default function CompanyProfilePage() {
             </label>
             <input
               disabled={!permissions.manageCompany}
-              value={form.website}
-              onChange={(e) => setForm({ ...form, website: e.target.value })}
+              value={form.website || ''}
+              onChange={(e) => {
+                setForm({ ...form, website: e.target.value });
+                setFieldErrors((prev) => ({ ...prev, website: '' }));
+              }}
+              placeholder="https://company.com"
               className="w-full px-3 py-2 lwd-input disabled:opacity-60"
             />
+            {fieldErrors.website && (
+              <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                {fieldErrors.website}
+              </p>
+            )}
           </div>
         </div>
 
@@ -168,10 +249,16 @@ export default function CompanyProfilePage() {
           <textarea
             rows={4}
             disabled={!permissions.manageCompany}
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
+            value={form.description || ''}
+            onChange={(e) => handleDescriptionChange(e.target.value)}
+            placeholder="Describe your company, culture, and hiring focus..."
             className="w-full px-3 py-2 lwd-input disabled:opacity-60"
           />
+          {fieldErrors.description && (
+            <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+              {fieldErrors.description}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center justify-between pt-2">
