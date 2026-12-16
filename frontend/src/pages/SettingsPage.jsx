@@ -12,7 +12,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { ROLE_PERMISSIONS } from '../data/previewData';
+import { ROLE_PERMISSIONS } from '../config/constants';
+import { authApi } from '../services/api';
 
 export default function SettingsPage() {
   const { user, permissions } = useAuth();
@@ -29,6 +30,8 @@ export default function SettingsPage() {
 
   const [tab, setTab] = useState('account');
   const [inviteForm, setInviteForm] = useState({ name: '', email: '', role: 'Recruiter', department: 'Engineering Hiring' });
+  const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '' });
+  const [savingPassword, setSavingPassword] = useState(false);
   const [notifPrefs, setNotifPrefs] = useState({
     newApplications: true,
     immediateLwdAlerts: true,
@@ -36,10 +39,61 @@ export default function SettingsPage() {
     creditLowWarning: true,
   });
 
-  const handleInvite = (e) => {
+  const handleInvite = async (e) => {
     e.preventDefault();
-    addTeamMember(inviteForm);
-    setInviteForm({ name: '', email: '', role: 'Recruiter', department: 'Engineering Hiring' });
+    const trimmedName = inviteForm.name.trim();
+    const trimmedEmail = inviteForm.email.trim();
+    if (trimmedName.length < 2) {
+      notify('Team member name must be at least 2 characters.', 'error');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      notify('Please enter a valid work email address.', 'error');
+      return;
+    }
+    const ok = await addTeamMember({ ...inviteForm, name: trimmedName, email: trimmedEmail });
+    if (ok) {
+      setInviteForm({ name: '', email: '', role: 'Recruiter', department: 'Engineering Hiring' });
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    if (!passwordForm.currentPassword) {
+      notify('Current password is required.', 'error');
+      return;
+    }
+    if (passwordForm.newPassword.length < 8) {
+      notify('New password must be at least 8 characters.', 'error');
+      return;
+    }
+    if (passwordForm.currentPassword === passwordForm.newPassword) {
+      notify('New password must be different from your current password.', 'error');
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await authApi.changePassword(passwordForm);
+      setPasswordForm({ currentPassword: '', newPassword: '' });
+      notify('Password updated successfully.');
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to update password.', 'error');
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  const handleSaveJob360 = () => {
+    const urlPattern = /^https?:\/\/[^\s/$.?#].[^\s]*$/i;
+    if (!urlPattern.test(String(job360Config.apiBaseUrl || '').trim())) {
+      notify('Job360 API Base URL must start with http:// or https://', 'error');
+      return;
+    }
+    if (!urlPattern.test(String(job360Config.webhookUrl || '').trim())) {
+      notify('Webhook Receiver URL must start with http:// or https://', 'error');
+      return;
+    }
+    saveJob360Config(job360Config);
   };
 
   return (
@@ -93,19 +147,35 @@ export default function SettingsPage() {
           </div>
 
           <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              notify('Password security policy updated.');
-            }}
+            onSubmit={handleChangePassword}
             className="lwd-card p-5 space-y-3 text-xs"
           >
             <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
               Password & Session Security
             </h2>
-            <input type="password" required placeholder="Current Password" className="w-full px-3 py-2 lwd-input" />
-            <input type="password" required minLength={8} placeholder="New Password (min 8 chars)" className="w-full px-3 py-2 lwd-input" />
-            <button type="submit" className="px-4 py-2 font-bold lwd-btn-primary cursor-pointer">
-              Update Password
+            <input
+              type="password"
+              required
+              value={passwordForm.currentPassword}
+              onChange={(e) => setPasswordForm((p) => ({ ...p, currentPassword: e.target.value }))}
+              placeholder="Current Password"
+              className="w-full px-3 py-2 lwd-input"
+            />
+            <input
+              type="password"
+              required
+              minLength={8}
+              value={passwordForm.newPassword}
+              onChange={(e) => setPasswordForm((p) => ({ ...p, newPassword: e.target.value }))}
+              placeholder="New Password (min 8 chars)"
+              className="w-full px-3 py-2 lwd-input"
+            />
+            <button
+              type="submit"
+              disabled={savingPassword}
+              className="px-4 py-2 font-bold lwd-btn-primary cursor-pointer disabled:opacity-60"
+            >
+              {savingPassword ? 'Updating...' : 'Update Password'}
             </button>
           </form>
         </div>
@@ -333,7 +403,7 @@ export default function SettingsPage() {
 
                   <button
                     type="button"
-                    onClick={() => saveJob360Config(job360Config)}
+                    onClick={handleSaveJob360}
                     className="px-4 py-2 font-bold rounded-xl border cursor-pointer"
                     style={{ borderColor: 'var(--lwd-border-strong)', color: 'var(--lwd-primary)' }}
                   >

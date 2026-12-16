@@ -1,4 +1,5 @@
 import express from 'express';
+import { z } from 'zod';
 import SyncLog from '../models/SyncLog.js';
 import IntegrationConfig from '../models/IntegrationConfig.js';
 import { getJob360Status } from '../integrations/job360/job360Client.js';
@@ -7,8 +8,23 @@ import {
   verifyJob360WebhookSignature,
 } from '../integrations/job360/job360SyncService.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { formatZodError } from '../utils/validation.js';
 
 const router = express.Router();
+
+const httpUrlSchema = z
+  .string()
+  .trim()
+  .refine((val) => /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(val), 'Must be a valid http:// or https:// URL');
+
+const configUpdateSchema = z.object({
+  apiBaseUrl: httpUrlSchema.optional(),
+  webhookUrl: httpUrlSchema.optional(),
+  syncFrequency: z
+    .enum(['Every 5 Minutes', 'Every 15 Minutes', 'Hourly', 'Daily', 'Manual Only'])
+    .optional(),
+  enforceConsent: z.boolean().optional(),
+});
 
 router.get('/status', requireAuth, async (req, res) => {
   try {
@@ -30,7 +46,11 @@ router.get('/status', requireAuth, async (req, res) => {
 
 router.put('/config', requireAuth, requirePermission('manageJob360Api'), async (req, res) => {
   try {
-    const { apiBaseUrl, webhookUrl, syncFrequency, enforceConsent } = req.body;
+    const parsed = configUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { apiBaseUrl, webhookUrl, syncFrequency, enforceConsent } = parsed.data;
     const config = await IntegrationConfig.findOneAndUpdate(
       { provider: 'job360' },
       {
@@ -38,10 +58,10 @@ router.put('/config', requireAuth, requirePermission('manageJob360Api'), async (
           ...(apiBaseUrl && { apiBaseUrl }),
           ...(webhookUrl && { webhookUrl }),
           ...(syncFrequency && { syncFrequency }),
-          ...(enforceConsent !== undefined && { enforceConsent: Boolean(enforceConsent) }),
+          ...(enforceConsent !== undefined && { enforceConsent }),
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, new: true, runValidators: true }
     );
     res.json({ config });
   } catch (err) {
@@ -81,7 +101,13 @@ router.post('/webhook', async (req, res) => {
       ? req.body.candidates
       : req.body?.candidate
         ? [req.body.candidate]
-        : [];
+        : null;
+    if (!candidates || candidates.length === 0) {
+      return res.status(400).json({ message: 'Webhook payload must include a candidate or non-empty candidates array.' });
+    }
+    if (candidates.length > 500) {
+      return res.status(400).json({ message: 'Webhook batch size cannot exceed 500 candidates.' });
+    }
     const result = await syncJob360Candidates(candidates, 'Webhook Profile Update');
     res.json({ received: true, log: result.log });
   } catch (err) {

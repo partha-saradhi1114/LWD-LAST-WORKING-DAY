@@ -7,17 +7,33 @@ export default function ResetPasswordPage() {
   const navigate = useNavigate();
   const [token, setToken] = useState('');
   const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [done, setDone] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    try {
-      await authApi.resetPassword({ token, newPassword: password });
-    } catch {
-      // Sandbox fallback
+    setError('');
+    const trimmedToken = token.trim();
+    if (trimmedToken.length < 10) {
+      setError('Please enter a valid password reset token.');
+      return;
     }
-    setDone(true);
-    setTimeout(() => navigate('/login'), 1200);
+    if (password.length < 8) {
+      setError('New password must be at least 8 characters.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await authApi.resetPassword({ token: trimmedToken, newPassword: password });
+      setDone(true);
+      setTimeout(() => navigate('/login'), 1200);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Invalid or expired reset token.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -29,6 +45,15 @@ export default function ResetPasswordPage() {
         <p className="text-xs mt-1" style={{ color: 'var(--lwd-text-muted)' }}>
           Enter your verification token and new password.
         </p>
+
+        {error && (
+          <div
+            className="mt-4 p-3 rounded-xl text-xs font-semibold"
+            style={{ backgroundColor: 'var(--lwd-danger-soft)', color: 'var(--lwd-danger)' }}
+          >
+            {error}
+          </div>
+        )}
 
         {done ? (
           <div className="mt-6 p-4 rounded-xl flex items-center gap-2.5 text-xs font-bold" style={{ backgroundColor: 'var(--lwd-success-soft)', color: 'var(--lwd-success)' }}>
@@ -68,8 +93,12 @@ export default function ResetPasswordPage() {
                 />
               </div>
             </div>
-            <button type="submit" className="w-full py-2.5 text-sm font-bold lwd-btn-primary cursor-pointer">
-              Update Password
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-2.5 text-sm font-bold lwd-btn-primary cursor-pointer disabled:opacity-60"
+            >
+              {loading ? 'Updating...' : 'Update Password'}
             </button>
           </form>
         )}
