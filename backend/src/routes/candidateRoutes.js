@@ -10,10 +10,6 @@ import { escapeRegex, isValidObjectId } from '../utils/validation.js';
 
 const router = express.Router();
 
-function escapeRegex(str) {
-  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
 function sanitizeCandidateForEmployer(cand, unlocked) {
   const obj = cand.toObject ? cand.toObject() : { ...cand };
   const safe = { ...obj };

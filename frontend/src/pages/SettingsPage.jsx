@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { ROLE_PERMISSIONS } from '../config/constants';
+import { ROLE_PERMISSIONS } from '../data/previewData';
 import { authApi } from '../services/api';
 
 export default function SettingsPage() {

@@ -476,16 +476,12 @@ export function WorkspaceProvider({ children }) {
           setJobs((prev) => [norm, ...prev]);
           notify(`Published new job "${norm.title}" to MongoDB.`);
         }
-        return;
+        return { ok: true };
       } catch (err) {
-        notify(err.response?.data?.message || 'Failed to save job.', 'error');
-        return;
+        const message = err.response?.data?.message || 'Failed to save job.';
+        notify(message, 'error');
+        return { ok: false, message };
       }
-      return { ok: true };
-    } catch (err) {
-      const message = err.response?.data?.message || 'Failed to save job.';
-      notify(message, 'error');
-      return { ok: false, message };
     }
   };
 
