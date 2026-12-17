@@ -3,6 +3,7 @@ import { z } from 'zod';
 import Job from '../models/Job.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { formatZodError, isValidObjectId } from '../utils/validation.js';
+import { syncJobToJob360 } from '../integrations/job360/job360Client.js';
 
 const router = express.Router();
 
