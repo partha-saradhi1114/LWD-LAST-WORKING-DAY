@@ -77,6 +77,16 @@ export default function PlansCreditsPage() {
             Manage your LWD subscription tier, contact unlock credits, and duplicate-safe transaction ledger
           </p>
         </div>
+        <span
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border"
+          style={{
+            backgroundColor: 'var(--lwd-success-soft)',
+            borderColor: 'var(--lwd-border)',
+            color: 'var(--lwd-success)',
+          }}
+        >
+          <ShieldCheck className="w-3.5 h-3.5" /> Secured by Razorpay
+        </span>
       </div>
 
       {/* Credit Summary Banner */}
@@ -202,8 +212,12 @@ export default function PlansCreditsPage() {
                 }
               >
                 <Gem className="w-3.5 h-3.5" />
-                {isCurrent ? 'Active Plan' : `Switch to ${plan.name}`}
-                {!isCurrent && <ArrowUpRight className="w-3.5 h-3.5" />}
+                {isCurrent
+                  ? 'Active Plan'
+                  : processingPlan === plan.id
+                    ? 'Opening Razorpay...'
+                    : `Pay ${plan.priceMonthly} with Razorpay`}
+                {!isCurrent && processingPlan !== plan.id && <ArrowUpRight className="w-3.5 h-3.5" />}
               </button>
             </div>
           );
