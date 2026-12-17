@@ -74,6 +74,9 @@ export const contactApi = {
 
 export const plansApi = {
   overview: () => api.get('/plans'),
+  job360Plans: () => api.get('/plans/job360'),
+  checkout: (payload) => api.post('/plans/checkout', payload),
+  verify: (payload) => api.post('/plans/verify', payload),
   upgrade: (payload) => api.post('/plans/upgrade', payload),
   topup: (payload) => api.post('/plans/topup', payload),
 };
