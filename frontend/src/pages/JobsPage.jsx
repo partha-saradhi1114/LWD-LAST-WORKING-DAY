@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Briefcase,
@@ -7,11 +7,115 @@ import {
   Users,
   Eye,
   Edit3,
+  Settings,
+  Palette,
+  BarChart2,
+  Megaphone,
+  Handshake,
+  Headphones,
+  ShieldCheck,
+  Monitor,
+  MoreHorizontal,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 import Modal from '../components/common/Modal';
 import EmptyState from '../components/common/EmptyState';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
+
+const DEPARTMENT_OPTIONS = [
+  { value: 'Engineering', label: 'Engineering', icon: Settings },
+  { value: 'Product Management', label: 'Product Management', icon: Palette },
+  { value: 'Data Science & Analytics', label: 'Data Science & Analytics', icon: BarChart2 },
+  { value: 'Marketing', label: 'Marketing', icon: Megaphone },
+  { value: 'Sales', label: 'Sales', icon: Handshake },
+  { value: 'Customer Success', label: 'Customer Success', icon: Headphones },
+  { value: 'Human Resources', label: 'Human Resources', icon: Users },
+  { value: 'Finance & Accounts', label: 'Finance & Accounts', icon: ShieldCheck },
+  { value: 'IT & Operations', label: 'IT & Operations', icon: Monitor },
+  { value: 'Others', label: 'Others', icon: MoreHorizontal },
+];
+
+const PRESET_DEPARTMENT_VALUES = DEPARTMENT_OPTIONS.filter((d) => d.value !== 'Others').map((d) => d.value);
+
+const SUBLOCATIONS_BY_CITY = {
+  Hyderabad: [
+    'Madhapur',
+    'HITEC City',
+    'Gachibowli',
+    'Kondapur',
+    'Jubilee Hills',
+    'Banjara Hills',
+    'Begumpet',
+    'Financial District',
+    'Kukatpally',
+    'Miyapur',
+    'Ameerpet',
+    'Secunderabad',
+  ],
+  Bengaluru: [
+    'Whitefield',
+    'Koramangala',
+    'Electronic City',
+    'Indiranagar',
+    'HSR Layout',
+    'Bellandur',
+    'Marathahalli',
+    'Hebbal',
+    'Manyata Tech Park',
+  ],
+  Mumbai: ['Bandra Kurla Complex', 'Andheri East', 'Powai', 'Lower Parel', 'Navi Mumbai', 'Thane'],
+  Pune: ['Hinjewadi', 'Kharadi', 'Magarpatta', 'Baner', 'Viman Nagar'],
+  Chennai: ['OMR', 'Guindy', 'Tidel Park', 'Velachery'],
+  'Delhi NCR': ['Connaught Place', 'Saket', 'Aerocity'],
+  Noida: ['Sector 62', 'Sector 18', 'Sector 125'],
+  Gurugram: ['Cyber City', 'Udyog Vihar', 'Sohna Road'],
+  Kolkata: ['Salt Lake Sector V', 'New Town'],
+};
+
+const ALL_SUBLOCATION_ENTRIES = Object.entries(SUBLOCATIONS_BY_CITY).flatMap(([city, areas]) =>
+  areas.map((area) => ({ value: `${city}, ${area}`, city, area }))
+);
+
+const LOCATION_SUGGESTIONS = [
+  'Hyderabad',
+  'Bengaluru',
+  'Mumbai',
+  'Pune',
+  'Chennai',
+  'Delhi NCR',
+  'Noida',
+  'Gurugram',
+  'Kolkata',
+  'Ahmedabad',
+  'Jaipur',
+  'Indore',
+  'Visakhapatnam',
+  'Vijayawada',
+  'Coimbatore',
+  'Kochi',
+  'Thiruvananthapuram',
+  'Chandigarh',
+  'Bhubaneswar',
+  'Nagpur',
+  'Surat',
+  'Lucknow',
+  'Mysuru',
+  'Mangaluru',
+  'Vadodara',
+  'Nashik',
+  'Remote',
+  'Pan India',
+];
+
+const PRESET_NOTICE_OPTIONS = [
+  'Immediate Joiner',
+  'Up to 7 Days',
+  'Up to 15 Days',
+  'Up to 30 Days',
+  'Up to 60 Days',
+];
 
 const EMPTY_JOB = {
   title: '',
@@ -20,11 +124,12 @@ const EMPTY_JOB = {
   workMode: 'Hybrid',
   employmentType: 'Full-time',
   experience: '2',
-  noticePeriod: 'Up to 15 Days (LWD)',
+  noticePeriod: 'Up to 15 Days',
   negotiation: 'Negotiable',
   salaryRange: '₹10 - 16 LPA',
   skills: 'React.js, Node.js, MongoDB',
   status: 'Active',
+  applyUrl: '',
   description: '',
 };
 
@@ -36,25 +141,72 @@ export default function JobsPage() {
   const [statusFilter, setStatusFilter] = useState('All');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingJob, setEditingJob] = useState(EMPTY_JOB);
+  const [customDepartment, setCustomDepartment] = useState('');
+  const [customNoticePeriod, setCustomNoticePeriod] = useState('');
+  const [deptMenuOpen, setDeptMenuOpen] = useState(false);
+  const [locationMenuOpen, setLocationMenuOpen] = useState(false);
+  const [deptWarning, setDeptWarning] = useState('');
+  const [formError, setFormError] = useState('');
+  const [titleWarning, setTitleWarning] = useState('');
+  const deptDropdownRef = useRef(null);
+  const locationBoxRef = useRef(null);
+  const locationInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!deptMenuOpen && !locationMenuOpen) return;
+    const handleOutside = (e) => {
+      if (deptDropdownRef.current && !deptDropdownRef.current.contains(e.target)) {
+        setDeptMenuOpen(false);
+      }
+      if (locationBoxRef.current && !locationBoxRef.current.contains(e.target)) {
+        setLocationMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [deptMenuOpen, locationMenuOpen]);
 
   const filtered = jobs.filter((j) => (statusFilter === 'All' ? true : j.status === statusFilter));
 
   const openCreate = () => {
+    setFormError('');
+    setTitleWarning('');
+    setDeptWarning('');
+    setCustomDepartment('');
+    setCustomNoticePeriod('');
+    setDeptMenuOpen(false);
+    setLocationMenuOpen(false);
     setEditingJob(EMPTY_JOB);
     setModalOpen(true);
   };
 
   const openEdit = (job) => {
+    setFormError('');
+    setTitleWarning('');
+    setDeptWarning('');
+    setDeptMenuOpen(false);
+    setLocationMenuOpen(false);
     const parsedYears =
       job.experience !== undefined && job.experience !== ''
         ? String(parseInt(job.experience, 10) || 0)
         : job.experienceMin !== undefined
           ? String(job.experienceMin)
           : '2';
+    const rawDept = String(job.department || 'Engineering').trim();
+    const isPreset = PRESET_DEPARTMENT_VALUES.includes(rawDept);
+    setCustomDepartment(isPreset ? '' : rawDept);
+    const normalizedNotice =
+      job.noticePeriod === 'Up to 15 Days (LWD)'
+        ? 'Up to 15 Days'
+        : String(job.noticePeriod || 'Up to 30 Days').trim();
+    const isPresetNotice = PRESET_NOTICE_OPTIONS.includes(normalizedNotice);
+    setCustomNoticePeriod(isPresetNotice ? '' : normalizedNotice);
     setEditingJob({
       ...job,
+      department: isPreset ? rawDept : 'Others',
+      workMode: job.workMode === 'Onsite' ? 'Fulltime' : job.workMode || 'Hybrid',
       experience: parsedYears,
-      noticePeriod: job.noticePeriod || 'Up to 30 Days',
+      noticePeriod: isPresetNotice ? normalizedNotice : 'Others',
       negotiation: job.negotiation || 'Negotiable',
       skills: Array.isArray(job.skills) ? job.skills.join(', ') : job.skills,
     });
@@ -70,16 +222,132 @@ export default function JobsPage() {
     });
   };
 
-  const handleSave = (e) => {
+  const handleTitleChange = (raw) => {
+    const hadDisallowed = /[^A-Za-z &/|]/.test(raw);
+    const cleaned = raw
+      .replace(/[^A-Za-z &/|]/g, '')
+      .replace(/^[\s&/|]+/, '')
+      .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
+    setEditingJob((prev) => ({ ...prev, title: cleaned }));
+    setTitleWarning(
+      hadDisallowed
+        ? 'Only letters, spaces, & and / (or |) are allowed. Numbers and other special characters are blocked.'
+        : ''
+    );
+  };
+
+  const handleCustomDepartmentChange = (raw) => {
+    const hadDigits = /\d/.test(raw);
+    const cleaned = raw
+      .replace(/\d+/g, '')
+      .replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
+    setCustomDepartment(cleaned);
+    setDeptWarning(hadDigits ? 'Custom department does not allow numbers.' : '');
+  };
+
+  const handleSave = async (e) => {
     e.preventDefault();
-    saveJob({
+    setFormError('');
+
+    const title = String(editingJob.title || '').trim();
+    const isOthers = editingJob.department === 'Others';
+    const department = isOthers
+      ? customDepartment.trim()
+      : String(editingJob.department || '').trim();
+    const locationParts = String(editingJob.location || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const uniqueLocations = [...new Set(locationParts)];
+    const location = uniqueLocations.join(', ');
+    const description = String(editingJob.description || '').trim();
+    const expNum = Number(editingJob.experience);
+    const parsedSkills = String(editingJob.skills || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (title.length < 2) {
+      setFormError('Job title must be at least 2 characters.');
+      return;
+    }
+    if (/\d/.test(title)) {
+      setFormError('Job title cannot contain numbers.');
+      return;
+    }
+    if (!/^[A-Z]/.test(title)) {
+      setFormError('Job title must start with a capital letter.');
+      return;
+    }
+    if (!/^[A-Z][A-Za-z &/|]*$/.test(title)) {
+      setFormError('Job title only allows letters, spaces, & and / (or |); other special characters are not allowed.');
+      return;
+    }
+    if (department.length < 2) {
+      setFormError(
+        isOthers
+          ? 'Please enter a custom department name (at least 2 characters).'
+          : 'Department must be at least 2 characters.'
+      );
+      return;
+    }
+    if (/\d/.test(department)) {
+      setFormError('Department cannot contain numbers.');
+      return;
+    }
+    if (!/^[A-Z]/.test(department)) {
+      setFormError('Department must start with a capital letter.');
+      return;
+    }
+    if (uniqueLocations.length === 0 || uniqueLocations.some((loc) => loc.length < 2)) {
+      setFormError('Please enter one or more valid locations separated by commas (at least 2 characters each).');
+      return;
+    }
+    const isNoticeOthers = editingJob.noticePeriod === 'Others';
+    const noticePeriod = isNoticeOthers
+      ? customNoticePeriod.trim()
+      : String(editingJob.noticePeriod || '').trim();
+    if (noticePeriod.length < 2) {
+      setFormError(
+        isNoticeOthers
+          ? 'Please enter a custom notice period (at least 2 characters).'
+          : 'Please select a valid notice period.'
+      );
+      return;
+    }
+    if (!/^[A-Z]/.test(noticePeriod)) {
+      setFormError('Notice period must start with a capital letter.');
+      return;
+    }
+    if (!Number.isFinite(expNum) || expNum < 0 || expNum > 50) {
+      setFormError('Experience must be between 0 and 50 years.');
+      return;
+    }
+    if (parsedSkills.length === 0) {
+      setFormError('Please specify at least one required skill.');
+      return;
+    }
+    if (description.length < 10) {
+      setFormError('Job description must be at least 10 characters.');
+      return;
+    }
+
+    const res = await saveJob({
       ...editingJob,
-      skills: String(editingJob.skills)
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean),
+      title,
+      department,
+      location,
+      noticePeriod,
+      description,
+      experience: String(expNum),
+      skills: parsedSkills,
     });
-    setModalOpen(false);
+
+    if (res?.ok) {
+      setModalOpen(false);
+    } else if (res?.message) {
+      setFormError(res.message);
+    }
   };
 
   return (
@@ -264,36 +532,214 @@ export default function JobsPage() {
         subtitle="Openings published on LWD automatically match eligible Job360 candidates"
       >
         <form onSubmit={handleSave} className="space-y-3 text-xs">
+          {formError && (
+            <div
+              className="p-2.5 rounded-lg font-semibold"
+              style={{ backgroundColor: 'var(--lwd-danger-soft)', color: 'var(--lwd-danger)' }}
+            >
+              {formError}
+            </div>
+          )}
           <div>
             <label className="block font-bold mb-1">Job Title</label>
             <input
               required
               value={editingJob.title}
-              onChange={(e) => setEditingJob({ ...editingJob, title: e.target.value })}
+              onChange={(e) => handleTitleChange(e.target.value)}
               className="w-full px-3 py-2 lwd-input"
               placeholder="e.g. Senior React & UI Engineer"
             />
+            {titleWarning && (
+              <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                {titleWarning}
+              </p>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div>
+            <div className="relative" ref={deptDropdownRef}>
               <label className="block font-bold mb-1">Department</label>
-              <input
-                required
-                value={editingJob.department}
-                onChange={(e) => setEditingJob({ ...editingJob, department: e.target.value })}
-                className="w-full px-3 py-2 lwd-input"
-              />
+              {(() => {
+                const selectedOpt =
+                  DEPARTMENT_OPTIONS.find((opt) => opt.value === editingJob.department) ||
+                  DEPARTMENT_OPTIONS[0];
+                const SelectedIcon = selectedOpt.icon;
+                return (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setDeptMenuOpen((open) => !open)}
+                      className="w-full px-3 py-2 lwd-input flex items-center justify-between gap-2 text-left cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2 truncate">
+                        <SelectedIcon className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--lwd-primary)' }} />
+                        <span className="truncate">{selectedOpt.label}</span>
+                      </span>
+                      <ChevronDown className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--lwd-text-muted)' }} />
+                    </button>
+
+                    {deptMenuOpen && (
+                      <div
+                        className="absolute left-0 right-0 mt-1.5 z-50 rounded-xl border shadow-xl py-1 max-h-60 overflow-y-auto"
+                        style={{
+                          backgroundColor: 'var(--lwd-surface-elevated)',
+                          borderColor: 'var(--lwd-border)',
+                        }}
+                      >
+                        {DEPARTMENT_OPTIONS.map((opt) => {
+                          const OptIcon = opt.icon;
+                          const isSelected = editingJob.department === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              type="button"
+                              onClick={() => {
+                                setEditingJob((prev) => ({ ...prev, department: opt.value }));
+                                setDeptMenuOpen(false);
+                                if (opt.value !== 'Others') {
+                                  setDeptWarning('');
+                                }
+                              }}
+                              className="w-full px-3 py-2 text-xs flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+                              style={{
+                                backgroundColor: isSelected ? 'var(--lwd-primary)' : 'transparent',
+                                color: isSelected ? '#ffffff' : 'var(--lwd-text)',
+                              }}
+                            >
+                              <span className="flex items-center gap-2.5 truncate">
+                                <OptIcon className="w-3.5 h-3.5 shrink-0" />
+                                <span className="truncate font-medium">{opt.label}</span>
+                              </span>
+                              {isSelected && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                );
+              })()}
             </div>
-            <div>
+            <div className="relative" ref={locationBoxRef}>
               <label className="block font-bold mb-1">Location</label>
               <input
+                ref={locationInputRef}
                 required
                 value={editingJob.location}
-                onChange={(e) => setEditingJob({ ...editingJob, location: e.target.value })}
+                onFocus={() => setLocationMenuOpen(true)}
+                onChange={(e) => {
+                  setEditingJob({ ...editingJob, location: e.target.value });
+                  setLocationMenuOpen(true);
+                }}
+                placeholder="e.g. Hyderabad, Madhapur, Bengaluru"
                 className="w-full px-3 py-2 lwd-input"
               />
+              {locationMenuOpen && (() => {
+                const rawParts = String(editingJob.location || '').split(',');
+                const committed = rawParts.slice(0, -1).map((s) => s.trim()).filter(Boolean);
+                const committedLower = new Set(committed.map((s) => s.toLowerCase()));
+                const activeToken = rawParts[rawParts.length - 1].trim().toLowerCase();
+                const lastCommitted = committed[committed.length - 1] || '';
+
+                const matchedParentCity = Object.keys(SUBLOCATIONS_BY_CITY).find(
+                  (city) => city.toLowerCase() === lastCommitted.toLowerCase()
+                );
+
+                const citySubOptions = matchedParentCity
+                  ? SUBLOCATIONS_BY_CITY[matchedParentCity]
+                      .filter((area) => !committedLower.has(area.toLowerCase()))
+                      .map((area) => ({ value: area, hint: `${matchedParentCity} area` }))
+                  : [];
+
+                const cityOptions = LOCATION_SUGGESTIONS.filter(
+                  (loc) => !committedLower.has(loc.toLowerCase())
+                ).map((loc) => ({ value: loc, hint: 'City' }));
+
+                const pairOptions = ALL_SUBLOCATION_ENTRIES.filter(
+                  (entry) =>
+                    !committedLower.has(entry.area.toLowerCase()) &&
+                    !(
+                      committedLower.has(entry.city.toLowerCase()) &&
+                      committedLower.has(entry.area.toLowerCase())
+                    )
+                ).map((entry) => ({ value: entry.value, hint: `${entry.city} sublocation` }));
+
+                const pool = [...citySubOptions, ...cityOptions, ...pairOptions];
+                const deduped = [];
+                const seen = new Set();
+                for (const item of pool) {
+                  const key = item.value.toLowerCase();
+                  if (!seen.has(key)) {
+                    seen.add(key);
+                    deduped.push(item);
+                  }
+                }
+
+                const matches = activeToken
+                  ? [
+                      ...deduped.filter((item) => item.value.toLowerCase().startsWith(activeToken)),
+                      ...deduped.filter(
+                        (item) =>
+                          !item.value.toLowerCase().startsWith(activeToken) &&
+                          item.value.toLowerCase().includes(activeToken)
+                      ),
+                    ]
+                  : deduped.slice(0, 10);
+
+                if (matches.length === 0) return null;
+
+                return (
+                  <div
+                    className="absolute left-0 right-0 mt-1.5 z-50 rounded-xl border shadow-xl py-1 max-h-56 overflow-y-auto"
+                    style={{
+                      backgroundColor: 'var(--lwd-surface-elevated)',
+                      borderColor: 'var(--lwd-border)',
+                    }}
+                  >
+                    {matches.slice(0, 10).map((item) => (
+                      <button
+                        key={`${item.value}-${item.hint}`}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          const nextVal = [...committed, item.value].join(', ') + ', ';
+                          setEditingJob((prev) => ({ ...prev, location: nextVal }));
+                          locationInputRef.current?.focus();
+                        }}
+                        className="w-full px-3 py-2 text-xs flex items-center justify-between gap-2 text-left cursor-pointer hover:opacity-85 transition-colors"
+                        style={{ color: 'var(--lwd-text)' }}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <MapPin className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--lwd-primary)' }} />
+                          <span className="truncate font-medium">{item.value}</span>
+                        </span>
+                        <span className="text-[10px] shrink-0" style={{ color: 'var(--lwd-text-muted)' }}>
+                          {item.hint}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           </div>
+
+          {editingJob.department === 'Others' && (
+            <div>
+              <label className="block font-bold mb-1">Custom Department</label>
+              <input
+                required
+                value={customDepartment}
+                onChange={(e) => handleCustomDepartmentChange(e.target.value)}
+                className="w-full px-3 py-2 lwd-input"
+                placeholder="e.g. Legal & Compliance"
+              />
+              {deptWarning && (
+                <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                  {deptWarning}
+                </p>
+              )}
+            </div>
+          )}
           <div className="grid grid-cols-3 gap-3">
             <div>
               <label className="block font-bold mb-1">Work Mode</label>
@@ -304,7 +750,7 @@ export default function JobsPage() {
               >
                 <option>Hybrid</option>
                 <option>Remote</option>
-                <option>Onsite</option>
+                <option>Fulltime</option>
               </select>
             </div>
             <div>
@@ -328,7 +774,7 @@ export default function JobsPage() {
               />
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
             <div>
               <label className="block font-bold mb-1">Experience (Years)</label>
               <div className="relative flex items-center lwd-input overflow-hidden">
@@ -383,12 +829,27 @@ export default function JobsPage() {
                 onChange={(e) => setEditingJob({ ...editingJob, noticePeriod: e.target.value })}
                 className="w-full px-2.5 py-2 lwd-input"
               >
-                <option>Immediate Joiner</option>
-                <option>Up to 15 Days (LWD)</option>
-                <option>Up to 30 Days</option>
-                <option>Up to 60 Days</option>
-                <option>Any Notice Period</option>
+                <option value="Immediate Joiner">Immediate Joiner</option>
+                <option value="Up to 7 Days">Up to 7 Days</option>
+                <option value="Up to 15 Days">Up to 15 Days</option>
+                <option value="Up to 30 Days">Up to 30 Days</option>
+                <option value="Up to 60 Days">Up to 60 Days</option>
+                <option value="Others">Others</option>
               </select>
+              {editingJob.noticePeriod === 'Others' && (
+                <textarea
+                  required
+                  rows={3}
+                  value={customNoticePeriod}
+                  onChange={(e) =>
+                    setCustomNoticePeriod(
+                      e.target.value.replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase())
+                    )
+                  }
+                  className="w-full px-3 py-2 lwd-input mt-2"
+                  placeholder="Enter custom notice period..."
+                />
+              )}
             </div>
             <div>
               <label className="block font-bold mb-1">Negotiation</label>
@@ -409,6 +870,16 @@ export default function JobsPage() {
               required
               value={editingJob.skills}
               onChange={(e) => setEditingJob({ ...editingJob, skills: e.target.value })}
+              className="w-full px-3 py-2 lwd-input"
+            />
+          </div>
+          <div>
+            <label className="block font-bold mb-1">Apply / Career URL (Optional)</label>
+            <input
+              type="url"
+              value={editingJob.applyUrl || ''}
+              onChange={(e) => setEditingJob({ ...editingJob, applyUrl: e.target.value })}
+              placeholder="https://careers.yourcompany.com/jobs/..."
               className="w-full px-3 py-2 lwd-input"
             />
           </div>

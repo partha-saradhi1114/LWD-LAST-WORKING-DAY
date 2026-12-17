@@ -1,13 +1,75 @@
 import express from 'express';
 import crypto from 'crypto';
 import multer from 'multer';
+import { z } from 'zod';
 import { v2 as cloudinary } from 'cloudinary';
 import Company from '../models/Company.js';
 import CompanyUser from '../models/CompanyUser.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { formatZodError, isValidObjectId } from '../utils/validation.js';
 
 const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 2 * 1024 * 1024 } });
+
+const ALLOWED_LOGO_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 2 * 1024 * 1024 },
+  fileFilter: (_req, file, cb) => {
+    if (!ALLOWED_LOGO_MIME_TYPES.has(file.mimetype)) {
+      return cb(new Error('Only PNG, JPEG, or WebP logo images are allowed.'));
+    }
+    cb(null, true);
+  },
+});
+
+const optionalHttpUrl = z
+  .string()
+  .trim()
+  .refine(
+    (val) => !val || /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(val),
+    'Must be a valid http:// or https:// URL'
+  );
+
+const companyUpdateSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Company name must be at least 2 characters')
+    .max(120)
+    .refine((val) => !/\d/.test(val), 'Company name cannot contain numbers')
+    .refine((val) => /^[A-Z]/.test(val), 'Company name must start with a capital letter')
+    .optional(),
+  industry: z.string().trim().max(100).optional(),
+  size: z
+    .enum([
+      '1 - 50 Employees',
+      '50 - 250 Employees',
+      '250 - 500 Employees',
+      '500 - 2000 Employees',
+      '2000+ Employees',
+    ])
+    .optional(),
+  website: optionalHttpUrl.optional(),
+  location: z.string().trim().max(120).optional(),
+  description: z
+    .string()
+    .trim()
+    .max(2000)
+    .refine((val) => !val || /^[A-Z]/.test(val), 'Company description must start with a capital letter')
+    .optional(),
+  logoUrl: optionalHttpUrl.optional(),
+});
+
+const inviteUserSchema = z.object({
+  name: z.string().trim().min(2, 'Member name must be at least 2 characters').max(100),
+  email: z.string().trim().email('Valid work email is required').toLowerCase(),
+  role: z.enum(['Company Admin', 'HR Manager', 'Recruiter', 'Hiring Manager']).default('Recruiter'),
+  department: z.string().trim().max(100).default('Talent Acquisition'),
+});
+
+const roleUpdateSchema = z.object({
+  role: z.enum(['Company Admin', 'HR Manager', 'Recruiter', 'Hiring Manager']),
+});
 
 router.get('/', requireAuth, async (req, res) => {
   try {
@@ -20,15 +82,18 @@ router.get('/', requireAuth, async (req, res) => {
 
 router.put('/', requireAuth, requirePermission('manageCompany'), async (req, res) => {
   try {
-    const allowed = ['name', 'industry', 'size', 'website', 'location', 'description', 'logoUrl'];
-    const updates = {};
-    for (const k of allowed) {
-      if (req.body[k] !== undefined) updates[k] = req.body[k];
+    const parsed = companyUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const updates = parsed.data;
+    if (updates.name) {
+      updates.shortCode = updates.name.slice(0, 2).toUpperCase();
     }
     const company = await Company.findByIdAndUpdate(
       req.user.companyId,
       { $set: updates },
-      { new: true }
+      { new: true, runValidators: true }
     );
     res.json({ company });
   } catch (err) {
@@ -36,39 +101,44 @@ router.put('/', requireAuth, requirePermission('manageCompany'), async (req, res
   }
 });
 
-router.post('/logo', requireAuth, requirePermission('manageCompany'), upload.single('logo'), async (req, res) => {
-  try {
-    if (!req.file) return res.status(400).json({ message: 'Logo image file is required.' });
-    const hasCloudinary =
-      process.env.CLOUDINARY_CLOUD_NAME &&
-      process.env.CLOUDINARY_API_KEY &&
-      process.env.CLOUDINARY_API_SECRET;
-
-    if (!hasCloudinary) {
-      return res.json({
-        uploaded: false,
-        mode: 'local-preview',
-        message: 'Cloudinary keys not set in .env; configure CLOUDINARY_* for cloud storage.',
-      });
+router.post('/logo', requireAuth, requirePermission('manageCompany'), (req, res) => {
+  upload.single('logo')(req, res, async (uploadErr) => {
+    if (uploadErr) {
+      return res.status(400).json({ message: uploadErr.message || 'Invalid logo file upload.' });
     }
+    try {
+      if (!req.file) return res.status(400).json({ message: 'Logo image file is required.' });
+      const hasCloudinary =
+        process.env.CLOUDINARY_CLOUD_NAME &&
+        process.env.CLOUDINARY_API_KEY &&
+        process.env.CLOUDINARY_API_SECRET;
 
-    cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
-    });
+      if (!hasCloudinary) {
+        return res.json({
+          uploaded: false,
+          mode: 'local-preview',
+          message: 'Cloudinary keys not set in .env; configure CLOUDINARY_* for cloud storage.',
+        });
+      }
 
-    const dataUri = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
-    const result = await cloudinary.uploader.upload(dataUri, { folder: 'lwd/company-logos' });
-    const company = await Company.findByIdAndUpdate(
-      req.user.companyId,
-      { $set: { logoUrl: result.secure_url, logoPublicId: result.public_id } },
-      { new: true }
-    );
-    res.json({ uploaded: true, logoUrl: result.secure_url, company });
-  } catch (err) {
-    res.status(500).json({ message: err.message });
-  }
+      cloudinary.config({
+        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+        api_key: process.env.CLOUDINARY_API_KEY,
+        api_secret: process.env.CLOUDINARY_API_SECRET,
+      });
+
+      const dataUri = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
+      const result = await cloudinary.uploader.upload(dataUri, { folder: 'lwd/company-logos' });
+      const company = await Company.findByIdAndUpdate(
+        req.user.companyId,
+        { $set: { logoUrl: result.secure_url, logoPublicId: result.public_id } },
+        { new: true }
+      );
+      res.json({ uploaded: true, logoUrl: result.secure_url, company });
+    } catch (err) {
+      res.status(500).json({ message: err.message });
+    }
+  });
 });
 
 router.get('/users', requireAuth, async (req, res) => {
@@ -84,10 +154,13 @@ router.get('/users', requireAuth, async (req, res) => {
 
 router.post('/users', requireAuth, requirePermission('manageUsers'), async (req, res) => {
   try {
-    const { name, email, role, department } = req.body;
-    if (!name || !email) return res.status(400).json({ message: 'Name and email are required.' });
+    const parsed = inviteUserSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { name, email, role, department } = parsed.data;
 
-    const existing = await CompanyUser.findOne({ email: String(email).toLowerCase() });
+    const existing = await CompanyUser.findOne({ email });
     if (existing) return res.status(409).json({ message: 'User with this email already exists.' });
 
     const tempPassword = crypto.randomBytes(12).toString('hex');
@@ -95,11 +168,11 @@ router.post('/users', requireAuth, requirePermission('manageUsers'), async (req,
 
     const created = await CompanyUser.create({
       companyId: req.user.companyId,
-      name: String(name).trim(),
-      email: String(email).toLowerCase().trim(),
+      name,
+      email,
       passwordHash,
-      role: role || 'Recruiter',
-      department: department || 'Talent Acquisition',
+      role,
+      department,
       status: 'Invited',
       otpVerified: false,
     });
@@ -114,11 +187,17 @@ router.post('/users', requireAuth, requirePermission('manageUsers'), async (req,
 
 router.patch('/users/:id/role', requireAuth, requirePermission('manageUsers'), async (req, res) => {
   try {
-    const { role } = req.body;
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid team member ID.' });
+    }
+    const parsed = roleUpdateSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
     const updated = await CompanyUser.findOneAndUpdate(
       { _id: req.params.id, companyId: req.user.companyId },
-      { $set: { role } },
-      { new: true }
+      { $set: { role: parsed.data.role } },
+      { new: true, runValidators: true }
     ).select('-passwordHash -otpCode -resetToken');
     if (!updated) return res.status(404).json({ message: 'Team member not found.' });
     res.json({ user: updated });

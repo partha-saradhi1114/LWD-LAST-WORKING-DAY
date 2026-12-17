@@ -61,8 +61,8 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
                 fontWeight: 700,
               }
             : {
-                color: 'var(--lwd-sidebar-text)',
-              }
+              color: 'var(--lwd-sidebar-text)',
+            }
         }
       >
         {({ isActive }) => (
@@ -97,9 +97,8 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
 
   const sidebarContent = (
     <aside
-      className={`h-full flex flex-col justify-between transition-all duration-200 ${
-        collapsed ? 'w-20' : 'w-64'
-      }`}
+      className={`h-full flex flex-col justify-between transition-all duration-200 ${collapsed ? 'w-20' : 'w-64'
+        }`}
       style={{
         background: 'var(--lwd-sidebar-bg)',
         color: 'var(--lwd-sidebar-text)',

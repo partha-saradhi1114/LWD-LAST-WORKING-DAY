@@ -1,16 +1,14 @@
 import express from 'express';
+import mongoose from 'mongoose';
 import CandidateProfile from '../models/CandidateProfile.js';
 import CandidateContact from '../models/CandidateContact.js';
 import Subscription from '../models/Subscription.js';
 import Transaction from '../models/Transaction.js';
 import AuditLog from '../models/AuditLog.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { escapeRegex, isValidObjectId } from '../utils/validation.js';
 
 const router = express.Router();
-
-function escapeRegex(str) {
-  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 function sanitizeCandidateForEmployer(cand, unlocked) {
   const obj = cand.toObject ? cand.toObject() : { ...cand };
@@ -58,34 +56,54 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
       ];
     }
     if (location) {
+      const locRegex = new RegExp(escapeRegex(String(location).trim()), 'i');
       filter.$and = filter.$and || [];
       filter.$and.push({
-        $or: [
-          { location: new RegExp(escapeRegex(location), 'i') },
-          { preferredLocations: new RegExp(escapeRegex(location), 'i') },
-        ],
+        $or: [{ location: locRegex }, { preferredLocations: locRegex }],
       });
     }
     if (minExp !== undefined || maxExp !== undefined) {
-      filter.experienceYears = {};
-      if (minExp !== undefined && minExp !== '') filter.experienceYears.$gte = Number(minExp);
-      if (maxExp !== undefined && maxExp !== '') filter.experienceYears.$lte = Number(maxExp);
+      const expFilter = {};
+      if (minExp !== undefined && minExp !== '') {
+        const parsedMin = Number(minExp);
+        if (!Number.isFinite(parsedMin) || parsedMin < 0) {
+          return res.status(400).json({ message: 'minExp must be a non-negative number.' });
+        }
+        expFilter.$gte = parsedMin;
+      }
+      if (maxExp !== undefined && maxExp !== '') {
+        const parsedMax = Number(maxExp);
+        if (!Number.isFinite(parsedMax) || parsedMax < 0) {
+          return res.status(400).json({ message: 'maxExp must be a non-negative number.' });
+        }
+        expFilter.$lte = parsedMax;
+      }
+      if (expFilter.$gte !== undefined && expFilter.$lte !== undefined && expFilter.$gte > expFilter.$lte) {
+        return res.status(400).json({ message: 'minExp cannot exceed maxExp.' });
+      }
+      if (Object.keys(expFilter).length > 0) filter.experienceYears = expFilter;
     }
-    if (department) filter.department = department;
-    if (workMode) filter.workMode = workMode;
+    if (department) filter.department = String(department).trim();
+    if (workMode) filter.workMode = String(workMode).trim();
     if (noticeMaxDays !== undefined && noticeMaxDays !== '') {
-      filter.noticePeriodDays = { $lte: Number(noticeMaxDays) };
+      const parsedNotice = Number(noticeMaxDays);
+      if (!Number.isFinite(parsedNotice) || parsedNotice < 0) {
+        return res.status(400).json({ message: 'noticeMaxDays must be a non-negative number.' });
+      }
+      filter.noticePeriodDays = { $lte: parsedNotice };
     }
-    if (skill) filter.skills = { $in: [new RegExp(escapeRegex(skill), 'i')] };
+    if (skill) filter.skills = { $in: [new RegExp(escapeRegex(String(skill).trim()), 'i')] };
     if (verifiedOnly === 'true') filter.verified = true;
     if (resumeOnly === 'true') {
       filter.resumeAvailable = true;
       filter['consent.allowResumeView'] = true;
     }
 
-    const skip = (Number(page) - 1) * Number(limit);
+    const safePage = Math.max(1, parseInt(page, 10) || 1);
+    const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+    const skip = (safePage - 1) * safeLimit;
     const [items, total, unlockedDocs] = await Promise.all([
-      CandidateProfile.find(filter).sort({ matchScore: -1, lastActiveMinutes: 1 }).skip(skip).limit(Number(limit)),
+      CandidateProfile.find(filter).sort({ matchScore: -1, lastActiveMinutes: 1 }).skip(skip).limit(safeLimit),
       CandidateProfile.countDocuments(filter),
       CandidateContact.find({ companyId: req.user.companyId }).select('candidateId'),
     ]);
@@ -93,7 +111,7 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
     const unlockedSet = new Set(unlockedDocs.map((d) => d.candidateId.toString()));
     const candidates = items.map((c) => sanitizeCandidateForEmployer(c, unlockedSet.has(c._id.toString())));
 
-    res.json({ candidates, total, page: Number(page), limit: Number(limit) });
+    res.json({ candidates, total, page: safePage, limit: safeLimit });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -101,6 +119,9 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
 
 router.get('/:id', requireAuth, requirePermission('viewCandidates'), async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid candidate ID.' });
+    }
     const candidate = await CandidateProfile.findById(req.params.id);
     if (!candidate || !candidate.consent?.discoverableInLwd) {
       return res.status(404).json({ message: 'Candidate not found or not discoverable.' });
@@ -124,6 +145,9 @@ router.get('/:id', requireAuth, requirePermission('viewCandidates'), async (req,
 
 router.get('/:id/resume', requireAuth, requirePermission('viewResumes'), async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid candidate ID.' });
+    }
     const candidate = await CandidateProfile.findById(req.params.id);
     if (!candidate || !candidate.consent?.discoverableInLwd) {
       return res.status(404).json({ message: 'Candidate not found.' });
@@ -153,6 +177,9 @@ router.get('/:id/resume', requireAuth, requirePermission('viewResumes'), async (
 // Duplicate-safe contact unlock with atomic credit deduction
 router.post('/:id/unlock-contact', requireAuth, requirePermission('unlockContacts'), async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid candidate ID.' });
+    }
     const candidate = await CandidateProfile.findById(req.params.id);
     if (!candidate || !candidate.consent?.discoverableInLwd) {
       return res.status(404).json({ message: 'Candidate not found.' });

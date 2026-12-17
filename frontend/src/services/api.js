@@ -4,7 +4,7 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000,
+  timeout: 60000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -24,6 +24,7 @@ export const authApi = {
   verifyOtp: (payload) => api.post('/auth/verify-otp', payload),
   forgotPassword: (payload) => api.post('/auth/forgot-password', payload),
   resetPassword: (payload) => api.post('/auth/reset-password', payload),
+  changePassword: (payload) => api.post('/auth/change-password', payload),
   switchRole: (role) => api.post('/auth/switch-role', { role }),
   me: () => api.get('/auth/me'),
 };

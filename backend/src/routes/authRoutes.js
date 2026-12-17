@@ -7,15 +7,46 @@ import CompanyUser from '../models/CompanyUser.js';
 import Subscription from '../models/Subscription.js';
 import { requireAuth } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/rateLimiter.js';
+import { formatZodError } from '../utils/validation.js';
 
 const router = express.Router();
 
 const registerSchema = z.object({
-  name: z.string().min(2),
-  companyName: z.string().min(2),
-  email: z.string().email(),
-  password: z.string().min(8),
-  role: z.enum(['Super Admin', 'Company Admin', 'HR Manager', 'Recruiter', 'Hiring Manager']).optional(),
+  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+  companyName: z
+    .string()
+    .trim()
+    .min(2, 'Company name must be at least 2 characters')
+    .max(120)
+    .refine((val) => !/\d/.test(val), 'Company name cannot contain numbers')
+    .refine((val) => /^[A-Z]/.test(val), 'Company name must start with a capital letter'),
+  email: z.string().trim().email('Valid work email is required').toLowerCase(),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  role: z.enum(['Company Admin', 'HR Manager', 'Recruiter', 'Hiring Manager']).optional(),
+});
+
+const verifyOtpSchema = z.object({
+  email: z.string().trim().email('Valid email is required').toLowerCase(),
+  otp: z.string().trim().regex(/^\d{6}$/, 'OTP must be a 6-digit code'),
+});
+
+const loginSchema = z.object({
+  email: z.string().trim().email('Valid work email is required').toLowerCase(),
+  password: z.string().min(1, 'Password is required').max(128),
+});
+
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Valid work email is required').toLowerCase(),
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().trim().min(10, 'Valid reset token is required'),
+  newPassword: z.string().min(8, 'New password must be at least 8 characters').max(128),
+});
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Current password is required'),
+  newPassword: z.string().min(8, 'New password must be at least 8 characters').max(128),
 });
 
 function signJwt(user) {
@@ -30,7 +61,7 @@ router.post('/register', authLimiter, async (req, res) => {
   try {
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) {
-      return res.status(400).json({ message: 'Validation failed', issues: parsed.error.issues });
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
     }
     const { name, companyName, email, password, role } = parsed.data;
 
@@ -76,9 +107,13 @@ router.post('/register', authLimiter, async (req, res) => {
 
 router.post('/verify-otp', authLimiter, async (req, res) => {
   try {
-    const { email, otp } = req.body;
-    const user = await CompanyUser.findOne({ email: String(email || '').toLowerCase() });
-    if (!user || !user.otpCode || user.otpCode !== String(otp) || user.otpExpiresAt < new Date()) {
+    const parsed = verifyOtpSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { email, otp } = parsed.data;
+    const user = await CompanyUser.findOne({ email });
+    if (!user || !user.otpCode || user.otpCode !== otp || user.otpExpiresAt < new Date()) {
       return res.status(400).json({ message: 'Invalid or expired OTP code.' });
     }
 
@@ -100,10 +135,17 @@ router.post('/verify-otp', authLimiter, async (req, res) => {
 
 router.post('/login', authLimiter, async (req, res) => {
   try {
-    const { email, password } = req.body;
-    const user = await CompanyUser.findOne({ email: String(email || '').toLowerCase() });
-    if (!user || !(await user.verifyPassword(String(password || '')))) {
+    const parsed = loginSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { email, password } = parsed.data;
+    const user = await CompanyUser.findOne({ email });
+    if (!user || !(await user.verifyPassword(password))) {
       return res.status(401).json({ message: 'Invalid email or password.' });
+    }
+    if (!user.otpVerified) {
+      return res.status(403).json({ message: 'Account email OTP verification is pending.' });
     }
     if (user.status !== 'Active') {
       return res.status(403).json({ message: 'Account is disabled.' });
@@ -123,8 +165,12 @@ router.post('/login', authLimiter, async (req, res) => {
 
 router.post('/forgot-password', authLimiter, async (req, res) => {
   try {
-    const { email } = req.body;
-    const user = await CompanyUser.findOne({ email: String(email || '').toLowerCase() });
+    const parsed = forgotPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { email } = parsed.data;
+    const user = await CompanyUser.findOne({ email });
     if (user) {
       user.resetToken = crypto.randomBytes(16).toString('hex');
       user.resetTokenExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
@@ -138,10 +184,11 @@ router.post('/forgot-password', authLimiter, async (req, res) => {
 
 router.post('/reset-password', authLimiter, async (req, res) => {
   try {
-    const { token, newPassword } = req.body;
-    if (!newPassword || String(newPassword).length < 8) {
-      return res.status(400).json({ message: 'Password must be at least 8 characters.' });
+    const parsed = resetPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
     }
+    const { token, newPassword } = parsed.data;
     const user = await CompanyUser.findOne({
       resetToken: token,
       resetTokenExpiresAt: { $gt: new Date() },
@@ -153,6 +200,28 @@ router.post('/reset-password', authLimiter, async (req, res) => {
     user.resetToken = null;
     user.resetTokenExpiresAt = null;
     await user.save();
+    res.json({ message: 'Password updated successfully.' });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+router.post('/change-password', requireAuth, async (req, res) => {
+  try {
+    const parsed = changePasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { currentPassword, newPassword } = parsed.data;
+    if (currentPassword === newPassword) {
+      return res.status(400).json({ message: 'New password must be different from current password.' });
+    }
+    const fullUser = await CompanyUser.findById(req.user._id);
+    if (!fullUser || !(await fullUser.verifyPassword(currentPassword))) {
+      return res.status(400).json({ message: 'Current password is incorrect.' });
+    }
+    fullUser.passwordHash = await CompanyUser.hashPassword(newPassword);
+    await fullUser.save();
     res.json({ message: 'Password updated successfully.' });
   } catch (err) {
     res.status(500).json({ message: err.message });

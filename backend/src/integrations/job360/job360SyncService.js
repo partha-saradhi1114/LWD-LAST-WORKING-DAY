@@ -33,6 +33,33 @@ export function verifyJob360WebhookSignature(rawBody, signatureHeader) {
   }
 }
 
+function normalizeJob360Candidate(raw) {
+  if (!raw || typeof raw !== 'object') return raw;
+  const name = raw.name || raw.fullName || '';
+  const parts = String(name).trim().split(/\s+/).filter(Boolean);
+  const initials = parts.length >= 2
+    ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+    : (parts[0]?.slice(0, 2) || 'CN').toUpperCase();
+
+  const remoteMap = { REMOTE: 'Remote', HYBRID: 'Hybrid', ONSITE: 'Onsite' };
+  const workMode = raw.workMode || remoteMap[String(raw.remotePref || '').toUpperCase()] || 'Hybrid';
+
+  return {
+    ...raw,
+    name,
+    initials: raw.initials || initials,
+    designation: raw.designation || raw.targetRole || raw.headline || 'Candidate',
+    experienceYears: raw.experienceYears ?? raw.yoe ?? 0,
+    workMode,
+    contactEmail: raw.contactEmail || `${raw.job360CandidateId || 'candidate'}@masked.job360.local`,
+    contactPhone: raw.contactPhone || 'Not Shared',
+    resumeAvailable: raw.resumeAvailable ?? Boolean(raw.primaryResumeId || raw.resumeRef?.secureUrl),
+    ...(raw.primaryResumeId && !raw.resumeRef
+      ? { resumeRef: { provider: 'job360', publicId: raw.primaryResumeId, secureUrl: '' } }
+      : {}),
+  };
+}
+
 export async function syncJob360Candidates(incomingList = null, modeOverride = null) {
   const status = getJob360Status();
   const config = await IntegrationConfig.findOne({ provider: 'job360' });
@@ -55,8 +82,9 @@ export async function syncJob360Candidates(incomingList = null, modeOverride = n
   let errors = 0;
   const errorDetails = [];
 
-  for (const item of rawCandidates) {
+  for (const rawItem of rawCandidates) {
     processed += 1;
+    const item = normalizeJob360Candidate(rawItem);
     const parsed = job360CandidateSchema.safeParse(item);
     if (!parsed.success) {
       errors += 1;
