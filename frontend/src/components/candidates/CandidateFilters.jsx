@@ -349,8 +349,8 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
             >
               <input
                 type="checkbox"
-                checked={filters.expBuckets.includes(b.id)}
-                onChange={() => toggleBucket(b.id)}
+                checked={filters.locationDistance === dist}
+                onChange={() => updateFilter('locationDistance', filters.locationDistance === dist ? '' : dist)}
                 className="rounded accent-[var(--brand)]"
               />
               {dist}
