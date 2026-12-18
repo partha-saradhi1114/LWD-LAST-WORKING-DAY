@@ -235,21 +235,6 @@ export default function DashboardPage() {
         }}
       >
         <div className="max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2 mb-2">
-            <span
-              className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border"
-              style={{
-                backgroundColor: 'var(--lwd-hero-badge-bg)',
-                borderColor: 'var(--lwd-hero-badge-border)',
-                color: 'var(--lwd-hero-accent)',
-              }}
-            >
-              Fictional Development Preview Analytics
-            </span>
-            <span className="text-[11px]" style={{ color: 'var(--lwd-hero-subtext)' }}>
-              Last Job360 Sync: {syncLogs[0]?.timestamp || 'Today'}
-            </span>
-          </div>
           <h1 className="text-2xl lg:text-3xl font-extrabold font-display">
             Employer Hiring Command Center
           </h1>
@@ -386,10 +371,10 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
-                Hiring Activity & Discovery Funnel (3D)
+                Hiring Activity & Discovery Funnel
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-                3D weekly profile views (left axis) vs shortlists & interviews (right axis)
+                Weekly profile views (left axis) vs shortlists & interviews (right axis)
               </p>
             </div>
 
@@ -499,10 +484,10 @@ export default function DashboardPage() {
                     <path d="M19.5 15a8 8 0 0 1-11 4" strokeLinecap="round" stroke="#0EA5E9" />
                   </svg>
                 </span>
-                Candidate LWD Readiness (3D)
+                Candidate LWD Readiness
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-                3D notice period distribution across synced Job360 pool
+                Notice period distribution across synced Job360 pool
               </p>
             </div>
           </div>

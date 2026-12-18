@@ -274,7 +274,6 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
     (filters.resumeOnly ? 1 : 0) +
     (filters.locationDistance ? 1 : 0) +
     (filters.activeInDays !== '' ? 1 : 0) +
-    filters.englishLevels.length +
     filters.departments.length +
     filters.languages.length +
     filters.industries.length +
@@ -381,32 +380,6 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
                 className="accent-[var(--lwd-primary)]"
               />
               {opt.label}
-            </label>
-          ))}
-        </div>
-      </FilterSection>
-
-      {/* English Requirement */}
-      <FilterSection
-        icon={Languages}
-        title="English Requirement"
-        defaultOpen
-        badge={filters.englishLevels.length}
-      >
-        <div className="space-y-1.5">
-          {ENGLISH_LEVELS.map((lvl) => (
-            <label
-              key={lvl}
-              className="flex items-center gap-2 text-xs cursor-pointer"
-              style={{ color: 'var(--lwd-text-secondary)' }}
-            >
-              <input
-                type="checkbox"
-                checked={filters.englishLevels.includes(lvl)}
-                onChange={() => toggleArrayValue('englishLevels', lvl)}
-                className="rounded accent-[var(--lwd-primary)]"
-              />
-              {lvl}
             </label>
           ))}
         </div>

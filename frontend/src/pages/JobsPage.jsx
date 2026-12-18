@@ -661,7 +661,7 @@ export default function JobsPage() {
                       committedLower.has(entry.city.toLowerCase()) &&
                       committedLower.has(entry.area.toLowerCase())
                     )
-                ).map((entry) => ({ value: entry.value, hint: `${entry.city} sublocation` }));
+                ).map((entry) => ({ value: entry.value, hint: '' }));
 
                 const pool = [...citySubOptions, ...cityOptions, ...pairOptions];
                 const deduped = [];
@@ -712,9 +712,11 @@ export default function JobsPage() {
                           <MapPin className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--lwd-primary)' }} />
                           <span className="truncate font-medium">{item.value}</span>
                         </span>
-                        <span className="text-[10px] shrink-0" style={{ color: 'var(--lwd-text-muted)' }}>
-                          {item.hint}
-                        </span>
+                        {item.hint && (
+                          <span className="text-[10px] shrink-0" style={{ color: 'var(--lwd-text-muted)' }}>
+                            {item.hint}
+                          </span>
+                        )}
                       </button>
                     ))}
                   </div>
