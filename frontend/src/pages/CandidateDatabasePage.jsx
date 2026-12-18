@@ -1,5 +1,7 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { motion } from 'motion/react';
+import { LWD_SPRING_SNAPPY } from '../components/motion/motionTokens';
 import {
   Search,
   MapPin,
@@ -26,7 +28,6 @@ const INITIAL_FILTERS = {
   includeApplied: true,
   locationDistance: '',
   activeInDays: '',
-  englishLevels: [],
   departments: [],
   languages: [],
   expBuckets: [],
@@ -46,7 +47,6 @@ const INITIAL_FILTERS = {
   workMode: '',
   employmentType: '',
   certification: '',
-  resumeOnly: false,
   verifiedOnly: false,
 };
 
@@ -248,13 +248,6 @@ export default function CandidateDatabasePage() {
       list = list.filter((c) => (c.lastActiveMinutes ?? 0) <= maxMinutes);
     }
 
-    if (filters.englishLevels.length > 0) {
-      list = list.filter((c) => {
-        const prof = String(c.englishProficiency || '').toLowerCase();
-        return filters.englishLevels.some((lvl) => prof.includes(lvl.toLowerCase()));
-      });
-    }
-
     if (filters.departments.length > 0) {
       list = list.filter((c) =>
         filters.departments.some((d) => String(c.department || '').toLowerCase() === d.toLowerCase())
@@ -344,7 +337,6 @@ export default function CandidateDatabasePage() {
         )
       );
     }
-    if (filters.resumeOnly) list = list.filter((c) => c.resumeAvailable && c.consent?.allowResumeView);
     if (filters.verifiedOnly) list = list.filter((c) => c.verified);
 
     // Sorting
@@ -498,36 +490,47 @@ export default function CandidateDatabasePage() {
         </form>
       </section>
 
-      {/* Joined Stats Strip with Dividers */}
-      <section className="lwd-stats-strip" aria-label="Candidate database statistics">
-        {[
-          { label: 'Total Candidates', value: statCounts.all, delta: '+12%', onClick: () => setActiveTab('all') },
-          { label: 'Recently Active', value: statCounts.active, delta: '+8%', onClick: () => setActiveTab('active') },
-          { label: 'Shortlisted', value: statCounts.shortlisted, delta: '+15%', onClick: () => setActiveTab('shortlisted') },
-          { label: 'Applied for Jobs', value: statCounts.apps, delta: '+10%', onClick: () => navigate('/applications') },
-        ].map((st) => (
-          <button
-            key={st.label}
-            type="button"
-            onClick={st.onClick}
-            className="lwd-stat-cell text-left cursor-pointer"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold" style={{ color: 'var(--mute)' }}>
-                {st.label}
-              </span>
-              <span
-                className="text-[11px] font-bold px-2 py-0.5 rounded-full"
-                style={{ backgroundColor: 'var(--lwd-success-soft)', color: 'var(--ok)' }}
-              >
-                {st.delta}
-              </span>
-            </div>
-            <div className="text-2xl sm:text-3xl font-semibold stat-num lwd-stat-gradient mt-1">
-              {st.value}
-            </div>
-          </button>
-        ))}
+      {/* 4 KPI Sparkline Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <StatSparkCard
+          index={0}
+          icon={Users}
+          label="Total Candidates"
+          value={counts.all}
+          trend="+12%"
+          sparkData={[4, 5, 5, 6, 7, 8, counts.all]}
+          onClick={() => setActiveTab('all')}
+        />
+        <StatSparkCard
+          index={1}
+          icon={Star}
+          label="Recently Active"
+          value={counts.active}
+          trend="+8%"
+          accentColor="var(--lwd-secondary)"
+          sparkData={[2, 3, 4, 3, 4, 5, counts.active]}
+          onClick={() => setActiveTab('active')}
+        />
+        <StatSparkCard
+          index={2}
+          icon={BookmarkCheck}
+          label="Shortlisted"
+          value={counts.shortlisted}
+          trend="+15%"
+          accentColor="var(--lwd-success)"
+          sparkData={[1, 2, 2, 2, 3, 3, counts.shortlisted]}
+          onClick={() => setActiveTab('shortlisted')}
+        />
+        <StatSparkCard
+          index={3}
+          icon={Briefcase}
+          label="Applied for Jobs"
+          value={applications.length}
+          trend="+10%"
+          accentColor="var(--lwd-warning)"
+          sparkData={[1, 2, 2, 3, 3, 4, applications.length]}
+          onClick={() => navigate('/applications')}
+        />
       </section>
 
       {/* Split Workspace: Left Filters + Right Tabbed Candidate List */}
@@ -579,22 +582,31 @@ export default function CandidateDatabasePage() {
               ].map((t) => {
                 const active = activeTab === t.id;
                 return (
-                  <button
+                  <motion.button
                     key={t.id}
                     type="button"
+                    whileTap={{ scale: 0.97 }}
                     onClick={() => {
                       setActiveTab(t.id);
                       setPage(1);
                     }}
-                    className="px-3.5 py-1.5 text-xs font-bold rounded-full border transition cursor-pointer whitespace-nowrap"
+                    className="relative px-3 py-1.5 text-xs font-bold rounded-full border transition cursor-pointer whitespace-nowrap overflow-hidden"
                     style={{
-                      backgroundColor: active ? 'var(--ink)' : 'var(--chip)',
-                      borderColor: active ? 'var(--ink)' : 'var(--line)',
-                      color: active ? 'var(--surface)' : 'var(--lwd-text-secondary)',
+                      backgroundColor: active ? 'transparent' : 'var(--lwd-surface-muted)',
+                      borderColor: active ? 'var(--lwd-primary)' : 'var(--lwd-border)',
+                      color: active ? '#fff' : 'var(--lwd-text-secondary)',
                     }}
                   >
-                    {t.label}
-                  </button>
+                    {active && (
+                      <motion.span
+                        layoutId="lwd-candidates-tab-pill"
+                        transition={LWD_SPRING_SNAPPY}
+                        className="absolute inset-0 rounded-full pointer-events-none"
+                        style={{ backgroundColor: 'var(--lwd-primary)' }}
+                      />
+                    )}
+                    <span className="relative z-10">{t.label}</span>
+                  </motion.button>
                 );
               })}
             </div>

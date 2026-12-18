@@ -34,9 +34,6 @@ export default function ContactActivityPage() {
           <h1 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
             Contact Activity & Unlock Ledger
           </h1>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-            Audit trail of unlocked Job360 contacts, credit deductions, and recruiter follow-up status
-          </p>
         </div>
 
         <div

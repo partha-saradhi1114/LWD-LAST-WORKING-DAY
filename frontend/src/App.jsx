@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { MotionConfig } from 'motion/react';
 import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { WorkspaceProvider } from './context/WorkspaceContext';
@@ -31,45 +32,47 @@ function ProtectedRoute({ children }) {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <AuthProvider>
-        <WorkspaceProvider>
-          <BrowserRouter>
-            <Routes>
-              {/* Public Auth Routes */}
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-              <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-              <Route path="/reset-password" element={<ResetPasswordPage />} />
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <AuthProvider>
+          <WorkspaceProvider>
+            <BrowserRouter>
+              <Routes>
+                {/* Public Auth Routes */}
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-              {/* Protected Employer Workspace */}
-              <Route
-                path="/"
-                element={
-                  <ProtectedRoute>
-                    <MainLayout />
-                  </ProtectedRoute>
-                }
-              >
-                <Route index element={<Navigate to="/candidates" replace />} />
-                <Route path="dashboard" element={<DashboardPage />} />
-                <Route path="candidates" element={<CandidateDatabasePage />} />
-                <Route path="candidates/:id" element={<CandidateProfilePage />} />
-                <Route path="jobs" element={<JobsPage />} />
-                <Route path="shortlists" element={<ShortlistsPage />} />
-                <Route path="applications" element={<ApplicationsPage />} />
-                <Route path="company" element={<CompanyProfilePage />} />
-                <Route path="contacts" element={<ContactActivityPage />} />
-                <Route path="plans" element={<PlansCreditsPage />} />
-                <Route path="notifications" element={<NotificationsPage />} />
-                <Route path="settings" element={<SettingsPage />} />
-              </Route>
+                {/* Protected Employer Workspace */}
+                <Route
+                  path="/"
+                  element={
+                    <ProtectedRoute>
+                      <MainLayout />
+                    </ProtectedRoute>
+                  }
+                >
+                  <Route index element={<Navigate to="/candidates" replace />} />
+                  <Route path="dashboard" element={<DashboardPage />} />
+                  <Route path="candidates" element={<CandidateDatabasePage />} />
+                  <Route path="candidates/:id" element={<CandidateProfilePage />} />
+                  <Route path="jobs" element={<JobsPage />} />
+                  <Route path="shortlists" element={<ShortlistsPage />} />
+                  <Route path="applications" element={<ApplicationsPage />} />
+                  <Route path="company" element={<CompanyProfilePage />} />
+                  <Route path="contacts" element={<ContactActivityPage />} />
+                  <Route path="plans" element={<PlansCreditsPage />} />
+                  <Route path="notifications" element={<NotificationsPage />} />
+                  <Route path="settings" element={<SettingsPage />} />
+                </Route>
 
-              <Route path="*" element={<Navigate to="/candidates" replace />} />
-            </Routes>
-          </BrowserRouter>
-        </WorkspaceProvider>
-      </AuthProvider>
-    </ThemeProvider>
+                <Route path="*" element={<Navigate to="/candidates" replace />} />
+              </Routes>
+            </BrowserRouter>
+          </WorkspaceProvider>
+        </AuthProvider>
+      </ThemeProvider>
+    </MotionConfig>
   );
 }

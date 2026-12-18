@@ -44,14 +44,6 @@ const ACTIVE_IN_OPTIONS = [
   { value: '', label: 'Show All' },
 ];
 
-const ENGLISH_LEVELS = [
-  'No English',
-  'Thoda English',
-  'Good English',
-  'Fluent English',
-  'Verified English Speaker',
-];
-
 const DEPARTMENT_LIST = [
   'Engineering',
   'Product Management',
@@ -248,16 +240,58 @@ function SearchableCheckboxGroup({ options, selected = [], onToggle, placeholder
 }
 
 export default function CandidateFilters({ filters, setFilters, onReset, onApply }) {
+  const [customSkill, setCustomSkill] = useState('');
+  const [skillWarning, setSkillWarning] = useState('');
+
   const toggleArrayValue = (key, value) => {
     setFilters((prev) => {
       const list = prev[key] || [];
-      const exists = list.includes(value);
+      const exists = list.some((item) => item.toLowerCase() === String(value).toLowerCase());
       return {
         ...prev,
-        [key]: exists ? list.filter((item) => item !== value) : [...list, value],
+        [key]: exists
+          ? list.filter((item) => item.toLowerCase() !== String(value).toLowerCase())
+          : [...list, value],
       };
     });
   };
+
+  const handleCustomSkillChange = (raw) => {
+    const hadDisallowed = /[^A-Za-z ]/.test(raw);
+    const cleaned = raw
+      .replace(/[^A-Za-z ]/g, '')
+      .replace(/^\s+/, '')
+      .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
+    setCustomSkill(cleaned);
+    setSkillWarning(
+      hadDisallowed ? 'Numbers and special characters are not allowed in skills search.' : ''
+    );
+  };
+
+  const addCustomSkills = () => {
+    const trimmed = customSkill.replace(/[^A-Za-z ]/g, '').replace(/\s+/g, ' ').trim();
+    if (!trimmed) return;
+    if (!/^[A-Za-z ]+$/.test(trimmed)) {
+      setSkillWarning('Numbers and special characters are not allowed in skills search.');
+      return;
+    }
+    const matchedQuick = QUICK_SKILLS.find((q) => q.toLowerCase() === trimmed.toLowerCase());
+    const formatted = matchedQuick || trimmed.replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
+
+    setFilters((prev) => {
+      const existing = prev.skills || [];
+      if (existing.some((item) => item.toLowerCase() === formatted.toLowerCase())) {
+        return prev;
+      }
+      return { ...prev, skills: [...existing, formatted] };
+    });
+    setCustomSkill('');
+    setSkillWarning('');
+  };
+
+  const customSelectedSkills = (filters.skills || []).filter(
+    (s) => !QUICK_SKILLS.some((q) => q.toLowerCase() === s.toLowerCase())
+  );
 
   const salaryActiveCount =
     (filters.minSalary !== '' ? 1 : 0) +
@@ -271,10 +305,8 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
   const activeFilterCount =
     expActiveCount +
     (filters.includeApplied ? 1 : 0) +
-    (filters.resumeOnly ? 1 : 0) +
     (filters.locationDistance ? 1 : 0) +
     (filters.activeInDays !== '' ? 1 : 0) +
-    filters.englishLevels.length +
     filters.departments.length +
     filters.languages.length +
     filters.industries.length +
@@ -326,11 +358,6 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
           checked={Boolean(filters.includeApplied)}
           onChange={(val) => setFilters((p) => ({ ...p, includeApplied: val }))}
         />
-        <ToggleSwitch
-          label="Has Resume"
-          checked={Boolean(filters.resumeOnly)}
-          onChange={(val) => setFilters((p) => ({ ...p, resumeOnly: val }))}
-        />
       </div>
 
       {/* Location Distance */}
@@ -381,32 +408,6 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
                 className="accent-[var(--lwd-primary)]"
               />
               {opt.label}
-            </label>
-          ))}
-        </div>
-      </FilterSection>
-
-      {/* English Requirement */}
-      <FilterSection
-        icon={Languages}
-        title="English Requirement"
-        defaultOpen
-        badge={filters.englishLevels.length}
-      >
-        <div className="space-y-1.5">
-          {ENGLISH_LEVELS.map((lvl) => (
-            <label
-              key={lvl}
-              className="flex items-center gap-2 text-xs cursor-pointer"
-              style={{ color: 'var(--lwd-text-secondary)' }}
-            >
-              <input
-                type="checkbox"
-                checked={filters.englishLevels.includes(lvl)}
-                onChange={() => toggleArrayValue('englishLevels', lvl)}
-                className="rounded accent-[var(--lwd-primary)]"
-              />
-              {lvl}
             </label>
           ))}
         </div>
@@ -679,27 +680,80 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
         </select>
       </FilterSection>
 
-      {/* Skills Chips */}
+      {/* Skills Chips + Custom Skill Input */}
       <FilterSection icon={Code2} title="Skills" defaultOpen={false} badge={filters.skills.length}>
-        <div className="flex flex-wrap gap-1.5">
-          {QUICK_SKILLS.map((skill) => {
-            const active = filters.skills.includes(skill);
-            return (
-              <button
-                key={skill}
-                type="button"
-                onClick={() => toggleArrayValue('skills', skill)}
-                className="px-2.5 py-1 text-[11px] font-semibold rounded-full border transition cursor-pointer"
-                style={{
-                  backgroundColor: active ? 'var(--lwd-primary)' : 'var(--lwd-surface-muted)',
-                  borderColor: active ? 'var(--lwd-primary)' : 'var(--lwd-border)',
-                  color: active ? '#fff' : 'var(--lwd-text-secondary)',
-                }}
-              >
-                {skill} {active ? '×' : '+'}
-              </button>
-            );
-          })}
+        <div className="space-y-2.5">
+          <div className="flex items-center gap-1.5">
+            <input
+              type="text"
+              value={customSkill}
+              onChange={(e) => handleCustomSkillChange(e.target.value)}
+              onBlur={() => setSkillWarning('')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  addCustomSkills();
+                }
+              }}
+              placeholder="Type skill & press Enter..."
+              aria-invalid={Boolean(skillWarning)}
+              className="flex-1 min-w-0 px-2.5 py-1.5 text-xs lwd-input"
+            />
+            <button
+              type="button"
+              onClick={addCustomSkills}
+              disabled={!customSkill.trim()}
+              className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg lwd-btn-primary shrink-0 cursor-pointer disabled:opacity-40"
+            >
+              + Add
+            </button>
+          </div>
+          {skillWarning && (
+            <p className="text-[11px] font-semibold" style={{ color: 'var(--lwd-danger)' }}>
+              {skillWarning}
+            </p>
+          )}
+
+          {customSelectedSkills.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {customSelectedSkills.map((skill) => (
+                <button
+                  key={skill}
+                  type="button"
+                  onClick={() => toggleArrayValue('skills', skill)}
+                  className="px-2.5 py-1 text-[11px] font-semibold rounded-full border transition cursor-pointer"
+                  style={{
+                    backgroundColor: 'var(--lwd-primary)',
+                    borderColor: 'var(--lwd-primary)',
+                    color: '#fff',
+                  }}
+                >
+                  {skill} ×
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-wrap gap-1.5">
+            {QUICK_SKILLS.map((skill) => {
+              const active = filters.skills.some((s) => s.toLowerCase() === skill.toLowerCase());
+              return (
+                <button
+                  key={skill}
+                  type="button"
+                  onClick={() => toggleArrayValue('skills', skill)}
+                  className="px-2.5 py-1 text-[11px] font-semibold rounded-full border transition cursor-pointer"
+                  style={{
+                    backgroundColor: active ? 'var(--lwd-primary)' : 'var(--lwd-surface-muted)',
+                    borderColor: active ? 'var(--lwd-primary)' : 'var(--lwd-border)',
+                    color: active ? '#fff' : 'var(--lwd-text-secondary)',
+                  }}
+                >
+                  {skill} {active ? '×' : '+'}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </FilterSection>
 
@@ -720,7 +774,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
               <option value="">Any Mode</option>
               <option value="Remote">Remote</option>
               <option value="Hybrid">Hybrid</option>
-              <option value="Fulltime">Fulltime</option>
+              <option value="Onsite">Onsite</option>
             </select>
             <select
               value={filters.employmentType}
@@ -729,6 +783,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
             >
               <option value="">Any Type</option>
               <option value="Full-time">Full-time</option>
+              <option value="Part-time">Part-time</option>
               <option value="Contract">Contract</option>
               <option value="Internship">Internship</option>
             </select>

@@ -46,7 +46,7 @@ export default function CompanyProfilePage() {
       return;
     }
     if (!backendConnected) {
-      notify('Logo preview staged for Cloudinary upload when backend connects.', 'info');
+      notify('Logo preview staged for upload when backend connects.', 'info');
       return;
     }
     const fd = new FormData();
@@ -112,9 +112,6 @@ export default function CompanyProfilePage() {
         <h1 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
           Company Profile Management
         </h1>
-        <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-          Manage your employer branding, verification status, and public Job360 company card
-        </p>
       </div>
 
       {/* Overview Header Card */}
@@ -148,7 +145,7 @@ export default function CompanyProfilePage() {
           className="px-3.5 py-2 text-xs font-semibold rounded-xl border inline-flex items-center gap-1.5 cursor-pointer"
           style={{ borderColor: 'var(--lwd-border-strong)', color: 'var(--lwd-text)' }}
         >
-          <Upload className="w-3.5 h-3.5" /> Upload Logo (Cloudinary)
+          <Upload className="w-3.5 h-3.5" /> Upload Logo
           <input
             type="file"
             accept="image/*"

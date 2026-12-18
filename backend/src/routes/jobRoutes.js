@@ -42,11 +42,13 @@ const jobFieldsSchema = z.object({
       },
       'Provide valid comma-separated locations (at least 2 characters each)'
     ),
-  workMode: z.enum(['Fulltime', 'Hybrid', 'Remote', 'Onsite']).default('Hybrid'),
-  employmentType: z.enum(['Full-time', 'Contract', 'Internship']).default('Full-time'),
+  workMode: z.enum(['Onsite', 'Hybrid', 'Remote', 'Fulltime']).default('Hybrid'),
+  employmentType: z.enum(['Full-time', 'Part-time', 'Contract', 'Internship']).default('Full-time'),
   experience: z.union([z.string().trim().max(50), z.number().min(0).max(50)]).optional(),
   experienceMin: z.coerce.number().min(0).max(50).optional(),
   experienceMax: z.coerce.number().min(0).max(50).optional(),
+  gender: z.enum(['Any', 'Male', 'Female', 'Other']).default('Any'),
+  openingsCount: z.coerce.number().int().min(1, 'Number of openings must be at least 1').max(999).default(1),
   noticePeriod: z
     .string()
     .trim()
@@ -68,6 +70,23 @@ const jobFieldsSchema = z.object({
     ])
     .refine((arr) => arr.length > 0, 'At least one required skill must be provided'),
   description: z.string().trim().min(10, 'Job description must be at least 10 characters').max(5000),
+  jobTimings: z.string().trim().max(250).optional().default(''),
+  interviewDetails: z.string().trim().max(250).optional().default(''),
+  aboutCompany: z
+    .object({
+      companyName: z.string().trim().max(160).optional().default(''),
+      contactFirstName: z.string().trim().max(80).optional().default(''),
+      contactLastName: z.string().trim().max(80).optional().default(''),
+      contactPersonName: z.string().trim().max(120).optional().default(''),
+      phoneNumber: z.string().trim().max(30).optional().default(''),
+      emailId: z.string().trim().max(140).optional().default(''),
+      contactPersonProfile: z.string().trim().max(80).optional().default('HR/Recruiter'),
+      organizationSize: z.string().trim().max(40).optional().default('11 - 50'),
+      hiringUrgency: z.string().trim().max(60).optional().default('Immediately (1-2 weeks)'),
+      hiringFrequency: z.string().trim().max(60).optional().default('Not sure'),
+      jobAddress: z.string().trim().max(400).optional().default(''),
+    })
+    .optional(),
   status: z.enum(['Active', 'Paused', 'Archived']).default('Active'),
 });
 

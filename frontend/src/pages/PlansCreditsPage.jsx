@@ -1,5 +1,7 @@
-import { useState } from 'react';
+import { motion } from 'motion/react';
 import { Gem, CheckCircle2, Zap, ShieldCheck, ArrowUpRight } from 'lucide-react';
+import { AnimatedCounter } from '../components/motion/MotionPrimitives';
+import { LWD_EASE, LWD_SPRING_SNAPPY } from '../components/motion/motionTokens';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
 import { SUBSCRIPTION_PLANS } from '../data/previewData';
@@ -73,9 +75,6 @@ export default function PlansCreditsPage() {
           <h1 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
             Plans, Credits & Billing History
           </h1>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-            Manage your LWD subscription tier, contact unlock credits, and duplicate-safe transaction ledger
-          </p>
         </div>
         <span
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border"
@@ -108,8 +107,8 @@ export default function PlansCreditsPage() {
             Available Contact Credits
           </p>
           <div className="flex items-baseline gap-2 mt-1">
-            <span className="text-3xl font-extrabold font-display" style={{ color: 'var(--lwd-primary)' }}>
-              {credits}
+            <span className="text-3xl font-extrabold font-display tabular-nums" style={{ color: 'var(--lwd-primary)' }}>
+              <AnimatedCounter value={credits} />
             </span>
             <span className="text-xs" style={{ color: 'var(--lwd-text-muted)' }}>
               (1 credit = 1 unique unlock)
@@ -130,34 +129,44 @@ export default function PlansCreditsPage() {
             </p>
           </div>
           <div className="flex gap-2 mt-3">
-            <button
+            <motion.button
               type="button"
+              whileHover={permissions.manageBilling ? { y: -2, scale: 1.02 } : undefined}
+              whileTap={permissions.manageBilling ? { scale: 0.97 } : undefined}
+              transition={LWD_SPRING_SNAPPY}
               disabled={!permissions.manageBilling}
               onClick={() => topUpCredits(50, '₹2,499')}
               className="flex-1 py-2 px-3 text-xs font-bold lwd-btn-primary disabled:opacity-40 cursor-pointer"
             >
               +50 Credits (₹2,499)
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileHover={permissions.manageBilling ? { y: -2, scale: 1.02 } : undefined}
+              whileTap={permissions.manageBilling ? { scale: 0.97 } : undefined}
+              transition={LWD_SPRING_SNAPPY}
               disabled={!permissions.manageBilling}
               onClick={() => topUpCredits(150, '₹6,499')}
               className="flex-1 py-2 px-3 text-xs font-bold rounded-xl border disabled:opacity-40 cursor-pointer"
               style={{ borderColor: 'var(--lwd-border-strong)', color: 'var(--lwd-text)' }}
             >
               +150 (₹6,499)
-            </button>
+            </motion.button>
           </div>
         </div>
       </div>
 
       {/* Subscription Tiers */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {SUBSCRIPTION_PLANS.map((plan) => {
+        {SUBSCRIPTION_PLANS.map((plan, idx) => {
           const isCurrent = plan.id === currentPlanId;
           return (
-            <div
+            <motion.div
               key={plan.id}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: idx * 0.06, ease: LWD_EASE }}
+              whileHover={{ y: -4 }}
               className="lwd-card p-6 flex flex-col justify-between relative"
               style={{
                 borderColor: isCurrent ? 'var(--lwd-primary)' : 'var(--lwd-border)',
@@ -198,10 +207,13 @@ export default function PlansCreditsPage() {
                 </ul>
               </div>
 
-              <button
+              <motion.button
                 type="button"
-                disabled={isCurrent || !permissions.manageBilling || processingPlan === plan.id}
-                onClick={() => handleRazorpayUpgrade(plan)}
+                whileHover={!isCurrent && permissions.manageBilling ? { y: -2, scale: 1.02 } : undefined}
+                whileTap={!isCurrent && permissions.manageBilling ? { scale: 0.97 } : undefined}
+                transition={LWD_SPRING_SNAPPY}
+                disabled={isCurrent || !permissions.manageBilling}
+                onClick={() => upgradePlan(plan.id)}
                 className={`mt-6 w-full py-2.5 px-4 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
                   isCurrent ? 'rounded-xl border' : 'lwd-btn-gradient'
                 }`}
@@ -212,14 +224,10 @@ export default function PlansCreditsPage() {
                 }
               >
                 <Gem className="w-3.5 h-3.5" />
-                {isCurrent
-                  ? 'Active Plan'
-                  : processingPlan === plan.id
-                    ? 'Opening Razorpay...'
-                    : `Pay ${plan.priceMonthly} with Razorpay`}
-                {!isCurrent && processingPlan !== plan.id && <ArrowUpRight className="w-3.5 h-3.5" />}
-              </button>
-            </div>
+                {isCurrent ? 'Active Plan' : `Switch to ${plan.name}`}
+                {!isCurrent && <ArrowUpRight className="w-3.5 h-3.5" />}
+              </motion.button>
+            </motion.div>
           );
         })}
       </div>
