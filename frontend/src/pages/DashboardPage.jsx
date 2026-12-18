@@ -247,25 +247,8 @@ export default function DashboardPage() {
           borderColor: 'var(--lwd-border)',
         }}
       >
-        {!prefersReduced && (
-          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            <motion.div
-              animate={{ y: [0, -8, 0], x: [0, 5, 0] }}
-              transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-              className="absolute -right-8 top-4 w-32 h-32 rounded-full blur-2xl opacity-25"
-              style={{ background: 'radial-gradient(circle, #38bdf8 0%, transparent 70%)' }}
-            />
-            <motion.div
-              animate={{ y: [0, 7, 0], opacity: [0.16, 0.28, 0.16] }}
-              transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut', delay: 1 }}
-              className="absolute left-1/3 -bottom-10 w-40 h-40 rounded-full blur-2xl"
-              style={{ background: 'radial-gradient(circle, #60a5fa 0%, transparent 70%)' }}
-            />
-          </div>
-        )}
-
-        <div className="max-w-2xl relative z-10">
-          <h1 className="text-2xl lg:text-3xl font-extrabold font-display tracking-tight">
+        <div className="max-w-2xl">
+          <h1 className="text-2xl lg:text-3xl font-extrabold font-display">
             Employer Hiring Command Center
           </h1>
           <p className="text-xs sm:text-sm mt-1.5" style={{ color: 'var(--lwd-hero-subtext)' }}>
@@ -458,7 +441,7 @@ export default function DashboardPage() {
                 Hiring Activity & Discovery Funnel
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-                Profile views (left axis) vs shortlists & interviews (right axis)
+                Weekly profile views (left axis) vs shortlists & interviews (right axis)
               </p>
             </div>
 
@@ -601,11 +584,11 @@ export default function DashboardPage() {
                     <path d="M12 4a8 8 0 0 1 8 8" strokeLinecap="round" />
                     <path d="M19.5 15a8 8 0 0 1-11 4" strokeLinecap="round" stroke="#0EA5E9" />
                   </svg>
-                </motion.span>
+                </span>
                 Candidate LWD Readiness
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-                3D notice period distribution across synced Job360 pool
+                Notice period distribution across synced Job360 pool
               </p>
             </div>
             <p className="text-xs mt-1" style={{ color: 'var(--lwd-text-muted)' }}>
