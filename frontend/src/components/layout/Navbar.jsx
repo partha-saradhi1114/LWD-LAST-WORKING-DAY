@@ -35,7 +35,7 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { notifications, job360Config } = useWorkspace();
+  const { company, notifications, job360Config } = useWorkspace();
 
   const [globalQuery, setGlobalQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
