@@ -792,22 +792,18 @@ export default function DashboardPage() {
                     name="Applicants"
                     fill="#155EEF"
                     barSize={11}
+                    radius={[0, 6, 6, 0]}
                     isAnimationActive={!prefersReduced}
                     animationDuration={700}
-                    shape={(props) => (
-                      <Bar3DHorizontalShape {...props} frontColor="#155EEF" topColor="#60A5FA" sideColor="#0B3B9E" />
-                    )}
                   />
                   <Bar
                     dataKey="shortlisted"
                     name="Shortlisted"
                     fill="#10B981"
                     barSize={11}
+                    radius={[0, 6, 6, 0]}
                     isAnimationActive={!prefersReduced}
                     animationDuration={700}
-                    shape={(props) => (
-                      <Bar3DHorizontalShape {...props} frontColor="#10B981" topColor="#6EE7B7" sideColor="#047857" />
-                    )}
                   />
                 </BarChart>
               </ResponsiveContainer>
