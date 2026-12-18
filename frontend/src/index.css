@@ -173,13 +173,9 @@
   -moz-appearance: textfield;
 }
 
-<<<<<<< HEAD
 /* Hero Banner & 3D Orbital Scene */
-.lwd-hero-banner {
-=======
-/* Studio Hero Warm Ember Accent */
+.lwd-hero-banner,
 .lwd-hero-orb {
->>>>>>> e485c98 (changes)
   position: relative;
   overflow: hidden;
   border-radius: 24px;
@@ -540,7 +536,6 @@
   animation: fadeSlideUp 0.22s ease-out;
 }
 
-<<<<<<< HEAD
 /* Respect prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   *,
@@ -558,7 +553,7 @@
     --p: var(--target-p, 85);
   }
 }
-=======
+
 /* Tactile 3D Studio Dashboard Surface System */
 .lwd-card-3d {
   background-color: var(--lwd-surface);
@@ -717,4 +712,4 @@
     scroll-behavior: auto !important;
   }
 }
->>>>>>> e485c98 (changes)
+

@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
-import { ROLE_PERMISSIONS } from '../config/constants';
+import { ROLE_PERMISSIONS } from '../data/previewData';
 import { LWD_SPRING_SNAPPY } from '../components/motion/motionTokens';
 import { authApi } from '../services/api';
 
