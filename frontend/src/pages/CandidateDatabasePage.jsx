@@ -12,6 +12,10 @@ import {
   UserSearch,
   X,
   CheckCircle2,
+  Users,
+  Star,
+  BookmarkCheck,
+  Briefcase,
 } from 'lucide-react';
 import Pagination from '../components/common/Pagination';
 import EmptyState from '../components/common/EmptyState';
