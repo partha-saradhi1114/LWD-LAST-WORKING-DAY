@@ -6,6 +6,7 @@ import Navbar from './Navbar';
 import ToastBanner from '../common/ToastBanner';
 import { MotionPage } from '../motion/MotionPrimitives';
 import { useWorkspace } from '../../context/WorkspaceContext';
+import { PREVIEW_BANNER_NOTICE } from '../../data/previewData';
 
 export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false);
