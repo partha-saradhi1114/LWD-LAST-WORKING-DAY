@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Menu,
   Bell,
@@ -12,6 +13,7 @@ import {
   Settings,
 } from 'lucide-react';
 import ThemeSwitcher from '../common/ThemeSwitcher';
+import { dropdownVariants, LWD_SPRING_SNAPPY } from '../motion/motionTokens';
 import { useAuth } from '../../context/AuthContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
 
@@ -32,22 +34,36 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
-  const { notifications, markAllNotificationsRead, job360Config } = useWorkspace();
+  const { notifications, job360Config } = useWorkspace();
 
   const [globalQuery, setGlobalQuery] = useState('');
-  const [notifOpen, setNotifOpen] = useState(false);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [searchWarning, setSearchWarning] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
 
-  const notifRef = useRef(null);
   const profileRef = useRef(null);
+  const searchInputRef = useRef(null);
 
   useEffect(() => {
     const closeMenus = (e) => {
-      if (notifRef.current && !notifRef.current.contains(e.target)) setNotifOpen(false);
       if (profileRef.current && !profileRef.current.contains(e.target)) setProfileOpen(false);
     };
+    const handleShortcut = (e) => {
+      const tag = e.target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target?.isContentEditable) {
+        return;
+      }
+      if (e.key === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && searchInputRef.current) {
+        e.preventDefault();
+        searchInputRef.current.focus();
+      }
+    };
     document.addEventListener('mousedown', closeMenus);
-    return () => document.removeEventListener('mousedown', closeMenus);
+    document.addEventListener('keydown', handleShortcut);
+    return () => {
+      document.removeEventListener('mousedown', closeMenus);
+      document.removeEventListener('keydown', handleShortcut);
+    };
   }, []);
 
   const unreadCount = notifications.filter((n) => n.unread).length;
@@ -57,10 +73,34 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
     ? 'Candidate Profile'
     : ROUTE_LABELS[basePath] || 'Workspace';
 
+  const handleGlobalQueryChange = (raw) => {
+    const hadDisallowed = /[^A-Za-z ]/.test(raw);
+    const cleaned = raw
+      .replace(/[^A-Za-z ]/g, '')
+      .replace(/^\s+/, '')
+      .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
+    setGlobalQuery(cleaned);
+    if (hadDisallowed) {
+      setSearchWarning('Only letters and spaces allowed, starting with a capital letter (no numbers or special characters).');
+    } else {
+      setSearchWarning('');
+    }
+  };
+
   const handleGlobalSearch = (e) => {
     e.preventDefault();
-    if (!globalQuery.trim()) return;
-    navigate(`/candidates?q=${encodeURIComponent(globalQuery.trim())}`);
+    const cleaned = globalQuery
+      .replace(/[^A-Za-z ]/g, '')
+      .trim()
+      .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
+    setGlobalQuery(cleaned);
+    if (!cleaned) return;
+    if (!/^[A-Z][A-Za-z ]*$/.test(cleaned)) {
+      setSearchWarning('Search must start with a capital letter and cannot contain numbers or special characters.');
+      return;
+    }
+    setSearchWarning('');
+    navigate(`/candidates?q=${encodeURIComponent(cleaned)}`);
     setGlobalQuery('');
   };
 
@@ -111,20 +151,58 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
 
       {/* Center: Global Search (hidden on Candidate Database where Hero Search is active) */}
       {!location.pathname.startsWith('/candidates') ? (
-        <form onSubmit={handleGlobalSearch} className="hidden md:flex items-center flex-1 max-w-md mx-2">
-          <div className="relative w-full">
+        <form onSubmit={handleGlobalSearch} className="hidden md:flex items-center flex-1 max-w-md mx-2 relative">
+          <motion.div
+            animate={{ scale: searchFocused ? 1.015 : 1 }}
+            transition={LWD_SPRING_SNAPPY}
+            className="relative w-full"
+          >
             <Search
-              className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2"
-              style={{ color: 'var(--lwd-text-muted)' }}
+              className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 transition-colors"
+              style={{ color: searchFocused ? 'var(--lwd-primary)' : 'var(--lwd-text-muted)' }}
             />
             <input
+              ref={searchInputRef}
               type="text"
               value={globalQuery}
-              onChange={(e) => setGlobalQuery(e.target.value)}
-              placeholder="Quick search Job360 talent, skills, locations..."
-              className="w-full pl-9 pr-3 py-1.5 text-xs lwd-input"
+              onFocus={() => setSearchFocused(true)}
+              onBlur={() => {
+                setSearchFocused(false);
+                setSearchWarning('');
+              }}
+              onChange={(e) => handleGlobalQueryChange(e.target.value)}
+              placeholder="Search Job360 talent, skills, locations..."
+              className="w-full pl-9 pr-12 py-1.5 text-xs lwd-input"
+              aria-invalid={Boolean(searchWarning)}
             />
-          </div>
+            <kbd
+              className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono-code font-semibold rounded border absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"
+              style={{
+                backgroundColor: 'var(--lwd-surface-muted)',
+                borderColor: 'var(--lwd-border)',
+                color: 'var(--lwd-text-muted)',
+              }}
+            >
+              /
+            </kbd>
+          </motion.div>
+          <AnimatePresence>
+            {searchWarning && (
+              <motion.p
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                className="absolute left-0 top-full mt-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border shadow-md z-50 whitespace-nowrap"
+                style={{
+                  backgroundColor: 'var(--lwd-surface-elevated)',
+                  borderColor: 'var(--lwd-danger)',
+                  color: 'var(--lwd-danger)',
+                }}
+              >
+                {searchWarning}
+              </motion.p>
+            )}
+          </AnimatePresence>
         </form>
       ) : (
         <div className="flex-1" />
@@ -156,82 +234,43 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
         <ThemeSwitcher />
 
         {/* Notifications */}
-        <div className="relative" ref={notifRef}>
-          <button
-            type="button"
-            onClick={() => setNotifOpen((o) => !o)}
-            className="relative p-2 rounded-xl border cursor-pointer"
-            style={{
-              backgroundColor: 'var(--lwd-surface-muted)',
-              borderColor: 'var(--lwd-border)',
-              color: 'var(--lwd-text)',
-            }}
-            aria-label="Notifications"
-          >
-            <Bell className="w-4 h-4" />
-            {unreadCount > 0 && (
-              <span
-                className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[10px] font-bold text-white flex items-center justify-center"
-                style={{ backgroundColor: 'var(--lwd-secondary)' }}
-              >
-                {unreadCount}
-              </span>
-            )}
-          </button>
-
-          {notifOpen && (
-            <div
-              className="absolute right-0 mt-2 w-80 p-3 z-50 lwd-card"
-              style={{ backgroundColor: 'var(--lwd-surface-elevated)' }}
+        <motion.button
+          type="button"
+          whileHover={{ scale: 1.04 }}
+          whileTap={{ scale: 0.96 }}
+          onClick={() => navigate('/notifications')}
+          className="relative p-2 rounded-xl border cursor-pointer"
+          style={{
+            backgroundColor: location.pathname.startsWith('/notifications')
+              ? 'var(--lwd-accent-soft)'
+              : 'var(--lwd-surface-muted)',
+            borderColor: location.pathname.startsWith('/notifications')
+              ? 'var(--lwd-primary)'
+              : 'var(--lwd-border)',
+            color: location.pathname.startsWith('/notifications')
+              ? 'var(--lwd-primary)'
+              : 'var(--lwd-text)',
+          }}
+          title="Notifications"
+          aria-label="Notifications"
+        >
+          <Bell className="w-4 h-4" />
+          {unreadCount > 0 && (
+            <span
+              className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[10px] font-bold text-white flex items-center justify-center"
+              style={{ backgroundColor: 'var(--lwd-secondary)' }}
             >
-              <div
-                className="flex items-center justify-between pb-2 mb-2 border-b"
-                style={{ borderColor: 'var(--lwd-border)' }}
-              >
-                <span className="text-xs font-bold" style={{ color: 'var(--lwd-text)' }}>
-                  Notifications ({unreadCount} unread)
-                </span>
-                <button
-                  type="button"
-                  onClick={markAllNotificationsRead}
-                  className="text-[11px] font-semibold hover:underline cursor-pointer"
-                  style={{ color: 'var(--lwd-primary)' }}
-                >
-                  Mark all read
-                </button>
-              </div>
-              <div className="space-y-2 max-h-64 overflow-y-auto">
-                {notifications.map((n) => (
-                  <div
-                    key={n.id}
-                    className="p-2.5 rounded-xl border text-xs"
-                    style={{
-                      backgroundColor: n.unread ? 'var(--lwd-accent-soft)' : 'var(--lwd-surface)',
-                      borderColor: 'var(--lwd-border)',
-                    }}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-bold" style={{ color: 'var(--lwd-text)' }}>
-                        {n.title}
-                      </p>
-                      <span className="text-[10px]" style={{ color: 'var(--lwd-text-muted)' }}>
-                        {n.time}
-                      </span>
-                    </div>
-                    <p className="mt-0.5" style={{ color: 'var(--lwd-text-secondary)' }}>
-                      {n.detail}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
+              {unreadCount}
+            </span>
           )}
-        </div>
+        </motion.button>
 
         {/* Company & Role Menu */}
         <div className="relative" ref={profileRef}>
-          <button
+          <motion.button
             type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
             onClick={() => setProfileOpen((o) => !o)}
             className="flex items-center gap-2 pl-2 pr-2.5 py-1 rounded-full border cursor-pointer"
             style={{
@@ -251,60 +290,66 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
               </p>
             </div>
             <ChevronDown className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-muted)' }} />
-          </button>
+          </motion.button>
 
-          {profileOpen && (
-            <div
-              className="absolute right-0 mt-2 w-64 p-3 z-50 lwd-card"
-              style={{ backgroundColor: 'var(--lwd-surface-elevated)' }}
-            >
-              <div className="pb-2.5 mb-2 border-b" style={{ borderColor: 'var(--lwd-border)' }}>
-                <p className="text-xs font-bold capitalize" style={{ color: 'var(--lwd-text)' }}>
-                  {user?.name}
-                </p>
-                <p className="text-[11px] truncate" style={{ color: 'var(--lwd-text-muted)' }}>
-                  {user?.email}
-                </p>
-              </div>
-
-              <div className="space-y-1 mb-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigate('/company');
-                    setProfileOpen(false);
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--lwd-surface-muted)] cursor-pointer"
-                  style={{ color: 'var(--lwd-text-secondary)' }}
-                >
-                  <Building2 className="w-3.5 h-3.5" /> Company Profile
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    navigate('/settings');
-                    setProfileOpen(false);
-                  }}
-                  className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--lwd-surface-muted)] cursor-pointer"
-                  style={{ color: 'var(--lwd-text-secondary)' }}
-                >
-                  <Settings className="w-3.5 h-3.5" /> Settings
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  logout();
-                  navigate('/login');
-                }}
-                className="w-full px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 border-t pt-2.5 cursor-pointer"
-                style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-danger)' }}
+          <AnimatePresence>
+            {profileOpen && (
+              <motion.div
+                variants={dropdownVariants}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                className="absolute right-0 mt-2 w-64 p-3 z-50 lwd-card"
+                style={{ backgroundColor: 'var(--lwd-surface-elevated)' }}
               >
-                <LogOut className="w-3.5 h-3.5" /> Sign Out
-              </button>
-            </div>
-          )}
+                <div className="pb-2.5 mb-2 border-b" style={{ borderColor: 'var(--lwd-border)' }}>
+                  <p className="text-xs font-bold capitalize" style={{ color: 'var(--lwd-text)' }}>
+                    {user?.name}
+                  </p>
+                  <p className="text-[11px] truncate" style={{ color: 'var(--lwd-text-muted)' }}>
+                    {user?.email}
+                  </p>
+                </div>
+
+                <div className="space-y-1 mb-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigate('/company');
+                      setProfileOpen(false);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--lwd-surface-muted)] cursor-pointer"
+                    style={{ color: 'var(--lwd-text-secondary)' }}
+                  >
+                    <Building2 className="w-3.5 h-3.5" /> Company Profile
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigate('/settings');
+                      setProfileOpen(false);
+                    }}
+                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--lwd-surface-muted)] cursor-pointer"
+                    style={{ color: 'var(--lwd-text-secondary)' }}
+                  >
+                    <Settings className="w-3.5 h-3.5" /> Settings
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    logout();
+                    navigate('/login');
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg text-xs font-semibold flex items-center gap-2 border-t pt-2.5 cursor-pointer"
+                  style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-danger)' }}
+                >
+                  <LogOut className="w-3.5 h-3.5" /> Sign Out
+                </button>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </header>

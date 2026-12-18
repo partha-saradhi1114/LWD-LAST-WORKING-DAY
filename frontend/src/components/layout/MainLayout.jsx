@@ -1,13 +1,16 @@
 import { useState } from 'react';
-import { Outlet } from 'react-router-dom';
+import { Outlet, useLocation } from 'react-router-dom';
+import { AnimatePresence } from 'motion/react';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
 import ToastBanner from '../common/ToastBanner';
+import { MotionPage } from '../motion/MotionPrimitives';
 import { useWorkspace } from '../../context/WorkspaceContext';
 
 export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [openMobile, setOpenMobile] = useState(false);
+  const location = useLocation();
   const { job360Config, backendConnected } = useWorkspace();
 
   return (
@@ -25,7 +28,11 @@ export default function MainLayout() {
         />
 
         <main className="flex-1 p-4 lg:p-6 max-w-[1480px] w-full mx-auto">
-          <Outlet />
+          <AnimatePresence mode="wait">
+            <MotionPage key={location.pathname}>
+              <Outlet />
+            </MotionPage>
+          </AnimatePresence>
           <p className="mt-6 text-[11px] text-center opacity-75" style={{ color: 'var(--lwd-text-muted)' }}>
             {backendConnected
               ? `Connected to MongoDB (lwd_database) • ${job360Config.connected ? 'Job360 Live API' : 'Job360 Sandbox Mode'}`

@@ -1,4 +1,6 @@
+import { lazy, Suspense, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion, useReducedMotion } from 'motion/react';
 import {
   Users,
   Sparkles,
@@ -26,7 +28,12 @@ import {
   CartesianGrid,
 } from 'recharts';
 import StatSparkCard from '../components/common/StatSparkCard';
+import { AnimatedCounter, MotionSection } from '../components/motion/MotionPrimitives';
+import { LottieEmptyBeacon } from '../components/motion/LottieWidgets';
+import { LWD_EASE, LWD_SPRING_SNAPPY, staggerContainer, staggerItem } from '../components/motion/motionTokens';
 import { useWorkspace } from '../context/WorkspaceContext';
+
+const OrbitalTalentPrism3D = lazy(() => import('../components/motion/OrbitalTalentPrism3D'));
 
 const PIE_COLORS = ['#155EEF', '#0EA5E9', '#38BDF8', '#10B981'];
 const PIE_DEPTH_COLORS = ['#0B3B9E', '#0369A1', '#0284C7', '#047857'];
@@ -67,6 +74,9 @@ function Bar3DHorizontalShape({ x = 0, y = 0, width = 0, height = 0, frontColor,
 
 export default function DashboardPage() {
   const navigate = useNavigate();
+  const prefersReduced = useReducedMotion();
+  const [activeFunnelSeries, setActiveFunnelSeries] = useState(null);
+  const [hoveredSlice, setHoveredSlice] = useState(null);
   const {
     candidates,
     jobs,
@@ -235,174 +245,228 @@ export default function DashboardPage() {
   return (
     <div className="space-y-6" style={{ perspective: '1200px' }}>
       {/* 3D Header Command Center */}
-      <div
-        className="p-6 lg:p-7 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4 lwd-hero-orb lwd-hero-3d"
+      <motion.div
+        initial={prefersReduced ? false : { opacity: 0.96, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: LWD_EASE }}
+        className="p-6 lg:p-7 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5 lwd-hero-orb lwd-hero-3d lwd-hero-animated relative overflow-hidden"
         style={{
           background: 'var(--lwd-hero-bg)',
           color: 'var(--lwd-hero-text)',
         }}
       >
-        <div className="max-w-2xl">
-          <div className="flex flex-wrap items-center gap-2 mb-2">
-            <span
-              className="text-[11px] font-bold px-2.5 py-0.5 rounded-full border"
-              style={{
-                backgroundColor: 'var(--lwd-hero-badge-bg)',
-                borderColor: 'var(--lwd-hero-badge-border)',
-                color: 'var(--lwd-hero-accent)',
-              }}
-            >
-              {job360Config.connected ? 'Job360 Live Telemetry' : 'MongoDB Live Workspace'}
-            </span>
-            <span className="text-[11px]" style={{ color: 'var(--lwd-hero-subtext)' }}>
-              Last Job360 Sync: {syncLogs[0]?.timestamp || 'Not synced yet'}
-            </span>
+        {!prefersReduced && (
+          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+            <motion.div
+              animate={{ y: [0, -8, 0], x: [0, 5, 0] }}
+              transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+              className="absolute -right-8 top-4 w-32 h-32 rounded-full blur-2xl opacity-25"
+              style={{ background: 'radial-gradient(circle, #38bdf8 0%, transparent 70%)' }}
+            />
+            <motion.div
+              animate={{ y: [0, 7, 0], opacity: [0.16, 0.28, 0.16] }}
+              transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut', delay: 1 }}
+              className="absolute left-1/3 -bottom-10 w-40 h-40 rounded-full blur-2xl"
+              style={{ background: 'radial-gradient(circle, #60a5fa 0%, transparent 70%)' }}
+            />
           </div>
-          <h1 className="text-2xl lg:text-3xl font-extrabold font-display">
+        )}
+
+        <div className="max-w-2xl relative z-10">
+          <h1 className="text-2xl lg:text-3xl font-extrabold font-display tracking-tight">
             Employer Hiring Command Center
           </h1>
-          <p className="text-xs sm:text-sm mt-1" style={{ color: 'var(--lwd-hero-subtext)' }}>
-            3D real-time overview of consented Job360 talent discovery, active job pipelines, contact
+          <p className="text-xs sm:text-sm mt-1.5" style={{ color: 'var(--lwd-hero-subtext)' }}>
+            Real-time overview of consented Job360 talent discovery, active job pipelines, contact
             unlock credits, and notice-period readiness.
           </p>
+
+          <div className="flex flex-wrap items-center gap-2.5 mt-4">
+            <motion.button
+              type="button"
+              onClick={() => navigate('/candidates')}
+              whileHover={prefersReduced ? undefined : { y: -2, scale: 1.02 }}
+              whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+              transition={LWD_SPRING_SNAPPY}
+              className="px-4 py-2.5 text-xs font-bold rounded-xl lwd-btn-3d cursor-pointer flex items-center gap-1.5"
+              style={{
+                backgroundColor: 'var(--lwd-hero-btn-bg)',
+                color: 'var(--lwd-hero-btn-text)',
+              }}
+            >
+              Explore Candidates <ArrowUpRight className="w-4 h-4" />
+            </motion.button>
+            <motion.button
+              type="button"
+              onClick={() => navigate('/jobs')}
+              whileHover={prefersReduced ? undefined : { y: -2, scale: 1.02 }}
+              whileTap={prefersReduced ? undefined : { scale: 0.97 }}
+              transition={LWD_SPRING_SNAPPY}
+              className="px-4 py-2.5 text-xs font-bold rounded-xl border hover:opacity-90 cursor-pointer"
+              style={{
+                borderColor: 'var(--lwd-hero-secondary-border)',
+                color: 'var(--lwd-hero-secondary-text)',
+                backgroundColor: 'var(--lwd-hero-badge-bg)',
+              }}
+            >
+              + Post New Job
+            </motion.button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => navigate('/candidates')}
-            className="px-4 py-2.5 text-xs font-bold rounded-xl lwd-btn-3d cursor-pointer flex items-center gap-1.5"
-            style={{
-              backgroundColor: 'var(--lwd-hero-btn-bg)',
-              color: 'var(--lwd-hero-btn-text)',
-            }}
+        <div className="hidden lg:flex items-center justify-end relative z-10 shrink-0">
+          <Suspense
+            fallback={
+              <div
+                className="w-24 h-24 rounded-full border border-white/25 flex items-center justify-center text-xs font-bold text-white/90"
+                style={{ backgroundColor: 'rgba(255,255,255,0.1)' }}
+              >
+                {candidates.length}
+              </div>
+            }
           >
-            Explore Candidates <ArrowUpRight className="w-4 h-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate('/jobs')}
-            className="px-4 py-2.5 text-xs font-bold rounded-xl border hover:opacity-85 cursor-pointer"
-            style={{
-              borderColor: 'var(--lwd-hero-secondary-border)',
-              color: 'var(--lwd-hero-secondary-text)',
-              backgroundColor: 'var(--lwd-hero-badge-bg)',
-            }}
-          >
-            + Post New Job
-          </button>
+            <OrbitalTalentPrism3D syncedCount={candidates.length} activeJobs={activeJobsCount} />
+          </Suspense>
         </div>
-      </div>
+      </motion.div>
 
       {/* Primary 3D KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatSparkCard
+          index={0}
           icon={Users}
           label="Total Available Candidates"
           value={candidates.length}
           trend={candidates.length > 0 ? 'Synced' : '0 Synced'}
+          accentColor="#155EEF"
           sparkData={[0, 1, 2, 2, 3, 4, candidates.length]}
           onClick={() => navigate('/candidates')}
         />
         <StatSparkCard
+          index={1}
           icon={Sparkles}
           label="Recently Active Talent"
           value={recentlyActiveCount}
           trend="Active"
-          accentColor="var(--lwd-secondary)"
+          accentColor="#7C3AED"
           sparkData={[0, 1, 1, 2, 2, 3, recentlyActiveCount]}
           onClick={() => navigate('/candidates?tab=active')}
         />
         <StatSparkCard
+          index={2}
           icon={BookmarkCheck}
           label="Shortlisted Candidates"
           value={shortlists.length}
           trend="Saved"
-          accentColor="var(--lwd-success)"
+          accentColor="#10B981"
           sparkData={[0, 0, 1, 1, 2, 2, shortlists.length]}
           onClick={() => navigate('/shortlists')}
         />
         <StatSparkCard
+          index={3}
           icon={Gem}
           label="Remaining Credits"
           value={credits}
           trend="Available"
-          accentColor="var(--lwd-warning)"
+          accentColor="#F59E0B"
           sparkData={[credits, credits, credits, credits, credits]}
           onClick={() => navigate('/plans')}
         />
       </div>
 
       {/* Secondary 3D Operational Metrics Row */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <motion.div
+        variants={staggerContainer}
+        initial={prefersReduced ? false : 'hidden'}
+        animate="visible"
+        className="grid grid-cols-2 sm:grid-cols-4 gap-4"
+      >
         {[
           {
             label: 'Total / Active Jobs',
             value: `${jobs.length} / ${activeJobsCount}`,
             icon: Briefcase,
             path: '/jobs',
+            accent: '#2563EB',
           },
           {
             label: 'Applications Received',
             value: `${totalApplicants} (${applications.length} tracked)`,
             icon: Send,
             path: '/applications',
+            accent: '#8B5CF6',
           },
           {
             label: 'Candidate Profile Views',
-            value: profileViewsCount,
+            numericValue: profileViewsCount,
             icon: Eye,
             path: '/candidates',
+            accent: '#0EA5E9',
           },
           {
             label: 'Contact Unlocks Used',
             value: `${contacts.length} unique`,
             icon: Unlock,
             path: '/contacts',
+            accent: '#10B981',
           },
         ].map((item) => {
           const Icon = item.icon;
           return (
-            <button
+            <motion.button
               key={item.label}
               type="button"
+              variants={staggerItem}
+              whileHover={prefersReduced ? undefined : { y: -3 }}
+              whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+              transition={LWD_SPRING_SNAPPY}
               onClick={() => navigate(item.path)}
-              className="lwd-card-3d lwd-card-3d-interactive p-4 text-left flex items-center justify-between gap-3 cursor-pointer"
+              className="lwd-card-3d lwd-card-3d-interactive relative overflow-hidden p-4 text-left flex items-center justify-between gap-3 cursor-pointer group"
+              style={{
+                background: `linear-gradient(145deg, color-mix(in srgb, ${item.accent} 7%, var(--lwd-surface)) 0%, var(--lwd-surface) 80%)`,
+                borderColor: `color-mix(in srgb, ${item.accent} 20%, var(--lwd-border))`,
+              }}
             >
+              <span
+                className="absolute top-0 left-0 right-0 h-[2.5px] opacity-85"
+                style={{ backgroundColor: item.accent }}
+              />
               <div>
                 <p className="text-[11px] font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>
                   {item.label}
                 </p>
-                <p className="text-lg font-extrabold font-display mt-0.5" style={{ color: 'var(--lwd-text)' }}>
-                  {item.value}
+                <p className="text-lg font-extrabold font-display mt-0.5 tabular-nums" style={{ color: 'var(--lwd-text)' }}>
+                  {item.numericValue !== undefined ? <AnimatedCounter value={item.numericValue} /> : item.value}
                 </p>
               </div>
-              <div
+              <motion.div
+                whileHover={prefersReduced ? undefined : { scale: 1.12, rotate: -6 }}
+                transition={LWD_SPRING_SNAPPY}
                 className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border lwd-icon-3d"
                 style={{
-                  backgroundColor: 'var(--lwd-accent-soft)',
-                  borderColor: 'var(--lwd-border)',
-                  color: 'var(--lwd-primary)',
+                  backgroundColor: `color-mix(in srgb, ${item.accent} 14%, var(--lwd-surface))`,
+                  borderColor: `color-mix(in srgb, ${item.accent} 28%, var(--lwd-border))`,
+                  color: item.accent,
                 }}
               >
                 <Icon className="w-4 h-4" />
-              </div>
-            </button>
+              </motion.div>
+            </motion.button>
           );
         })}
-      </div>
+      </motion.div>
 
       {/* Main 3D Analytics Charts Grid */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         {/* Hiring Activity & Discovery Velocity (3D Bar Graph) */}
-        <div className="xl:col-span-2 lwd-card-3d p-5 flex flex-col justify-between">
+        <MotionSection delay={0.08} className="xl:col-span-2 lwd-card-3d p-5 flex flex-col justify-between">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div>
               <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
-                Hiring Activity & Discovery Funnel (3D)
+                Hiring Activity & Discovery Funnel
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-                3D profile views (left axis) vs shortlists & interviews (right axis)
+                Profile views (left axis) vs shortlists & interviews (right axis)
               </p>
             </div>
 
@@ -438,6 +502,9 @@ export default function DashboardPage() {
                   name="Profile Views"
                   fill="#155EEF"
                   barSize={18}
+                  isAnimationActive={!prefersReduced}
+                  animationDuration={750}
+                  fillOpacity={activeFunnelSeries && activeFunnelSeries !== 'views' ? 0.28 : 1}
                   shape={(props) => (
                     <Bar3DShape {...props} frontColor="#155EEF" topColor="#60A5FA" sideColor="#0B3B9E" />
                   )}
@@ -448,6 +515,9 @@ export default function DashboardPage() {
                   name="Shortlists"
                   fill="#0EA5E9"
                   barSize={18}
+                  isAnimationActive={!prefersReduced}
+                  animationDuration={750}
+                  fillOpacity={activeFunnelSeries && activeFunnelSeries !== 'shortlists' ? 0.28 : 1}
                   shape={(props) => (
                     <Bar3DShape {...props} frontColor="#0EA5E9" topColor="#7DD3FC" sideColor="#0369A1" />
                   )}
@@ -458,6 +528,9 @@ export default function DashboardPage() {
                   name="Interviews"
                   fill="#10B981"
                   barSize={18}
+                  isAnimationActive={!prefersReduced}
+                  animationDuration={750}
+                  fillOpacity={activeFunnelSeries && activeFunnelSeries !== 'interviews' ? 0.28 : 1}
                   shape={(props) => (
                     <Bar3DShape {...props} frontColor="#10B981" topColor="#6EE7B7" sideColor="#047857" />
                   )}
@@ -467,45 +540,63 @@ export default function DashboardPage() {
           </div>
 
           <div
-            className="flex flex-wrap items-center gap-4 pt-3 mt-2 border-t text-[11px]"
+            className="flex flex-wrap items-center gap-3 pt-3 mt-2 border-t text-[11px]"
             style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-secondary)' }}
           >
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#155EEF' }} />
-              Profile Views
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#0EA5E9' }} />
-              Shortlists
-            </span>
-            <span className="inline-flex items-center gap-1.5 font-semibold">
-              <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: '#10B981' }} />
-              Interviews
-            </span>
+            {[
+              { key: 'views', label: 'Profile Views', color: '#155EEF' },
+              { key: 'shortlists', label: 'Shortlists', color: '#0EA5E9' },
+              { key: 'interviews', label: 'Interviews', color: '#10B981' },
+            ].map((series) => {
+              const isSelected = activeFunnelSeries === series.key;
+              return (
+                <motion.button
+                  key={series.key}
+                  type="button"
+                  whileHover={prefersReduced ? undefined : { scale: 1.04 }}
+                  whileTap={prefersReduced ? undefined : { scale: 0.96 }}
+                  onMouseEnter={() => setActiveFunnelSeries(series.key)}
+                  onMouseLeave={() => setActiveFunnelSeries(null)}
+                  onClick={() =>
+                    setActiveFunnelSeries((prev) => (prev === series.key ? null : series.key))
+                  }
+                  className="inline-flex items-center gap-1.5 font-semibold px-2 py-1 rounded-lg cursor-pointer transition-colors"
+                  style={{
+                    backgroundColor: isSelected ? 'var(--lwd-surface-muted)' : 'transparent',
+                    opacity: activeFunnelSeries && !isSelected ? 0.55 : 1,
+                  }}
+                >
+                  <span className="w-2.5 h-2.5 rounded-sm" style={{ backgroundColor: series.color }} />
+                  {series.label}
+                </motion.button>
+              );
+            })}
           </div>
-        </div>
+        </MotionSection>
 
         {/* Notice / LWD Availability Breakdown (3D Donut) */}
-        <div className="lwd-card-3d p-5 flex flex-col justify-between">
+        <MotionSection delay={0.14} className="lwd-card-3d p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold font-display flex items-center gap-2" style={{ color: 'var(--lwd-text)' }}>
-                <span
+                <motion.span
+                  animate={prefersReduced ? undefined : { rotate: [0, 8, -4, 0] }}
+                  transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
                   className="w-7 h-7 rounded-xl inline-flex items-center justify-center border lwd-icon-3d"
                   style={{
                     backgroundColor: 'var(--lwd-accent-soft)',
                     borderColor: 'var(--lwd-border)',
                     color: 'var(--lwd-primary)',
                   }}
-                  title="3D Donut Chart"
+                  title="Readiness Donut Chart"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
                     <circle cx="12" cy="12" r="8" strokeOpacity="0.28" />
                     <path d="M12 4a8 8 0 0 1 8 8" strokeLinecap="round" />
                     <path d="M19.5 15a8 8 0 0 1-11 4" strokeLinecap="round" stroke="#0EA5E9" />
                   </svg>
-                </span>
-                Candidate LWD Readiness (3D)
+                </motion.span>
+                Candidate LWD Readiness
               </h2>
               {!hasLiveCandidates && (
                 <span
@@ -517,7 +608,7 @@ export default function DashboardPage() {
               )}
             </div>
             <p className="text-xs mt-1" style={{ color: 'var(--lwd-text-muted)' }}>
-              3D notice period distribution across synced Job360 pool
+              Notice period distribution across synced Job360 pool
             </p>
           </div>
 
@@ -551,6 +642,7 @@ export default function DashboardPage() {
                         <Cell
                           key={`${cyOffset}-${entry.name}`}
                           fill={PIE_DEPTH_COLORS[idx % PIE_DEPTH_COLORS.length]}
+                          fillOpacity={hoveredSlice !== null && hoveredSlice !== idx ? 0.45 : 1}
                         />
                       ))}
                     </Pie>
@@ -567,9 +659,18 @@ export default function DashboardPage() {
                     cornerRadius={8}
                     stroke="rgba(255,255,255,0.45)"
                     strokeWidth={1.5}
+                    isAnimationActive={!prefersReduced}
+                    animationBegin={0}
+                    animationDuration={550}
+                    onMouseEnter={(_, idx) => setHoveredSlice(idx)}
+                    onMouseLeave={() => setHoveredSlice(null)}
                   >
                     {discoveryBreakdown.map((entry, idx) => (
-                      <Cell key={entry.name} fill={PIE_COLORS[idx % PIE_COLORS.length]} />
+                      <Cell
+                        key={entry.name}
+                        fill={PIE_COLORS[idx % PIE_COLORS.length]}
+                        fillOpacity={hoveredSlice !== null && hoveredSlice !== idx ? 0.45 : 1}
+                      />
                     ))}
                   </Pie>
                   <Tooltip
@@ -584,18 +685,30 @@ export default function DashboardPage() {
               </ResponsiveContainer>
             </div>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pb-2">
-              <span className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
-                {candidates.length}
+              <span className="text-2xl font-extrabold font-display tabular-nums" style={{ color: 'var(--lwd-text)' }}>
+                {hoveredSlice !== null ? (
+                  <AnimatedCounter value={discoveryBreakdown[hoveredSlice]?.value ?? 0} suffix="%" duration={0.45} />
+                ) : (
+                  <AnimatedCounter value={candidates.length} />
+                )}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--lwd-text-muted)' }}>
-                Synced
+                {hoveredSlice !== null ? discoveryBreakdown[hoveredSlice]?.name.split(' ')[0] : 'Synced'}
               </span>
             </div>
           </div>
 
           <div className="space-y-2">
             {discoveryBreakdown.map((item, idx) => (
-              <div key={item.name} className="space-y-1">
+              <div
+                key={item.name}
+                onMouseEnter={() => setHoveredSlice(idx)}
+                onMouseLeave={() => setHoveredSlice(null)}
+                className="space-y-1 px-1.5 py-0.5 rounded-lg transition-colors cursor-default"
+                style={{
+                  backgroundColor: hoveredSlice === idx ? 'var(--lwd-surface-muted)' : 'transparent',
+                }}
+              >
                 <div className="flex items-center justify-between text-xs">
                   <span className="flex items-center gap-2 font-medium" style={{ color: 'var(--lwd-text-secondary)' }}>
                     <span
@@ -604,37 +717,42 @@ export default function DashboardPage() {
                     />
                     {item.name}
                   </span>
-                  <span className="font-bold font-mono-code" style={{ color: 'var(--lwd-text)' }}>
+                  <span className="font-bold font-mono-code tabular-nums" style={{ color: 'var(--lwd-text)' }}>
                     {item.value}%
                   </span>
                 </div>
                 <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--lwd-surface-muted)' }}>
-                  <div
+                  <motion.div
+                    initial={prefersReduced ? { width: `${item.value}%` } : { width: 0 }}
+                    whileInView={{ width: `${item.value}%` }}
+                    viewport={{ once: true, amount: 0.4 }}
+                    transition={{ duration: 0.7, delay: idx * 0.08, ease: LWD_EASE }}
                     className="h-full rounded-full"
-                    style={{ width: `${item.value}%`, backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }}
+                    style={{ backgroundColor: PIE_COLORS[idx % PIE_COLORS.length] }}
                   />
                 </div>
               </div>
             ))}
           </div>
-        </div>
+        </MotionSection>
       </div>
 
       {/* Bottom 3D Grid: Job Performance + Matching Insights + Recent Activities */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         {/* Job Performance Analytics (3D Horizontal Bars) */}
-        <div className="lwd-card-3d p-5">
+        <MotionSection delay={0.16} className="lwd-card-3d p-5">
           <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
-            Job Performance Analytics (3D)
+            Job Performance Analytics
           </h2>
           <p className="text-xs mb-4" style={{ color: 'var(--lwd-text-muted)' }}>
             Applicants vs shortlisted per open role
           </p>
           <div className="h-56 relative">
             {jobPerformance.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center px-4">
+              <div className="h-full flex flex-col items-center justify-center text-center px-4 gap-2">
+                <LottieEmptyBeacon size={52} />
                 <p className="text-xs font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>
-                  No job postings yet. Create your first job opening to view 3D performance metrics.
+                  No job postings yet. Create your first job opening to view performance metrics.
                 </p>
               </div>
             ) : (
@@ -670,6 +788,8 @@ export default function DashboardPage() {
                     name="Applicants"
                     fill="#155EEF"
                     barSize={11}
+                    isAnimationActive={!prefersReduced}
+                    animationDuration={700}
                     shape={(props) => (
                       <Bar3DHorizontalShape {...props} frontColor="#155EEF" topColor="#60A5FA" sideColor="#0B3B9E" />
                     )}
@@ -679,6 +799,8 @@ export default function DashboardPage() {
                     name="Shortlisted"
                     fill="#10B981"
                     barSize={11}
+                    isAnimationActive={!prefersReduced}
+                    animationDuration={700}
                     shape={(props) => (
                       <Bar3DHorizontalShape {...props} frontColor="#10B981" topColor="#6EE7B7" sideColor="#047857" />
                     )}
@@ -687,10 +809,10 @@ export default function DashboardPage() {
               </ResponsiveContainer>
             )}
           </div>
-        </div>
+        </MotionSection>
 
         {/* Candidate Matching Insights (3D) */}
-        <div className="lwd-card-3d p-5">
+        <MotionSection delay={0.22} className="lwd-card-3d p-5">
           <div className="flex items-center justify-between mb-3">
             <div>
               <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
@@ -700,27 +822,34 @@ export default function DashboardPage() {
                 Ranked by skills & LWD availability
               </p>
             </div>
-            <button
+            <motion.button
               type="button"
+              whileHover={prefersReduced ? undefined : { x: 2 }}
               onClick={() => navigate('/candidates')}
               className="text-xs font-bold hover:underline cursor-pointer"
               style={{ color: 'var(--lwd-primary)' }}
             >
               View All
-            </button>
+            </motion.button>
           </div>
 
           {topMatches.length === 0 ? (
-            <div className="h-44 flex items-center justify-center text-center px-4">
+            <div className="h-44 flex flex-col items-center justify-center text-center px-4 gap-2">
+              <LottieEmptyBeacon size={52} />
               <p className="text-xs font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>
                 No candidates synced yet. Connect Job360 in Settings to discover matched talent.
               </p>
             </div>
           ) : (
             <div className="space-y-2.5">
-              {topMatches.map((cand) => (
-                <div
+              {topMatches.map((cand, idx) => (
+                <motion.div
                   key={cand.id}
+                  initial={prefersReduced ? false : { opacity: 0, x: -8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ duration: 0.3, delay: idx * 0.05, ease: LWD_EASE }}
+                  whileHover={prefersReduced ? undefined : { y: -2 }}
+                  whileTap={prefersReduced ? undefined : { scale: 0.99 }}
                   onClick={() => navigate(`/candidates/${cand.id}`)}
                   className="p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer lwd-card-3d-interactive"
                   style={{
@@ -746,26 +875,30 @@ export default function DashboardPage() {
                   </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     <span
-                      className="text-[11px] font-extrabold px-2 py-0.5 rounded-full"
+                      className="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular-nums"
                       style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-accent-text)' }}
                     >
                       {cand.matchScore}% Match
                     </span>
                     <div className="w-14 h-1 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--lwd-border)' }}>
-                      <div
+                      <motion.div
+                        initial={prefersReduced ? { width: `${cand.matchScore}%` } : { width: 0 }}
+                        whileInView={{ width: `${cand.matchScore}%` }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.65, delay: idx * 0.07, ease: LWD_EASE }}
                         className="h-full rounded-full"
-                        style={{ width: `${cand.matchScore}%`, backgroundColor: 'var(--lwd-primary)' }}
+                        style={{ backgroundColor: 'var(--lwd-primary)' }}
                       />
                     </div>
                   </div>
-                </div>
+                </motion.div>
               ))}
             </div>
           )}
-        </div>
+        </MotionSection>
 
         {/* Recent Activities (3D) */}
-        <div className="lwd-card-3d p-5">
+        <MotionSection delay={0.28} className="lwd-card-3d p-5">
           <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
             Recent Hiring Activity
           </h2>
@@ -774,7 +907,8 @@ export default function DashboardPage() {
           </p>
 
           {recentFeed.length === 0 ? (
-            <div className="h-44 flex items-center justify-center text-center px-4">
+            <div className="h-44 flex flex-col items-center justify-center text-center px-4 gap-2">
+              <LottieEmptyBeacon size={52} />
               <p className="text-xs font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>
                 No hiring activity recorded yet. Start by posting a job or running a Job360 sync.
               </p>
@@ -784,8 +918,11 @@ export default function DashboardPage() {
               {recentFeed.map((act, idx) => {
                 const Icon = act.icon;
                 return (
-                  <div
+                  <motion.div
                     key={idx}
+                    initial={prefersReduced ? false : { opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.28, delay: idx * 0.05, ease: LWD_EASE }}
                     className="flex items-start gap-3 pb-3 border-b last:border-b-0 last:pb-0"
                     style={{ borderColor: 'var(--lwd-border)' }}
                   >
@@ -810,12 +947,12 @@ export default function DashboardPage() {
                     <span className="text-[10px] shrink-0" style={{ color: 'var(--lwd-text-muted)' }}>
                       {act.time}
                     </span>
-                  </div>
+                  </motion.div>
                 );
               })}
             </div>
           )}
-        </div>
+        </MotionSection>
       </div>
     </div>
   );

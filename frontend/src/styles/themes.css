@@ -12,11 +12,11 @@
   --lwd-font-mono: "JetBrains Mono", monospace;
 
   /* Surfaces */
-  --lwd-bg: #f4f7fb;
-  --lwd-bg-subtle: #e9f0fa;
+  --lwd-bg: #eef3fa;
+  --lwd-bg-subtle: #e2ebf8;
   --lwd-surface: #ffffff;
   --lwd-surface-elevated: #ffffff;
-  --lwd-surface-muted: #f1f5fc;
+  --lwd-surface-muted: #f0f5fd;
 
   /* Sidebar (Deep Midnight Navy) */
   --lwd-sidebar-bg: linear-gradient(180deg, #0a1e4a 0%, #07163a 55%, #061230 100%);
@@ -39,17 +39,17 @@
   --lwd-accent-text: #155eef;
   --lwd-highlight: #60a5fa;
 
-  /* Hero Banner */
-  --lwd-hero-bg: linear-gradient(125deg, #eef4ff 0%, #e1ecfe 55%, #d7e6fd 100%);
-  --lwd-hero-text: #0b1f4d;
-  --lwd-hero-subtext: #3b527e;
-  --lwd-hero-accent: #155eef;
-  --lwd-hero-badge-bg: rgba(21, 94, 239, 0.1);
-  --lwd-hero-badge-border: rgba(21, 94, 239, 0.22);
-  --lwd-hero-btn-bg: #155eef;
-  --lwd-hero-btn-text: #ffffff;
-  --lwd-hero-secondary-border: rgba(11, 31, 77, 0.22);
-  --lwd-hero-secondary-text: #0b1f4d;
+  /* Hero Banner (Rich Cobalt -> Indigo -> Teal Executive Command Center) */
+  --lwd-hero-bg: linear-gradient(125deg, #0b1f4d 0%, #1548bd 52%, #0e7490 100%);
+  --lwd-hero-text: #ffffff;
+  --lwd-hero-subtext: #dbeafe;
+  --lwd-hero-accent: #38bdf8;
+  --lwd-hero-badge-bg: rgba(255, 255, 255, 0.14);
+  --lwd-hero-badge-border: rgba(147, 197, 253, 0.35);
+  --lwd-hero-btn-bg: #ffffff;
+  --lwd-hero-btn-text: #0b1f4d;
+  --lwd-hero-secondary-border: rgba(255, 255, 255, 0.32);
+  --lwd-hero-secondary-text: #ffffff;
 
   /* Borders & Radii & Elevation */
   --lwd-border: #e2e8f0;
@@ -111,15 +111,15 @@
   --lwd-highlight: #93c5fd;
 
   /* Hero Banner */
-  --lwd-hero-bg: linear-gradient(125deg, #0d1b3e 0%, #15295a 55%, #1b3470 100%);
+  --lwd-hero-bg: linear-gradient(125deg, #091636 0%, #163e9e 54%, #0d5878 100%);
   --lwd-hero-text: #f8fafc;
-  --lwd-hero-subtext: #bdd0f5;
-  --lwd-hero-accent: #60a5fa;
-  --lwd-hero-badge-bg: rgba(96, 165, 250, 0.16);
-  --lwd-hero-badge-border: rgba(147, 197, 253, 0.25);
+  --lwd-hero-subtext: #cfe2ff;
+  --lwd-hero-accent: #38bdf8;
+  --lwd-hero-badge-bg: rgba(56, 189, 248, 0.16);
+  --lwd-hero-badge-border: rgba(125, 211, 252, 0.32);
   --lwd-hero-btn-bg: #3b82f6;
   --lwd-hero-btn-text: #ffffff;
-  --lwd-hero-secondary-border: rgba(255, 255, 255, 0.24);
+  --lwd-hero-secondary-border: rgba(255, 255, 255, 0.28);
   --lwd-hero-secondary-text: #f8fafc;
 
   /* Borders & Radii & Elevation */

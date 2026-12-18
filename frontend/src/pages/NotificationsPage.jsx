@@ -20,9 +20,6 @@ export default function NotificationsPage() {
           <h1 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
             Notifications
           </h1>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-            Job360 sync alerts, candidate LWD matches, application updates, and credit notices
-          </p>
         </div>
 
         <div className="flex items-center gap-2">

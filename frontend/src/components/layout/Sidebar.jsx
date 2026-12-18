@@ -1,4 +1,5 @@
 import { NavLink, useNavigate } from 'react-router-dom';
+import { motion } from 'motion/react';
 import {
   LayoutDashboard,
   Users,
@@ -11,14 +12,13 @@ import {
   Bell,
   Settings,
   ArrowRight,
-  Sparkles,
   X,
 } from 'lucide-react';
 import LwdLogo from '../common/LwdLogo';
 import { useWorkspace } from '../../context/WorkspaceContext';
 
 export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
-  const { shortlists, applications, credits, notifications } = useWorkspace();
+  const { shortlists, applications, notifications } = useWorkspace();
   const navigate = useNavigate();
   const unreadNotifs = notifications.filter((n) => n.unread).length;
 
@@ -43,8 +43,6 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
     { to: '/settings', label: 'Settings', icon: Settings },
   ];
 
-  const creditPct = Math.min(100, Math.round((credits / 250) * 100));
-
   const renderLink = (item) => {
     const Icon = item.icon;
     return (
@@ -52,31 +50,44 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
         key={item.to}
         to={item.to}
         onClick={onCloseMobile}
-        className="flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all group hover:bg-white/8"
-        style={({ isActive }) =>
-          isActive
-            ? {
-              background: 'var(--lwd-sidebar-active-bg)',
-              color: 'var(--lwd-sidebar-active-text)',
-              fontWeight: 700,
-              boxShadow: '0 8px 20px -6px rgba(13, 76, 212, 0.55)',
-            }
-            : {
-              color: 'var(--lwd-sidebar-text)',
-            }
-        }
+        className="relative flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium transition-colors group hover:bg-white/6"
+        style={({ isActive }) => ({
+          color: isActive ? 'var(--lwd-sidebar-active-text)' : 'var(--lwd-sidebar-text)',
+          fontWeight: isActive ? 700 : 500,
+        })}
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <Icon className="w-4 h-4 shrink-0 opacity-90 group-hover:opacity-100" />
-          {!collapsed && <span className="truncate">{item.label}</span>}
-        </div>
-        {!collapsed && item.badge !== undefined && (
-          <span
-            className="text-[11px] font-bold px-2 py-0.5 rounded-full font-mono-code"
-            style={{ backgroundColor: 'rgba(255,255,255,0.16)' }}
-          >
-            {item.badge}
-          </span>
+        {({ isActive }) => (
+          <>
+            {isActive && (
+              <motion.span
+                layoutId="lwd-sidebar-active-pill"
+                transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                className="absolute inset-0 rounded-xl pointer-events-none"
+                style={{
+                  background: 'var(--lwd-sidebar-active-bg)',
+                  boxShadow: '0 8px 20px -6px rgba(13, 76, 212, 0.55)',
+                }}
+              />
+            )}
+            <div className="relative z-10 flex items-center gap-3 min-w-0">
+              <motion.span
+                whileHover={{ scale: 1.15, rotate: -6 }}
+                transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                className="inline-flex shrink-0"
+              >
+                <Icon className="w-4 h-4 opacity-90 group-hover:opacity-100" />
+              </motion.span>
+              {!collapsed && <span className="truncate">{item.label}</span>}
+            </div>
+            {!collapsed && item.badge !== undefined && (
+              <span
+                className="relative z-10 text-[11px] font-bold px-2 py-0.5 rounded-full font-mono-code tabular-nums"
+                style={{ backgroundColor: 'rgba(255,255,255,0.16)' }}
+              >
+                {item.badge}
+              </span>
+            )}
+          </>
         )}
       </NavLink>
     );
@@ -154,33 +165,16 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
               borderColor: 'var(--lwd-sidebar-border)',
             }}
           >
-            <div className="flex items-center justify-between mb-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-white/80 flex items-center gap-1">
-                <Sparkles className="w-3.5 h-3.5" style={{ color: '#60A5FA' }} />
-                Credits Left
-              </span>
-              <span className="text-sm font-extrabold font-mono-code text-white">{credits}</span>
-            </div>
-
-            {/* Credit Usage Bar */}
-            <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden mb-2.5">
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{
-                  width: `${creditPct}%`,
-                  background: 'linear-gradient(90deg, #38BDF8 0%, #3B82F6 100%)',
-                }}
-              />
-            </div>
-
             <p className="text-[13px] font-bold text-white leading-snug">
               Hire Smarter, Grow Faster with LWD
             </p>
             <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--lwd-sidebar-text-muted)' }}>
               Unlock verified Job360 candidates with instant notice tracking.
             </p>
-            <button
+            <motion.button
               type="button"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
               onClick={() => {
                 navigate('/plans');
                 onCloseMobile?.();
@@ -192,7 +186,7 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
               }}
             >
               Upgrade Plan <ArrowRight className="w-3.5 h-3.5" />
-            </button>
+            </motion.button>
           </div>
         </div>
       )}

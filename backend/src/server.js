@@ -75,6 +75,17 @@ const PORT = Number(process.env.PORT) || 5000;
 
 async function start() {
   await connectDatabase();
+
+  server.on('error', (err) => {
+    if (err.code === 'EADDRINUSE') {
+      console.error(
+        `[LWD Server] Port ${PORT} is already in use. An LWD backend instance (or another process) is already running on http://localhost:${PORT}.`
+      );
+      process.exit(1);
+    }
+    throw err;
+  });
+
   server.listen(PORT, () => {
     console.log(`[LWD Server] Listening on http://localhost:${PORT}`);
   });

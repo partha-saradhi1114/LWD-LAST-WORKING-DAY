@@ -66,9 +66,6 @@ export default function ShortlistsPage() {
           <h1 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
             Shortlists & Talent Folders
           </h1>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-            Organize saved Job360 candidates into hiring folders with team notes and pipeline status
-          </p>
         </div>
 
         <form onSubmit={handleAddFolder} className="flex items-center gap-2">

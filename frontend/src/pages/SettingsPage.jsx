@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { motion } from 'motion/react';
 import {
   ShieldCheck,
   Users,
@@ -13,6 +14,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { ROLE_PERMISSIONS } from '../config/constants';
+import { LWD_SPRING_SNAPPY } from '../components/motion/motionTokens';
 import { authApi } from '../services/api';
 
 export default function SettingsPage() {
@@ -118,19 +120,30 @@ export default function SettingsPage() {
           const Icon = t.icon;
           const active = tab === t.id;
           return (
-            <button
+            <motion.button
               key={t.id}
               type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.97 }}
               onClick={() => setTab(t.id)}
-              className="px-4 py-2 text-xs font-bold rounded-xl border flex items-center gap-2 cursor-pointer"
+              className="relative px-4 py-2 text-xs font-bold rounded-xl border flex items-center gap-2 cursor-pointer overflow-hidden"
               style={{
-                backgroundColor: active ? 'var(--lwd-primary)' : 'var(--lwd-surface)',
+                backgroundColor: active ? 'transparent' : 'var(--lwd-surface)',
                 borderColor: active ? 'var(--lwd-primary)' : 'var(--lwd-border)',
                 color: active ? '#fff' : 'var(--lwd-text-secondary)',
               }}
             >
-              <Icon className="w-3.5 h-3.5" /> {t.label}
-            </button>
+              {active && (
+                <motion.span
+                  layoutId="lwd-settings-tab-pill"
+                  transition={LWD_SPRING_SNAPPY}
+                  className="absolute inset-0 rounded-xl pointer-events-none"
+                  style={{ backgroundColor: 'var(--lwd-primary)' }}
+                />
+              )}
+              <Icon className="w-3.5 h-3.5 relative z-10" />
+              <span className="relative z-10">{t.label}</span>
+            </motion.button>
           );
         })}
       </div>

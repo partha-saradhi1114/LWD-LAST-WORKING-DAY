@@ -1,5 +1,7 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { motion } from 'motion/react';
+import { LWD_SPRING_SNAPPY } from '../components/motion/motionTokens';
 import {
   Search,
   MapPin,
@@ -29,7 +31,6 @@ const INITIAL_FILTERS = {
   includeApplied: true,
   locationDistance: '',
   activeInDays: '',
-  englishLevels: [],
   departments: [],
   languages: [],
   expBuckets: [],
@@ -49,7 +50,6 @@ const INITIAL_FILTERS = {
   workMode: '',
   employmentType: '',
   certification: '',
-  resumeOnly: false,
   verifiedOnly: false,
 };
 
@@ -183,13 +183,6 @@ export default function CandidateDatabasePage() {
       list = list.filter((c) => (c.lastActiveMinutes ?? 0) <= maxMinutes);
     }
 
-    if (filters.englishLevels.length > 0) {
-      list = list.filter((c) => {
-        const prof = String(c.englishProficiency || '').toLowerCase();
-        return filters.englishLevels.some((lvl) => prof.includes(lvl.toLowerCase()));
-      });
-    }
-
     if (filters.departments.length > 0) {
       list = list.filter((c) =>
         filters.departments.some((d) => String(c.department || '').toLowerCase() === d.toLowerCase())
@@ -279,7 +272,6 @@ export default function CandidateDatabasePage() {
         )
       );
     }
-    if (filters.resumeOnly) list = list.filter((c) => c.resumeAvailable && c.consent?.allowResumeView);
     if (filters.verifiedOnly) list = list.filter((c) => c.verified);
 
     // Sorting
@@ -419,6 +411,7 @@ export default function CandidateDatabasePage() {
       {/* 4 KPI Sparkline Cards */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatSparkCard
+          index={0}
           icon={Users}
           label="Total Candidates"
           value={counts.all}
@@ -427,6 +420,7 @@ export default function CandidateDatabasePage() {
           onClick={() => setActiveTab('all')}
         />
         <StatSparkCard
+          index={1}
           icon={Star}
           label="Recently Active"
           value={counts.active}
@@ -436,6 +430,7 @@ export default function CandidateDatabasePage() {
           onClick={() => setActiveTab('active')}
         />
         <StatSparkCard
+          index={2}
           icon={BookmarkCheck}
           label="Shortlisted"
           value={counts.shortlisted}
@@ -445,6 +440,7 @@ export default function CandidateDatabasePage() {
           onClick={() => setActiveTab('shortlisted')}
         />
         <StatSparkCard
+          index={3}
           icon={Briefcase}
           label="Applied for Jobs"
           value={applications.length}
@@ -504,22 +500,31 @@ export default function CandidateDatabasePage() {
               ].map((t) => {
                 const active = activeTab === t.id;
                 return (
-                  <button
+                  <motion.button
                     key={t.id}
                     type="button"
+                    whileTap={{ scale: 0.97 }}
                     onClick={() => {
                       setActiveTab(t.id);
                       setPage(1);
                     }}
-                    className="px-3 py-1.5 text-xs font-bold rounded-full border transition cursor-pointer whitespace-nowrap"
+                    className="relative px-3 py-1.5 text-xs font-bold rounded-full border transition cursor-pointer whitespace-nowrap overflow-hidden"
                     style={{
-                      backgroundColor: active ? 'var(--lwd-primary)' : 'var(--lwd-surface-muted)',
+                      backgroundColor: active ? 'transparent' : 'var(--lwd-surface-muted)',
                       borderColor: active ? 'var(--lwd-primary)' : 'var(--lwd-border)',
                       color: active ? '#fff' : 'var(--lwd-text-secondary)',
                     }}
                   >
-                    {t.label}
-                  </button>
+                    {active && (
+                      <motion.span
+                        layoutId="lwd-candidates-tab-pill"
+                        transition={LWD_SPRING_SNAPPY}
+                        className="absolute inset-0 rounded-full pointer-events-none"
+                        style={{ backgroundColor: 'var(--lwd-primary)' }}
+                      />
+                    )}
+                    <span className="relative z-10">{t.label}</span>
+                  </motion.button>
                 );
               })}
             </div>

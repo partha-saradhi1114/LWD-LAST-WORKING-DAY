@@ -39,9 +39,6 @@ export default function ApplicationsPage() {
           <h1 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
             Applications & Hiring Pipeline
           </h1>
-          <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-            Advance Job360 candidates through interview stages and track recruiter notes
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
