@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import Pagination from '../components/common/Pagination';
 import EmptyState from '../components/common/EmptyState';
+import StatSparkCard from '../components/common/StatSparkCard';
 import CandidateFilters from '../components/candidates/CandidateFilters';
 import CandidateCard from '../components/candidates/CandidateCard';
 import ResumePreviewModal from '../components/candidates/ResumePreviewModal';
