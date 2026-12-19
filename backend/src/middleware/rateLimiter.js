@@ -5,6 +5,7 @@ export const apiLimiter = rateLimit({
   max: 400,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => process.env.NODE_ENV !== 'production' || req.path === '/health',
   message: { message: 'Too many requests from this IP. Please try again later.' },
 });
 

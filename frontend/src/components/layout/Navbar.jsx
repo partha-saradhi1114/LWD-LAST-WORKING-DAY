@@ -11,6 +11,8 @@ import {
   LogOut,
   RefreshCw,
   UserCheck,
+  Building2,
+  Settings,
 } from 'lucide-react';
 import ThemeSwitcher from '../common/ThemeSwitcher';
 import { dropdownVariants, LWD_SPRING_SNAPPY } from '../motion/motionTokens';
@@ -25,6 +27,7 @@ const ROUTE_LABELS = {
   '/shortlists': 'Shortlists',
   '/applications': 'Applications & Hiring',
   '/company': 'Company Profile',
+  '/recruiters': 'Recruiters',
   '/contacts': 'Contact Activity',
   '/plans': 'Plans & Credits',
   '/notifications': 'Notifications',
@@ -34,8 +37,8 @@ const ROUTE_LABELS = {
 export default function Navbar({ onToggleSidebar, onOpenMobile }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const { user, logout } = useAuth();
-  const { company, notifications, job360Config } = useWorkspace();
+  const { user, isRecruiter, logout } = useAuth();
+  const { notifications, job360Config } = useWorkspace();
 
   const [globalQuery, setGlobalQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -213,7 +216,7 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
       <div className="flex items-center gap-2 sm:gap-3">
         <button
           type="button"
-          onClick={() => navigate('/settings')}
+          onClick={() => navigate(isRecruiter ? '/candidates' : '/settings')}
           className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border cursor-pointer transition hover:opacity-85"
           style={{
             backgroundColor: job360Config.connected ? 'var(--lwd-success-soft)' : 'var(--lwd-warning-soft)',
@@ -234,37 +237,39 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
 
         <ThemeSwitcher />
 
-        {/* Notifications */}
-        <motion.button
-          type="button"
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.96 }}
-          onClick={() => navigate('/notifications')}
-          className="relative p-2 rounded-xl border cursor-pointer"
-          style={{
-            backgroundColor: location.pathname.startsWith('/notifications')
-              ? 'var(--lwd-accent-soft)'
-              : 'var(--lwd-surface-muted)',
-            borderColor: location.pathname.startsWith('/notifications')
-              ? 'var(--lwd-primary)'
-              : 'var(--lwd-border)',
-            color: location.pathname.startsWith('/notifications')
-              ? 'var(--lwd-primary)'
-              : 'var(--lwd-text)',
-          }}
-          title="Notifications"
-          aria-label="Notifications"
-        >
-          <Bell className="w-4 h-4" />
-          {unreadCount > 0 && (
-            <span
-              className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[10px] font-bold text-white flex items-center justify-center"
-              style={{ backgroundColor: 'var(--lwd-secondary)' }}
-            >
-              {unreadCount}
-            </span>
-          )}
-        </motion.button>
+        {/* Notifications (hidden for Recruiter role) */}
+        {!isRecruiter && (
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.04 }}
+            whileTap={{ scale: 0.96 }}
+            onClick={() => navigate('/notifications')}
+            className="relative p-2 rounded-xl border cursor-pointer"
+            style={{
+              backgroundColor: location.pathname.startsWith('/notifications')
+                ? 'var(--lwd-accent-soft)'
+                : 'var(--lwd-surface-muted)',
+              borderColor: location.pathname.startsWith('/notifications')
+                ? 'var(--lwd-primary)'
+                : 'var(--lwd-border)',
+              color: location.pathname.startsWith('/notifications')
+                ? 'var(--lwd-primary)'
+                : 'var(--lwd-text)',
+            }}
+            title="Notifications"
+            aria-label="Notifications"
+          >
+            <Bell className="w-4 h-4" />
+            {unreadCount > 0 && (
+              <span
+                className="absolute -top-1 -right-1 w-4 h-4 rounded-full text-[10px] font-bold text-white flex items-center justify-center"
+                style={{ backgroundColor: 'var(--lwd-secondary)' }}
+              >
+                {unreadCount}
+              </span>
+            )}
+          </motion.button>
+        )}
 
         {/* Company & Role Menu */}
         <div className="relative" ref={profileRef}>
@@ -280,17 +285,14 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
             }}
           >
             <span
-              className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 uppercase"
               style={{ background: 'var(--lwd-primary)' }}
             >
-              {company.shortCode}
+              {(user?.name || 'LW').slice(0, 2)}
             </span>
             <div className="hidden sm:block text-left leading-tight">
-              <p className="text-xs font-bold" style={{ color: 'var(--lwd-text)' }}>
-                {company.name.split(' ')[0]} Corp
-              </p>
-              <p className="text-[10px]" style={{ color: 'var(--lwd-text-muted)' }}>
-                {user?.role}
+              <p className="text-xs font-bold capitalize" style={{ color: 'var(--lwd-text)' }}>
+                {user?.name || 'Account'}
               </p>
             </div>
             <ChevronDown className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-muted)' }} />
@@ -315,30 +317,32 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
                   </p>
                 </div>
 
-                <div className="space-y-1 mb-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigate('/company');
-                      setProfileOpen(false);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--lwd-surface-muted)] cursor-pointer"
-                    style={{ color: 'var(--lwd-text-secondary)' }}
-                  >
-                    <Building2 className="w-3.5 h-3.5" /> Company Profile
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigate('/settings');
-                      setProfileOpen(false);
-                    }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--lwd-surface-muted)] cursor-pointer"
-                    style={{ color: 'var(--lwd-text-secondary)' }}
-                  >
-                    <Settings className="w-3.5 h-3.5" /> Settings
-                  </button>
-                </div>
+                {!isRecruiter && (
+                  <div className="space-y-1 mb-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigate('/company');
+                        setProfileOpen(false);
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--lwd-surface-muted)] cursor-pointer"
+                      style={{ color: 'var(--lwd-text-secondary)' }}
+                    >
+                      <Building2 className="w-3.5 h-3.5" /> Company Profile
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigate('/settings');
+                        setProfileOpen(false);
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--lwd-surface-muted)] cursor-pointer"
+                      style={{ color: 'var(--lwd-text-secondary)' }}
+                    >
+                      <Settings className="w-3.5 h-3.5" /> Settings
+                    </button>
+                  </div>
+                )}
 
                 <button
                   type="button"

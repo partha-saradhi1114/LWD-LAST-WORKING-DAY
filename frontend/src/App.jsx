@@ -17,6 +17,7 @@ import JobsPage from './pages/JobsPage';
 import ShortlistsPage from './pages/ShortlistsPage';
 import ApplicationsPage from './pages/ApplicationsPage';
 import CompanyProfilePage from './pages/CompanyProfilePage';
+import RecruitersPage from './pages/RecruitersPage';
 import ContactActivityPage from './pages/ContactActivityPage';
 import PlansCreditsPage from './pages/PlansCreditsPage';
 import NotificationsPage from './pages/NotificationsPage';
@@ -26,6 +27,18 @@ function ProtectedRoute({ children }) {
   const { isAuthenticated } = useAuth();
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />;
+  }
+  return children;
+}
+
+function RoleIndexRedirect() {
+  return <Navigate to="/dashboard" replace />;
+}
+
+function NonRecruiterRoute({ children }) {
+  const { isRecruiter } = useAuth();
+  if (isRecruiter) {
+    return <Navigate to="/dashboard" replace />;
   }
   return children;
 }
@@ -53,21 +66,64 @@ export default function App() {
                     </ProtectedRoute>
                   }
                 >
-                  <Route index element={<Navigate to="/candidates" replace />} />
+                  <Route index element={<RoleIndexRedirect />} />
                   <Route path="dashboard" element={<DashboardPage />} />
                   <Route path="candidates" element={<CandidateDatabasePage />} />
                   <Route path="candidates/:id" element={<CandidateProfilePage />} />
                   <Route path="jobs" element={<JobsPage />} />
                   <Route path="shortlists" element={<ShortlistsPage />} />
                   <Route path="applications" element={<ApplicationsPage />} />
-                  <Route path="company" element={<CompanyProfilePage />} />
-                  <Route path="contacts" element={<ContactActivityPage />} />
-                  <Route path="plans" element={<PlansCreditsPage />} />
-                  <Route path="notifications" element={<NotificationsPage />} />
-                  <Route path="settings" element={<SettingsPage />} />
+                  <Route
+                    path="company"
+                    element={
+                      <NonRecruiterRoute>
+                        <CompanyProfilePage />
+                      </NonRecruiterRoute>
+                    }
+                  />
+                  <Route
+                    path="recruiters"
+                    element={
+                      <NonRecruiterRoute>
+                        <RecruitersPage />
+                      </NonRecruiterRoute>
+                    }
+                  />
+                  <Route
+                    path="contacts"
+                    element={
+                      <NonRecruiterRoute>
+                        <ContactActivityPage />
+                      </NonRecruiterRoute>
+                    }
+                  />
+                  <Route
+                    path="plans"
+                    element={
+                      <NonRecruiterRoute>
+                        <PlansCreditsPage />
+                      </NonRecruiterRoute>
+                    }
+                  />
+                  <Route
+                    path="notifications"
+                    element={
+                      <NonRecruiterRoute>
+                        <NotificationsPage />
+                      </NonRecruiterRoute>
+                    }
+                  />
+                  <Route
+                    path="settings"
+                    element={
+                      <NonRecruiterRoute>
+                        <SettingsPage />
+                      </NonRecruiterRoute>
+                    }
+                  />
                 </Route>
 
-                <Route path="*" element={<Navigate to="/candidates" replace />} />
+                <Route path="*" element={<RoleIndexRedirect />} />
               </Routes>
             </BrowserRouter>
           </WorkspaceProvider>

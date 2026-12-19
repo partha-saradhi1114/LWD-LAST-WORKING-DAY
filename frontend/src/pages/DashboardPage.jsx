@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import {
@@ -10,10 +10,13 @@ import {
   Eye,
   Unlock,
   Gem,
-  ArrowUpRight,
   Clock,
   CheckCircle2,
   TrendingUp,
+  Search,
+  MapPin,
+  ArrowRight,
+  X,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -31,10 +34,10 @@ import StatSparkCard from '../components/common/StatSparkCard';
 import { AnimatedCounter, MotionSection } from '../components/motion/MotionPrimitives';
 import { LottieEmptyBeacon } from '../components/motion/LottieWidgets';
 import { LWD_EASE, LWD_SPRING_SNAPPY, staggerContainer, staggerItem } from '../components/motion/motionTokens';
+import EmployerDashboardView from '../components/dashboard/EmployerDashboardView';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { useAuth } from '../context/AuthContext';
 import { DASHBOARD_ANALYTICS } from '../data/previewData';
-
-const OrbitalTalentPrism3D = lazy(() => import('../components/motion/OrbitalTalentPrism3D'));
 
 const PIE_COLORS = ['#155EEF', '#0EA5E9', '#38BDF8', '#10B981'];
 const PIE_DEPTH_COLORS = ['#0B3B9E', '#0369A1', '#0284C7', '#047857'];
@@ -64,11 +67,26 @@ function Bar3DShape({ x = 0, y = 0, width = 0, height = 0, frontColor, topColor,
   );
 }
 
-export default function DashboardPage() {
+function RecruiterDashboardView() {
   const navigate = useNavigate();
+  const { isRecruiter } = useAuth();
   const prefersReduced = useReducedMotion();
+  const [searchDraft, setSearchDraft] = useState('');
+  const [locationDraft, setLocationDraft] = useState('');
   const [activeFunnelSeries, setActiveFunnelSeries] = useState(null);
   const [hoveredSlice, setHoveredSlice] = useState(null);
+
+  const handleHeroSearch = (e) => {
+    e.preventDefault();
+    const formattedQuery = searchDraft
+      .trim()
+      .replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
+    const params = new URLSearchParams();
+    if (formattedQuery) params.set('q', formattedQuery);
+    if (locationDraft) params.set('loc', locationDraft);
+    const qs = params.toString();
+    navigate(qs ? `/candidates?${qs}` : '/candidates');
+  };
   const {
     candidates,
     jobs,
@@ -234,93 +252,87 @@ export default function DashboardPage() {
   ];
 
   return (
-    <div className="space-y-6" style={{ perspective: '1200px' }}>
-      {/* 3D Header Command Center */}
-      <motion.div
-        initial={prefersReduced ? false : { opacity: 0.96, y: 8 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.35, ease: LWD_EASE }}
-        className="p-6 lg:p-7 rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-5 lwd-hero-orb lwd-hero-3d lwd-hero-animated relative overflow-hidden"
-        style={{
-          background: 'var(--lwd-hero-bg)',
-          color: 'var(--lwd-hero-text)',
-          borderColor: 'var(--lwd-border)',
-        }}
-      >
-        {!prefersReduced && (
-          <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-            <motion.div
-              animate={{ y: [0, -8, 0], x: [0, 5, 0] }}
-              transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-              className="absolute -right-8 top-4 w-32 h-32 rounded-full blur-2xl opacity-25"
-              style={{ background: 'radial-gradient(circle, #38bdf8 0%, transparent 70%)' }}
-            />
-            <motion.div
-              animate={{ y: [0, 7, 0], opacity: [0.16, 0.28, 0.16] }}
-              transition={{ duration: 6.5, repeat: Infinity, ease: 'easeInOut', delay: 1 }}
-              className="absolute left-1/3 -bottom-10 w-40 h-40 rounded-full blur-2xl"
-              style={{ background: 'radial-gradient(circle, #60a5fa 0%, transparent 70%)' }}
-            />
-          </div>
-        )}
-
-        <div className="max-w-2xl relative z-10">
-          <h1 className="text-2xl lg:text-3xl font-extrabold font-display tracking-tight">
-            Employer Hiring Command Center
-          </h1>
-          <p className="text-xs sm:text-sm mt-1.5" style={{ color: 'var(--lwd-hero-subtext)' }}>
-            Real-time overview of consented Job360 talent discovery, active job pipelines, contact
-            unlock credits, and notice-period readiness.
-          </p>
-
-          <div className="flex flex-wrap items-center gap-2.5 mt-4">
-            <motion.button
-              type="button"
-              onClick={() => navigate('/candidates')}
-              whileHover={prefersReduced ? undefined : { y: -2, scale: 1.02 }}
-              whileTap={prefersReduced ? undefined : { scale: 0.97 }}
-              transition={LWD_SPRING_SNAPPY}
-              className="px-4 py-2.5 text-xs font-bold rounded-xl lwd-btn-3d cursor-pointer flex items-center gap-1.5"
-              style={{
-                backgroundColor: 'var(--lwd-hero-btn-bg)',
-                color: 'var(--lwd-hero-btn-text)',
-              }}
-            >
-              Explore Candidates <ArrowUpRight className="w-4 h-4" />
-            </motion.button>
-            <motion.button
-              type="button"
-              onClick={() => navigate('/jobs')}
-              whileHover={prefersReduced ? undefined : { y: -2, scale: 1.02 }}
-              whileTap={prefersReduced ? undefined : { scale: 0.97 }}
-              transition={LWD_SPRING_SNAPPY}
-              className="px-4 py-2.5 text-xs font-bold rounded-xl border hover:opacity-90 cursor-pointer"
-              style={{
-                borderColor: 'var(--lwd-hero-secondary-border)',
-                color: 'var(--lwd-hero-secondary-text)',
-                backgroundColor: 'var(--lwd-hero-badge-bg)',
-              }}
-            >
-              + Post New Job
-            </motion.button>
-          </div>
-        </div>
-
-        <div className="hidden lg:flex items-center justify-end relative z-10 shrink-0">
-          <Suspense
-            fallback={
-              <div
-                className="w-24 h-24 rounded-full border border-white/25 flex items-center justify-center text-xs font-bold text-white/90"
-                style={{ backgroundColor: 'rgba(255,255,255,0.1)' }}
-              >
-                {candidates.length}
-              </div>
-            }
+    <div className="space-y-6">
+      {/* Hero Banner with Unified Floating Search Bar */}
+      <section className="lwd-hero-banner p-6 lg:p-8">
+        <div className="relative z-10 max-w-3xl">
+          <div
+            className="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-bold mb-3"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+              borderColor: 'rgba(255, 255, 255, 0.2)',
+              color: '#e6f9f7',
+            }}
           >
-            <OrbitalTalentPrism3D syncedCount={candidates.length} activeJobs={activeJobsCount} />
-          </Suspense>
+            <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--aqua)' }} />
+            Smart LWD Hiring Made Easy
+          </div>
+
+          <h1 className="text-2xl sm:text-4xl font-semibold font-display tracking-tight leading-tight text-white">
+            Hire people who can{' '}
+            <span style={{ color: 'var(--aqua)' }}>start now</span>
+          </h1>
+          <p className="text-xs sm:text-sm mt-2 max-w-xl" style={{ color: 'rgba(230, 234, 252, 0.84)' }}>
+            Explore qualified, consented candidates with verified Last Working Day dates synchronized from Job360
+          </p>
         </div>
-      </motion.div>
+
+        {/* Floating White Search Bar */}
+        <form
+          onSubmit={handleHeroSearch}
+          className="relative z-10 mt-6 p-2 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center gap-2 shadow-2xl"
+          style={{ backgroundColor: '#ffffff', color: '#12142b' }}
+        >
+          <div className="flex items-center gap-2.5 flex-1 px-3 py-1.5">
+            <Search className="w-4 h-4 shrink-0 text-[#6a6e8a]" />
+            <input
+              type="text"
+              value={searchDraft}
+              onChange={(e) =>
+                setSearchDraft(e.target.value.replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase()))
+              }
+              placeholder="Search by name, skills, designation, company, or Job360 ID (e.g. React, Ananya, Hyderabad)"
+              className="w-full text-xs sm:text-sm bg-transparent focus:outline-none text-[#12142b] placeholder:text-[#6a6e8a]"
+            />
+            {searchDraft && (
+              <button
+                type="button"
+                onClick={() => setSearchDraft('')}
+                className="p-1 rounded-full hover:opacity-75 cursor-pointer text-[#6a6e8a]"
+                aria-label="Clear search query"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+
+          <div className="hidden md:block h-7 w-px bg-[#e4e6ef]" />
+
+          <div className="flex items-center gap-2 px-3 py-1.5 md:w-52">
+            <MapPin className="w-4 h-4 shrink-0 text-[#4b4ff0]" />
+            <select
+              value={locationDraft}
+              onChange={(e) => setLocationDraft(e.target.value)}
+              className="w-full text-xs sm:text-sm bg-transparent focus:outline-none font-semibold text-[#12142b]"
+            >
+              <option value="">All Locations</option>
+              <option value="Hyderabad">Hyderabad</option>
+              <option value="Bengaluru">Bengaluru</option>
+              <option value="Pune">Pune</option>
+              <option value="Chennai">Chennai</option>
+              <option value="Delhi NCR">Delhi NCR</option>
+              <option value="Remote">Remote</option>
+            </select>
+          </div>
+
+          <button
+            type="submit"
+            className="px-6 py-2.5 text-xs sm:text-sm font-bold lwd-btn-gradient flex items-center justify-center gap-2 cursor-pointer"
+          >
+            Search <ArrowRight className="w-4 h-4" />
+          </button>
+        </form>
+      </section>
 
       {/* Primary KPI Row */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -362,7 +374,7 @@ export default function DashboardPage() {
           trend="Available"
           accentColor="#F59E0B"
           sparkData={[credits, credits, credits, credits, credits]}
-          onClick={() => navigate('/plans')}
+          onClick={() => navigate(isRecruiter ? '/candidates' : '/plans')}
         />
       </div>
 
@@ -399,7 +411,7 @@ export default function DashboardPage() {
             label: 'Contact Unlocks Used',
             value: `${contacts.length} unique`,
             icon: Unlock,
-            path: '/contacts',
+            path: isRecruiter ? '/candidates' : '/contacts',
             accent: '#10B981',
           },
         ].map((item) => {
@@ -956,4 +968,9 @@ export default function DashboardPage() {
       </div>
     </div>
   );
+}
+
+export default function DashboardPage() {
+  const { isRecruiter } = useAuth();
+  return isRecruiter ? <RecruiterDashboardView /> : <EmployerDashboardView />;
 }

@@ -145,20 +145,36 @@ export default function RegisterPage() {
               </div>
             </div>
 
-            <div>
-              <label className="block text-xs font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
-                Work Email
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
-                <input
-                  type="email"
-                  required
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="w-full pl-9 pr-3 py-2 text-sm lwd-input"
-                  placeholder="hr@company.com"
-                />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+                  Work Email
+                </label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
+                  <input
+                    type="email"
+                    required
+                    value={form.email}
+                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    className="w-full pl-9 pr-3 py-2 text-sm lwd-input"
+                    placeholder="hr@company.com"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+                  Role
+                </label>
+                <select
+                  value={form.role}
+                  onChange={(e) => setForm({ ...form, role: e.target.value })}
+                  className="w-full px-3 py-2 text-sm lwd-input"
+                >
+                  <option value="Company Admin">Company Admin</option>
+                  <option value="Recruiter">Recruiter</option>
+                  <option value="HR Manager">HR Manager</option>
+                </select>
               </div>
             </div>
 

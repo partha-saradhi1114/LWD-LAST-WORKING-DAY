@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Lock, Mail, ArrowRight, ShieldCheck, Sparkles } from 'lucide-react';
+import { Lock, Mail, ArrowRight, ShieldCheck, Sparkles, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import ThemeSwitcher from '../../components/common/ThemeSwitcher';
 import LwdLogo from '../../components/common/LwdLogo';
@@ -8,8 +8,11 @@ import LwdLogo from '../../components/common/LwdLogo';
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState('meera.krishnan@acmecorp.demo');
-  const [password, setPassword] = useState('LwdEnterprise#2026');
+  const savedEmployerEmail = localStorage.getItem('lwd_last_employer_email') || '';
+  const [loginMode, setLoginMode] = useState('employer');
+  const [email, setEmail] = useState(savedEmployerEmail);
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -17,12 +20,12 @@ export default function LoginPage() {
     e.preventDefault();
     setError('');
     setLoading(true);
-    const res = await login({ email, password });
+    const res = await login({ email: email.trim(), password, portalMode: loginMode });
     setLoading(false);
     if (res.ok) {
-      navigate('/candidates');
+      navigate('/dashboard');
     } else {
-      setError('Invalid credentials.');
+      setError(res.message || 'Invalid credentials.');
     }
   };
 
@@ -96,10 +99,12 @@ export default function LoginPage() {
             ← Return to Job360 Homepage
           </a>
           <h2 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
-            Employer Sign In
+            {loginMode === 'recruiter' ? 'Recruiter Sign In' : 'Employer Sign In'}
           </h2>
           <p className="text-xs mt-1" style={{ color: 'var(--lwd-text-muted)' }}>
-            Access your company workspace, Job360 candidate pool, and hiring pipelines.
+            {loginMode === 'recruiter'
+              ? 'Sign in with the recruiter credentials created by your company administrator.'
+              : 'Access your company workspace, Job360 candidate pool, and hiring pipelines.'}
           </p>
 
           {error && (
@@ -112,6 +117,62 @@ export default function LoginPage() {
           )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (loginMode !== 'employer') {
+                      setLoginMode('employer');
+                      setEmail(savedEmployerEmail);
+                      setPassword('');
+                      setError('');
+                    }
+                  }}
+                  className="px-2.5 py-1 text-[11px] font-bold rounded-lg border cursor-pointer"
+                  style={{
+                    backgroundColor: loginMode === 'employer' ? 'var(--lwd-accent-soft)' : 'var(--lwd-surface)',
+                    borderColor: loginMode === 'employer' ? 'var(--lwd-primary)' : 'var(--lwd-border)',
+                    color: loginMode === 'employer' ? 'var(--lwd-accent-text)' : 'var(--lwd-text-secondary)',
+                  }}
+                >
+                  Employer Admin
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (loginMode !== 'recruiter') {
+                      setLoginMode('recruiter');
+                      setEmail('');
+                      setPassword('');
+                      setError('');
+                    }
+                  }}
+                  className="px-2.5 py-1 text-[11px] font-bold rounded-lg border cursor-pointer"
+                  style={{
+                    backgroundColor: loginMode === 'recruiter' ? 'var(--lwd-accent-soft)' : 'var(--lwd-surface)',
+                    borderColor: loginMode === 'recruiter' ? 'var(--lwd-primary)' : 'var(--lwd-border)',
+                    color: loginMode === 'recruiter' ? 'var(--lwd-accent-text)' : 'var(--lwd-text-secondary)',
+                  }}
+                >
+                  Recruiter Sign In
+                </button>
+              </div>
+              {loginMode === 'recruiter' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEmail('kavya.d@acmecorp.demo');
+                    setPassword('LwdEnterprise#2026');
+                    setError('');
+                  }}
+                  className="text-[11px] font-semibold hover:underline cursor-pointer"
+                  style={{ color: 'var(--lwd-text-muted)' }}
+                >
+                  Fill Demo
+                </button>
+              )}
+            </div>
             <div>
               <label className="block text-xs font-bold mb-1.5" style={{ color: 'var(--lwd-text-secondary)' }}>
                 Work Email
@@ -145,13 +206,22 @@ export default function LoginPage() {
               <div className="relative">
                 <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 text-sm lwd-input"
+                  className="w-full pl-9 pr-10 py-2.5 text-sm lwd-input"
                   placeholder="••••••••••••"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                  style={{ color: 'var(--lwd-text-muted)' }}
+                  aria-label="Toggle password visibility"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
