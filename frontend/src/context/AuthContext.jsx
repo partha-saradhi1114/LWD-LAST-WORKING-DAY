@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { authApi } from '../services/api';
-import { ROLE_PERMISSIONS } from '../data/previewData';
+import { PREVIEW_USERS, ROLE_PERMISSIONS } from '../data/previewData';
 
 const AuthContext = createContext(null);
 
@@ -21,7 +21,7 @@ export function AuthProvider({ children }) {
   });
 
   const [isAuthenticated, setIsAuthenticated] = useState(() => {
-    return localStorage.getItem('lwd_authenticated') !== 'false';
+    return Boolean(localStorage.getItem('lwd_token')) && localStorage.getItem('lwd_authenticated') !== 'false';
   });
 
   const [pendingOtpEmail, setPendingOtpEmail] = useState(null);
@@ -52,24 +52,11 @@ export function AuthProvider({ children }) {
         }
       }
 
-      // Attempt automatic demo JWT sign-in when backend is online for seamless DB connection
-      try {
-        const res = await authApi.login({
-          email: 'meera.krishnan@acmecorp.demo',
-          password: 'LwdEnterprise#2026',
-        });
-        if (active && res.data?.token) {
-          localStorage.setItem('lwd_token', res.data.token);
-          const liveUser = { ...res.data.user, mode: 'live' };
-          setUser(liveUser);
-          localStorage.setItem('lwd_user', JSON.stringify(liveUser));
-          localStorage.setItem('lwd_authenticated', 'true');
-          setIsAuthenticated(true);
-        }
-      } catch {
-        // Backend offline — stay in sandbox preview mode cleanly
-      } finally {
-        if (active) setAuthReady(true);
+      // No valid token — require explicit sign-in so we never fake-authenticate a stale demo user
+      if (active) {
+        localStorage.setItem('lwd_authenticated', 'false');
+        setIsAuthenticated(false);
+        setAuthReady(true);
       }
     }
     hydrateAuth();
@@ -80,33 +67,57 @@ export function AuthProvider({ children }) {
 
   const permissions = ROLE_PERMISSIONS[user?.role] || ROLE_PERMISSIONS.Recruiter;
 
-  const login = async ({ email, password }) => {
+  const login = async ({ email, password, portalMode }) => {
     try {
       const res = await authApi.login({ email, password });
       const { token, user: apiUser } = res.data;
+      if (portalMode === 'recruiter' && apiUser?.role !== 'Recruiter') {
+        return {
+          ok: false,
+          message: 'This account is an Employer account. Switch to Employer Admin to sign in.',
+        };
+      }
+      if (portalMode === 'employer' && apiUser?.role === 'Recruiter') {
+        return {
+          ok: false,
+          message: 'This account is a Recruiter account. Select Recruiter Sign In to continue.',
+        };
+      }
       localStorage.setItem('lwd_token', token);
       const sessionUser = { ...apiUser, mode: 'live' };
       setUser(sessionUser);
       localStorage.setItem('lwd_user', JSON.stringify(sessionUser));
       localStorage.setItem('lwd_authenticated', 'true');
+      if (sessionUser.role !== 'Recruiter' && sessionUser.email) {
+        localStorage.setItem('lwd_last_employer_email', sessionUser.email);
+      }
       setIsAuthenticated(true);
-      return { ok: true, mode: 'live' };
+      return { ok: true, mode: 'live', user: sessionUser };
     } catch (err) {
       if (err.response) {
         return { ok: false, message: err.response.data?.message || 'Invalid email or password.' };
       }
       // Offline preview fallback when backend server is unreachable
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      const matchedPreview = PREVIEW_USERS.find((u) => u.email.toLowerCase() === cleanEmail);
+      const inferredRole =
+        matchedPreview?.role ||
+        (cleanEmail.includes('recruiter') ? 'Recruiter' : DEFAULT_USER.role);
       const previewUser = {
         ...DEFAULT_USER,
+        id: matchedPreview?.id || DEFAULT_USER.id,
         email: email || DEFAULT_USER.email,
-        name: email ? email.split('@')[0].replace('.', ' ') : DEFAULT_USER.name,
+        name:
+          matchedPreview?.name ||
+          (email ? email.split('@')[0].replace('.', ' ') : DEFAULT_USER.name),
+        role: inferredRole,
         mode: 'preview',
       };
       setUser(previewUser);
       localStorage.setItem('lwd_user', JSON.stringify(previewUser));
       localStorage.setItem('lwd_authenticated', 'true');
       setIsAuthenticated(true);
-      return { ok: true, mode: 'preview' };
+      return { ok: true, mode: 'preview', user: previewUser };
     }
   };
 
@@ -133,9 +144,12 @@ export function AuthProvider({ children }) {
       setUser(sessionUser);
       localStorage.setItem('lwd_user', JSON.stringify(sessionUser));
       localStorage.setItem('lwd_authenticated', 'true');
+      if (sessionUser.role !== 'Recruiter' && sessionUser.email) {
+        localStorage.setItem('lwd_last_employer_email', sessionUser.email);
+      }
       setIsAuthenticated(true);
       setPendingOtpEmail(null);
-      return { ok: true };
+      return { ok: true, user: sessionUser };
     } catch (err) {
       if (err.response) {
         return { ok: false, message: err.response.data?.message || 'Invalid OTP code.' };
@@ -157,7 +171,7 @@ export function AuthProvider({ children }) {
       localStorage.setItem('lwd_authenticated', 'true');
       setIsAuthenticated(true);
       setPendingOtpEmail(null);
-      return { ok: true };
+      return { ok: true, user: newUser };
     }
   };
 
@@ -188,11 +202,25 @@ export function AuthProvider({ children }) {
     setIsAuthenticated(false);
   };
 
+  const completeFirstLoginPasswordChange = async ({ currentPassword, newPassword }) => {
+    const res = await authApi.changePassword({ currentPassword, newPassword });
+    const nextUser = {
+      ...user,
+      ...(res.data?.user || {}),
+      mustChangePassword: false,
+      mode: user?.mode || 'live',
+    };
+    setUser(nextUser);
+    localStorage.setItem('lwd_user', JSON.stringify(nextUser));
+    return res.data;
+  };
+
   return (
     <AuthContext.Provider
       value={{
         user,
         permissions,
+        isRecruiter: user?.role === 'Recruiter',
         isAuthenticated,
         authReady,
         pendingOtpEmail,
@@ -201,6 +229,7 @@ export function AuthProvider({ children }) {
         verifyOtp,
         switchDemoRole,
         logout,
+        completeFirstLoginPasswordChange,
       }}
     >
       {children}

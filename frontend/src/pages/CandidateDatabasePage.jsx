@@ -11,7 +11,6 @@ import {
   ArrowRight,
   UserSearch,
   X,
-  CheckCircle2,
   Users,
   Star,
   BookmarkCheck,
@@ -74,11 +73,11 @@ export default function CandidateDatabasePage() {
   const [filters, setFilters] = useState(() => ({
     ...INITIAL_FILTERS,
     query: capitalizeFirstLetter(searchParams.get('q') || ''),
+    location: searchParams.get('loc') || '',
   }));
   const [searchDraft, setSearchDraft] = useState(() => capitalizeFirstLetter(searchParams.get('q') || ''));
-  const [locationDraft, setLocationDraft] = useState('');
+  const [locationDraft, setLocationDraft] = useState(() => searchParams.get('loc') || '');
   const resultsRef = useRef(null);
-  const heroSceneRef = useRef(null);
   const hasAnimatedMount = useRef(false);
   const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'all');
   const [sortBy, setSortBy] = useState('relevant');
@@ -95,10 +94,16 @@ export default function CandidateDatabasePage() {
 
   useEffect(() => {
     const q = searchParams.get('q');
-    if (q !== null) {
-      const formatted = capitalizeFirstLetter(q);
-      setSearchDraft(formatted);
-      setFilters((p) => ({ ...p, query: formatted }));
+    const loc = searchParams.get('loc');
+    if (q !== null || loc !== null) {
+      const formatted = q !== null ? capitalizeFirstLetter(q) : '';
+      if (q !== null) setSearchDraft(formatted);
+      if (loc !== null) setLocationDraft(loc);
+      setFilters((p) => ({
+        ...p,
+        ...(q !== null ? { query: formatted } : {}),
+        ...(loc !== null ? { location: loc } : {}),
+      }));
       setPage(1);
     }
   }, [searchParams]);
@@ -164,21 +169,6 @@ export default function CandidateDatabasePage() {
     }, 600);
     return () => clearTimeout(id);
   }, []);
-
-  const handleHeroPointerMove = (e) => {
-    if (!heroSceneRef.current) return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const nx = (e.clientX - rect.left) / rect.width - 0.5;
-    const ny = (e.clientY - rect.top) / rect.height - 0.5;
-    heroSceneRef.current.style.transform = `rotateX(${(-ny * 8).toFixed(2)}deg) rotateY(${(nx * 10).toFixed(2)}deg)`;
-  };
-
-  const handleHeroPointerLeave = () => {
-    if (heroSceneRef.current) {
-      heroSceneRef.current.style.transform = 'rotateX(0deg) rotateY(0deg)';
-    }
-  };
 
   const filteredCandidates = useMemo(() => {
     let list = candidates.filter((c) => c.consent?.discoverableInLwd !== false);
@@ -394,26 +384,8 @@ export default function CandidateDatabasePage() {
 
   return (
     <div className="space-y-5">
-      {/* Hero Banner with Unified Floating Search Bar & Pure CSS 3D Scene */}
-      <section
-        onPointerMove={handleHeroPointerMove}
-        onPointerLeave={handleHeroPointerLeave}
-        className="lwd-hero-banner p-6 lg:p-8"
-      >
-        {/* Pure CSS 3D Orbital Scene (hidden below 1100px) */}
-        <div className="lwd-hero-3d" aria-hidden="true">
-          <div ref={heroSceneRef} className="lwd-hero-3d-stage">
-            <div className="lwd-hero-ring lwd-hero-ring-1" />
-            <div className="lwd-hero-ring lwd-hero-ring-2" />
-            <div className="lwd-hero-sphere" />
-            <div className="lwd-hero-chip lwd-hero-chip-1">97% match</div>
-            <div className="lwd-hero-chip lwd-hero-chip-2">Ready to join</div>
-            <div className="lwd-hero-chip lwd-hero-chip-3 inline-flex items-center gap-1">
-              <CheckCircle2 className="w-3 h-3 text-[#22d3c5]" /> Verified by Job360
-            </div>
-          </div>
-        </div>
-
+      {/* Hero Banner with Unified Floating Search Bar */}
+      <section className="lwd-hero-banner p-6 lg:p-8">
         <div className="relative z-10 max-w-3xl">
           <div
             className="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-bold mb-3"

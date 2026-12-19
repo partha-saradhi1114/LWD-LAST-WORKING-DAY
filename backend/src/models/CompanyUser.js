@@ -14,6 +14,8 @@ const companyUserSchema = new mongoose.Schema(
     },
     department: { type: String, default: 'Talent Acquisition' },
     status: { type: String, enum: ['Active', 'Invited', 'Disabled'], default: 'Active' },
+    createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'CompanyUser', default: null, index: true },
+    mustChangePassword: { type: Boolean, default: false },
     otpVerified: { type: Boolean, default: false },
     otpCode: { type: String, default: null },
     otpExpiresAt: { type: Date, default: null },

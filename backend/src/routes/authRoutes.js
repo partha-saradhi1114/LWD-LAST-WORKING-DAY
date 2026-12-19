@@ -126,7 +126,14 @@ router.post('/verify-otp', authLimiter, async (req, res) => {
     const token = signJwt(user);
     res.json({
       token,
-      user: { id: user._id, name: user.name, email: user.email, role: user.role, companyId: user.companyId },
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        companyId: user.companyId,
+        mustChangePassword: Boolean(user.mustChangePassword),
+      },
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -156,7 +163,14 @@ router.post('/login', authLimiter, async (req, res) => {
     const token = signJwt(user);
     res.json({
       token,
-      user: { id: user._id, name: user.name, email: user.email, role: user.role, companyId: user.companyId },
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        companyId: user.companyId,
+        mustChangePassword: Boolean(user.mustChangePassword),
+      },
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -221,8 +235,19 @@ router.post('/change-password', requireAuth, async (req, res) => {
       return res.status(400).json({ message: 'Current password is incorrect.' });
     }
     fullUser.passwordHash = await CompanyUser.hashPassword(newPassword);
+    fullUser.mustChangePassword = false;
     await fullUser.save();
-    res.json({ message: 'Password updated successfully.' });
+    res.json({
+      message: 'Password updated successfully.',
+      user: {
+        id: fullUser._id,
+        name: fullUser.name,
+        email: fullUser.email,
+        role: fullUser.role,
+        companyId: fullUser.companyId,
+        mustChangePassword: false,
+      },
+    });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

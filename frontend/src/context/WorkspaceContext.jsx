@@ -148,12 +148,12 @@ export function WorkspaceProvider({ children }) {
 
   const [toast, setToast] = useState(null);
 
-  const notify = (message, type = 'success') => {
+  const notify = useCallback((message, type = 'success') => {
     setToast({ id: Date.now(), message, type });
     setTimeout(() => {
       setToast((prev) => (prev && Date.now() - prev.id >= 3400 ? null : prev));
     }, 3500);
-  };
+  }, []);
 
   const hydrateWorkspace = useCallback(async () => {
     const token = localStorage.getItem('lwd_token');

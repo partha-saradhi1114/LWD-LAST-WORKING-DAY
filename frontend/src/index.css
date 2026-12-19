@@ -295,9 +295,12 @@
 }
 
 @keyframes lwdBob {
-  0%, 100% {
+
+  0%,
+  100% {
     transform: translateY(0px);
   }
+
   50% {
     transform: translateY(-7px);
   }
@@ -307,6 +310,7 @@
   from {
     transform: rotateX(68deg) rotateY(-18deg) rotateZ(0deg);
   }
+
   to {
     transform: rotateX(68deg) rotateY(-18deg) rotateZ(360deg);
   }
@@ -316,6 +320,7 @@
   from {
     transform: rotateX(62deg) rotateY(24deg) rotateZ(0deg);
   }
+
   to {
     transform: rotateX(62deg) rotateY(24deg) rotateZ(360deg);
   }
@@ -363,9 +368,11 @@
   .lwd-stats-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
   .lwd-stat-cell:nth-child(2)::after {
     display: none;
   }
+
   .lwd-stat-cell:nth-child(1),
   .lwd-stat-cell:nth-child(2) {
     border-bottom: 1px solid var(--line);
@@ -378,11 +385,9 @@
   width: 66px;
   height: 66px;
   border-radius: 9999px;
-  background: conic-gradient(
-    var(--aqua) 0%,
-    var(--brand) calc(var(--p) * 1%),
-    var(--line) calc(var(--p) * 1%) 100%
-  );
+  background: conic-gradient(var(--aqua) 0%,
+      var(--brand) calc(var(--p) * 1%),
+      var(--line) calc(var(--p) * 1%) 100%);
   display: grid;
   place-items: center;
   position: relative;
@@ -404,6 +409,7 @@
   from {
     --p: 0;
   }
+
   to {
     --p: var(--target-p, 85);
   }
@@ -423,11 +429,9 @@
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(
-    360px circle at var(--mx, 50%) var(--my, 50%),
-    rgba(75, 79, 240, 0.11),
-    transparent 65%
-  );
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, 50%),
+      rgba(75, 79, 240, 0.11),
+      transparent 65%);
   transition: opacity 0.22s ease;
 }
 
@@ -463,9 +467,11 @@
   0% {
     box-shadow: 0 0 0 0 rgba(15, 157, 107, 0.65);
   }
+
   70% {
     box-shadow: 0 0 0 7px rgba(15, 157, 107, 0);
   }
+
   100% {
     box-shadow: 0 0 0 0 rgba(15, 157, 107, 0);
   }
@@ -476,9 +482,11 @@
   .lwd-desktop-sidebar {
     display: none !important;
   }
+
   .lwd-mobile-menu-btn {
     display: inline-flex !important;
   }
+
   .lwd-desktop-collapse-btn {
     display: none !important;
   }
@@ -488,9 +496,11 @@
   .lwd-desktop-sidebar {
     display: block !important;
   }
+
   .lwd-mobile-menu-btn {
     display: none !important;
   }
+
   .lwd-desktop-collapse-btn {
     display: inline-flex !important;
   }
@@ -538,6 +548,7 @@
 
 /* Respect prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -545,10 +556,12 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
+
   .lwd-cand-enter {
     opacity: 1;
     transform: none;
   }
+
   .lwd-match-ring {
     --p: var(--target-p, 85);
   }
@@ -659,6 +672,7 @@
     clip-path: inset(0 0 14% 0 round 14px);
     transform: translateY(8px);
   }
+
   to {
     opacity: 1;
     clip-path: inset(0 0 0 0 round 14px);
@@ -671,10 +685,12 @@
 }
 
 @keyframes heroGradientDrift {
+
   0%,
   100% {
     background-position: 0% 50%;
   }
+
   50% {
     background-position: 100% 50%;
   }
@@ -689,9 +705,11 @@
   0% {
     opacity: 0.45;
   }
+
   50% {
     opacity: 0.85;
   }
+
   100% {
     opacity: 0.45;
   }
@@ -703,6 +721,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
@@ -712,4 +731,3 @@
     scroll-behavior: auto !important;
   }
 }
-

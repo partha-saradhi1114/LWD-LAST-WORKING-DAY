@@ -7,6 +7,7 @@ import {
   BookmarkCheck,
   Send,
   Building2,
+  UserPlus,
   MessageSquare,
   Gem,
   Bell,
@@ -15,9 +16,11 @@ import {
   X,
 } from 'lucide-react';
 import LwdLogo from '../common/LwdLogo';
+import { useAuth } from '../../context/AuthContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
 
 export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
+  const { isRecruiter } = useAuth();
   const { shortlists, applications, notifications } = useWorkspace();
   const navigate = useNavigate();
   const unreadNotifs = notifications.filter((n) => n.unread).length;
@@ -31,7 +34,9 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
   ];
 
   const workspaceNav = [
+    { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { to: '/company', label: 'Company Profile', icon: Building2 },
+    { to: '/recruiters', label: 'Recruiters', icon: UserPlus },
     { to: '/contacts', label: 'Contact Activity', icon: MessageSquare },
     { to: '/plans', label: 'Plans & Credits', icon: Gem },
     {
@@ -129,61 +134,49 @@ export default function Sidebar({ openMobile, onCloseMobile, collapsed }) {
 
         {/* Navigation Links */}
         <nav className="p-3 space-y-5">
-          <div className="space-y-1">
-            {!collapsed && (
-              <p
-                className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest"
-                style={{ color: 'var(--lwd-sidebar-text-muted)' }}
-              >
-                Recruitment
-              </p>
-            )}
-            {mainNav.map(renderLink)}
-          </div>
-
-          <div className="space-y-1">
-            {!collapsed && (
-              <p
-                className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest"
-                style={{ color: 'var(--lwd-sidebar-text-muted)' }}
-              >
-                Organization
-              </p>
-            )}
-            {workspaceNav.map(renderLink)}
-          </div>
+          {isRecruiter ? (
+            <div className="space-y-1">
+              {!collapsed && (
+                <p
+                  className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest"
+                  style={{ color: 'var(--lwd-sidebar-text-muted)' }}
+                >
+                  Recruiter Workspace
+                </p>
+              )}
+              {mainNav.map(renderLink)}
+            </div>
+          ) : (
+            <div className="space-y-1">
+              {!collapsed && (
+                <p
+                  className="px-3 pb-1 text-[10px] font-bold uppercase tracking-widest"
+                  style={{ color: 'var(--lwd-sidebar-text-muted)' }}
+                >
+                  Organization
+                </p>
+              )}
+              {workspaceNav.map(renderLink)}
+            </div>
+          )}
         </nav>
       </div>
 
-      {/* Bottom Upgrade / Credits Promo Card */}
-      {!collapsed && (
+      {/* Bottom Upgrade CTA */}
+      {!collapsed && !isRecruiter && (
         <div className="p-3">
-          <div
-            className="p-4 rounded-2xl border relative overflow-hidden backdrop-blur-md"
-            style={{
-              background: 'linear-gradient(155deg, rgba(255,255,255,0.09) 0%, rgba(124,92,245,0.18) 100%)',
-              borderColor: 'rgba(255,255,255,0.14)',
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => {
+              navigate('/plans');
+              onCloseMobile?.();
             }}
+            className="w-full py-2.5 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer lwd-btn-gradient"
           >
-            <p className="text-[13px] font-bold text-white leading-snug">
-              Hire Smarter, Grow Faster with LWD
-            </p>
-            <p className="text-[11px] mt-1 leading-relaxed" style={{ color: 'var(--lwd-sidebar-text-muted)' }}>
-              Unlock verified Job360 candidates with instant notice tracking.
-            </p>
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-              onClick={() => {
-                navigate('/plans');
-                onCloseMobile?.();
-              }}
-              className="mt-3 w-full py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer lwd-btn-gradient"
-            >
-              Upgrade Plan <ArrowRight className="w-3.5 h-3.5" />
-            </motion.button>
-          </div>
+            Upgrade Plan <ArrowRight className="w-3.5 h-3.5" />
+          </motion.button>
         </div>
       )}
     </aside>

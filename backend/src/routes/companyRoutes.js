@@ -5,6 +5,9 @@ import { z } from 'zod';
 import { v2 as cloudinary } from 'cloudinary';
 import Company from '../models/Company.js';
 import CompanyUser from '../models/CompanyUser.js';
+import Job from '../models/Job.js';
+import Shortlist from '../models/Shortlist.js';
+import CandidateContact from '../models/CandidateContact.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { formatZodError, isValidObjectId } from '../utils/validation.js';
 
@@ -70,6 +73,70 @@ const inviteUserSchema = z.object({
 const roleUpdateSchema = z.object({
   role: z.enum(['Company Admin', 'HR Manager', 'Recruiter', 'Hiring Manager']),
 });
+
+const createRecruiterSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Recruiter name must be at least 2 characters')
+    .max(100)
+    .refine((val) => !/\d/.test(val), 'Recruiter name cannot contain numbers')
+    .refine((val) => /^[A-Z]/.test(val), 'Recruiter name must start with a capital letter'),
+  email: z.string().trim().email('Valid work email is required').toLowerCase(),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  department: z.string().trim().min(2).max(100).default('Talent Acquisition'),
+  mustChangePassword: z.boolean().optional().default(true),
+});
+
+const recruiterStatusSchema = z.object({
+  status: z.enum(['Active', 'Disabled']),
+});
+
+const recruiterPasswordResetSchema = z.object({
+  password: z.string().min(8, 'Temporary password must be at least 8 characters').max(128),
+  mustChangePassword: z.boolean().optional().default(true),
+});
+
+async function attachRecruiterActivity(companyId, recruiters) {
+  if (!recruiters.length) return [];
+  const ids = recruiters.map((r) => r._id);
+
+  const [jobStats, shortlistStats, unlockStats] = await Promise.all([
+    Job.aggregate([
+      { $match: { companyId, createdBy: { $in: ids } } },
+      { $group: { _id: '$createdBy', count: { $sum: 1 } } },
+    ]),
+    Shortlist.aggregate([
+      { $match: { companyId, addedBy: { $in: ids } } },
+      { $group: { _id: '$addedBy', count: { $sum: 1 } } },
+    ]),
+    CandidateContact.aggregate([
+      { $match: { companyId, unlockedBy: { $in: ids } } },
+      { $group: { _id: '$unlockedBy', count: { $sum: 1 } } },
+    ]),
+  ]);
+
+  const toMap = (rows) => new Map(rows.map((row) => [String(row._id), row.count]));
+  const jobMap = toMap(jobStats);
+  const shortlistMap = toMap(shortlistStats);
+  const unlockMap = toMap(unlockStats);
+
+  return recruiters.map((rec) => {
+    const plain = typeof rec.toObject === 'function' ? rec.toObject() : { ...rec };
+    delete plain.passwordHash;
+    delete plain.otpCode;
+    delete plain.resetToken;
+    const key = String(plain._id);
+    return {
+      ...plain,
+      activity: {
+        jobsCount: jobMap.get(key) || 0,
+        shortlistsCount: shortlistMap.get(key) || 0,
+        unlocksCount: unlockMap.get(key) || 0,
+      },
+    };
+  });
+}
 
 router.get('/', requireAuth, async (req, res) => {
   try {
@@ -201,6 +268,125 @@ router.patch('/users/:id/role', requireAuth, requirePermission('manageUsers'), a
     ).select('-passwordHash -otpCode -resetToken');
     if (!updated) return res.status(404).json({ message: 'Team member not found.' });
     res.json({ user: updated });
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+});
+
+// List only Recruiters created by the currently signed-in admin/creator
+router.get('/recruiters', requireAuth, requirePermission('manageUsers'), async (req, res) => {
+  try {
+    const list = await CompanyUser.find({
+      companyId: req.user.companyId,
+      role: 'Recruiter',
+      createdBy: req.user._id,
+    })
+      .select('-passwordHash -otpCode -resetToken')
+      .sort({ createdAt: -1 });
+
+    const recruiters = await attachRecruiterActivity(req.user.companyId, list);
+    res.json({ recruiters });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+// Create a Recruiter with immediate login credentials (otpVerified: true, status: Active)
+router.post('/recruiters', requireAuth, requirePermission('manageUsers'), async (req, res) => {
+  try {
+    const parsed = createRecruiterSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { name, email, password, department, mustChangePassword } = parsed.data;
+
+    const existing = await CompanyUser.findOne({ email });
+    if (existing) {
+      return res.status(409).json({ message: 'An account with this work email already exists.' });
+    }
+
+    const passwordHash = await CompanyUser.hashPassword(password);
+    const created = await CompanyUser.create({
+      companyId: req.user.companyId,
+      name,
+      email,
+      passwordHash,
+      role: 'Recruiter',
+      department,
+      status: 'Active',
+      otpVerified: true,
+      mustChangePassword,
+      createdBy: req.user._id,
+    });
+
+    const [recruiter] = await attachRecruiterActivity(req.user.companyId, [created]);
+    res.status(201).json({ recruiter });
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+});
+
+// Activate or disable a Recruiter created by the signed-in user without deleting history
+router.patch('/recruiters/:id/status', requireAuth, requirePermission('manageUsers'), async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid recruiter ID.' });
+    }
+    const parsed = recruiterStatusSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+
+    const updated = await CompanyUser.findOneAndUpdate(
+      {
+        _id: req.params.id,
+        companyId: req.user.companyId,
+        role: 'Recruiter',
+        createdBy: req.user._id,
+      },
+      { $set: { status: parsed.data.status } },
+      { new: true, runValidators: true }
+    ).select('-passwordHash -otpCode -resetToken');
+
+    if (!updated) {
+      return res.status(404).json({ message: 'Recruiter not found in your created recruiters list.' });
+    }
+
+    const [recruiter] = await attachRecruiterActivity(req.user.companyId, [updated]);
+    res.json({ recruiter });
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+});
+
+// Creator-initiated temporary password reset for a created Recruiter
+router.post('/recruiters/:id/reset-password', requireAuth, requirePermission('manageUsers'), async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid recruiter ID.' });
+    }
+    const parsed = recruiterPasswordResetSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+
+    const target = await CompanyUser.findOne({
+      _id: req.params.id,
+      companyId: req.user.companyId,
+      role: 'Recruiter',
+      createdBy: req.user._id,
+    });
+
+    if (!target) {
+      return res.status(404).json({ message: 'Recruiter not found in your created recruiters list.' });
+    }
+
+    target.passwordHash = await CompanyUser.hashPassword(parsed.data.password);
+    target.mustChangePassword = parsed.data.mustChangePassword;
+    await target.save();
+
+    const [recruiter] = await attachRecruiterActivity(req.user.companyId, [target]);
+    res.json({ message: 'Recruiter password updated.', recruiter });
   } catch (err) {
     res.status(400).json({ message: err.message });
   }
