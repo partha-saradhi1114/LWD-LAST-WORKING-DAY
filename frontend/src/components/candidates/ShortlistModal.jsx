@@ -1,25 +1,43 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Modal from '../common/Modal';
 import { useWorkspace } from '../../context/WorkspaceContext';
 
 export default function ShortlistModal({ open, onClose, candidate }) {
   const { shortlistFolders, toggleShortlist, createShortlistFolder } = useWorkspace();
-  const [folderId, setFolderId] = useState(shortlistFolders[0]?.id || 'fld-1');
+  const [folderId, setFolderId] = useState('');
   const [note, setNote] = useState('');
   const [newFolderName, setNewFolderName] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    if (shortlistFolders.length > 0) {
+      setFolderId((prev) =>
+        shortlistFolders.some((f) => f.id === prev) ? prev : shortlistFolders[0].id
+      );
+    } else {
+      setFolderId('');
+    }
+  }, [open, shortlistFolders]);
 
   if (!candidate) return null;
 
-  const handleSave = () => {
-    let targetFolder = folderId;
-    if (newFolderName.trim()) {
-      const created = createShortlistFolder(newFolderName.trim());
-      if (created) targetFolder = created.id;
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      let targetFolder = folderId;
+      if (newFolderName.trim()) {
+        const created = await createShortlistFolder(newFolderName.trim());
+        if (created?.id) targetFolder = created.id;
+      }
+      await toggleShortlist(candidate.id, targetFolder, note);
+      setNote('');
+      setNewFolderName('');
+      onClose();
+    } finally {
+      setSaving(false);
     }
-    toggleShortlist(candidate.id, targetFolder, note);
-    setNote('');
-    setNewFolderName('');
-    onClose();
   };
 
   return (
@@ -41,10 +59,11 @@ export default function ShortlistModal({ open, onClose, candidate }) {
           </button>
           <button
             type="button"
+            disabled={saving}
             onClick={handleSave}
-            className="px-4 py-2 text-xs font-bold lwd-btn-primary cursor-pointer"
+            className="px-4 py-2 text-xs font-bold lwd-btn-primary cursor-pointer disabled:opacity-60"
           >
-            Save to Shortlist
+            {saving ? 'Saving...' : 'Save to Shortlist'}
           </button>
         </>
       }
@@ -58,7 +77,11 @@ export default function ShortlistModal({ open, onClose, candidate }) {
             value={folderId}
             onChange={(e) => setFolderId(e.target.value)}
             className="w-full px-3 py-2 text-xs lwd-input"
+            style={{ color: folderId ? 'var(--lwd-text)' : 'var(--lwd-text-muted)' }}
           >
+            {shortlistFolders.length === 0 && (
+              <option value="">Create a new folder below...</option>
+            )}
             {shortlistFolders.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.name}

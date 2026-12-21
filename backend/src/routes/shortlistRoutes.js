@@ -35,9 +35,33 @@ const patchShortlistSchema = z.object({
     .refine((v) => !v || isValidObjectId(v), 'Invalid folderId'),
 });
 
+const DEFAULT_STARTER_FOLDERS = [
+  { name: 'General Shortlist', description: 'Default folder for shortlisted candidates' },
+  { name: 'Immediate Joiners', description: 'Candidates available within 0–15 days LWD' },
+  { name: 'Finalist Pipeline', description: 'Top candidates in final interview stages' },
+];
+
 router.get('/folders', requireAuth, async (req, res) => {
   try {
-    const folders = await ShortlistFolder.find({ companyId: req.user.companyId }).sort({ createdAt: 1 });
+    let folders = await ShortlistFolder.find({ companyId: req.user.companyId }).sort({ createdAt: 1 });
+    if (folders.length === 0) {
+      await Promise.all(
+        DEFAULT_STARTER_FOLDERS.map((item) =>
+          ShortlistFolder.updateOne(
+            { companyId: req.user.companyId, name: item.name },
+            {
+              $setOnInsert: {
+                companyId: req.user.companyId,
+                name: item.name,
+                description: item.description,
+              },
+            },
+            { upsert: true }
+          )
+        )
+      );
+      folders = await ShortlistFolder.find({ companyId: req.user.companyId }).sort({ createdAt: 1 });
+    }
     res.json({ folders });
   } catch (err) {
     res.status(500).json({ message: err.message });

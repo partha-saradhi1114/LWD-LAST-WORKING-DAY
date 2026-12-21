@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   RotateCcw,
   ChevronDown,
   ChevronUp,
+  ArrowDown,
   MapPin,
   Briefcase,
   IndianRupee,
@@ -242,6 +243,25 @@ function SearchableCheckboxGroup({ options, selected = [], onToggle, placeholder
 export default function CandidateFilters({ filters, setFilters, onReset, onApply }) {
   const [customSkill, setCustomSkill] = useState('');
   const [skillWarning, setSkillWarning] = useState('');
+  const [hasMoreBelow, setHasMoreBelow] = useState(false);
+  const scrollContainerRef = useRef(null);
+
+  const checkScrollBelow = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    setHasMoreBelow(el.scrollHeight - el.scrollTop - el.clientHeight > 12);
+  };
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    checkScrollBelow();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(checkScrollBelow);
+    ro.observe(el);
+    for (const child of el.children) ro.observe(child);
+    return () => ro.disconnect();
+  }, [filters]);
 
   const toggleArrayValue = (key, value) => {
     setFilters((prev) => {
@@ -324,35 +344,34 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
     (filters.verifiedOnly ? 1 : 0);
 
   return (
-    <aside className="lwd-card p-4 space-y-3.5 sticky top-20 max-h-[calc(100vh-6rem)] overflow-y-auto">
-      {/* Header */}
-      <div className="flex items-center justify-between pb-2.5 border-b" style={{ borderColor: 'var(--lwd-border)' }}>
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-extrabold font-display flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
-            <SlidersHorizontal className="w-4 h-4" style={{ color: 'var(--lwd-primary)' }} />
-            All Filters
-          </h2>
-          {activeFilterCount > 0 && (
-            <span
-              className="text-[10px] font-bold px-2 py-0.5 rounded-full"
-              style={{ backgroundColor: 'var(--lwd-primary)', color: '#fff' }}
-            >
-              {activeFilterCount}
-            </span>
-          )}
+    <aside className="lwd-card sticky top-20 max-h-[calc(100vh-6rem)] flex flex-col overflow-hidden">
+      {/* Pinned Header */}
+      <div className="p-4 pb-3 border-b space-y-2.5 shrink-0" style={{ borderColor: 'var(--lwd-border)' }}>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-extrabold font-display flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
+              <SlidersHorizontal className="w-4 h-4" style={{ color: 'var(--lwd-primary)' }} />
+              All Filters
+            </h2>
+            {activeFilterCount > 0 && (
+              <span
+                className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                style={{ backgroundColor: 'var(--lwd-primary)', color: '#fff' }}
+              >
+                {activeFilterCount}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={onReset}
+            className="text-xs font-semibold flex items-center gap-1 hover:underline cursor-pointer"
+            style={{ color: 'var(--lwd-primary)' }}
+          >
+            Reset all <RotateCcw className="w-3 h-3" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onReset}
-          className="text-xs font-semibold flex items-center gap-1 hover:underline cursor-pointer"
-          style={{ color: 'var(--lwd-primary)' }}
-        >
-          Reset all <RotateCcw className="w-3 h-3" />
-        </button>
-      </div>
 
-      {/* Top Toggles */}
-      <div className="space-y-2 pb-3 border-b" style={{ borderColor: 'var(--lwd-border)' }}>
         <ToggleSwitch
           label="Include Applied Candidates"
           checked={Boolean(filters.includeApplied)}
@@ -360,13 +379,19 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
         />
       </div>
 
-      {/* Location Distance */}
-      <FilterSection
-        icon={MapPin}
-        title="Location Distance"
-        defaultOpen
-        badge={filters.locationDistance ? 1 : 0}
+      {/* Scrollable Filter Sections */}
+      <div
+        ref={scrollContainerRef}
+        onScroll={checkScrollBelow}
+        className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-3"
       >
+        {/* Location Distance */}
+        <FilterSection
+          icon={MapPin}
+          title="Location Distance"
+          defaultOpen={Boolean(filters.locationDistance)}
+          badge={filters.locationDistance ? 1 : 0}
+        >
         <div className="space-y-1.5">
           {LOCATION_DISTANCES.map((dist) => (
             <label
@@ -377,8 +402,13 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
               <input
                 type="checkbox"
                 checked={filters.locationDistance === dist}
-                onChange={() => updateFilter('locationDistance', filters.locationDistance === dist ? '' : dist)}
-                className="rounded accent-[var(--brand)]"
+                onChange={() =>
+                  setFilters((p) => ({
+                    ...p,
+                    locationDistance: p.locationDistance === dist ? '' : dist,
+                  }))
+                }
+                className="rounded accent-[var(--lwd-primary)]"
               />
               {dist}
             </label>
@@ -390,7 +420,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
       <FilterSection
         icon={Clock}
         title="Candidate Active In"
-        defaultOpen
+        defaultOpen={filters.activeInDays !== ''}
         badge={filters.activeInDays !== '' ? 1 : 0}
       >
         <div className="space-y-1.5">
@@ -442,7 +472,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
       </FilterSection>
 
       {/* Experience */}
-      <FilterSection icon={Briefcase} title="Experience" defaultOpen badge={expActiveCount}>
+      <FilterSection icon={Briefcase} title="Experience" defaultOpen={expActiveCount > 0} badge={expActiveCount}>
         <div className="space-y-2.5">
           <div className="grid grid-cols-2 gap-2">
             <select
@@ -817,14 +847,35 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
           </div>
         </div>
       </FilterSection>
+      </div>
 
-      <button
-        type="button"
-        onClick={onApply}
-        className="w-full py-2.5 px-4 text-xs font-bold lwd-btn-gradient cursor-pointer"
-      >
-        Apply Filters
-      </button>
+      {/* Pinned Footer with More-Filters Cue & Apply Button */}
+      <div className="p-4 pt-3 border-t space-y-2 shrink-0" style={{ borderColor: 'var(--lwd-border)' }}>
+        {hasMoreBelow && (
+          <button
+            type="button"
+            onClick={() =>
+              scrollContainerRef.current?.scrollBy({ top: 220, behavior: 'smooth' })
+            }
+            className="w-full py-1 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center justify-center gap-1 border cursor-pointer transition-opacity hover:opacity-85"
+            style={{
+              backgroundColor: 'var(--lwd-surface-muted)',
+              borderColor: 'var(--lwd-border)',
+              color: 'var(--lwd-primary)',
+            }}
+          >
+            <ArrowDown className="w-3 h-3" />
+            More filters below
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={onApply}
+          className="w-full py-2.5 px-4 text-xs font-bold lwd-btn-gradient cursor-pointer"
+        >
+          Apply Filters
+        </button>
+      </div>
     </aside>
   );
 }

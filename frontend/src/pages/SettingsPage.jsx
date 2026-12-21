@@ -17,6 +17,12 @@ import { ROLE_PERMISSIONS } from '../data/previewData';
 import { LWD_SPRING_SNAPPY } from '../components/motion/motionTokens';
 import { authApi } from '../services/api';
 
+const sanitizePersonName = (raw) =>
+  String(raw || '')
+    .replace(/[^A-Za-z ]/g, '')
+    .replace(/^\s+/, '')
+    .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
+
 export default function SettingsPage() {
   const { user, permissions } = useAuth();
   const {
@@ -31,7 +37,14 @@ export default function SettingsPage() {
   } = useWorkspace();
 
   const [tab, setTab] = useState('account');
-  const [inviteForm, setInviteForm] = useState({ name: '', email: '', role: 'Recruiter', department: 'Engineering Hiring' });
+  const [inviteForm, setInviteForm] = useState({
+    firstName: '',
+    lastName: '',
+    email: '',
+    role: 'Recruiter',
+    department: 'Engineering Hiring',
+  });
+  const [nameWarning, setNameWarning] = useState({ first: '', last: '' });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '' });
   const [savingPassword, setSavingPassword] = useState(false);
   const [notifPrefs, setNotifPrefs] = useState({
@@ -41,10 +54,43 @@ export default function SettingsPage() {
     creditLowWarning: true,
   });
 
+  const handleInviteNameChange = (field, raw) => {
+    const hadDisallowed = /[^A-Za-z ]/.test(raw);
+    const cleaned = sanitizePersonName(raw);
+    setInviteForm((prev) => ({
+      ...prev,
+      [field === 'first' ? 'firstName' : 'lastName']: cleaned,
+    }));
+    setNameWarning((prev) => ({
+      ...prev,
+      [field]: hadDisallowed
+        ? 'Numbers and special characters are not allowed.'
+        : '',
+    }));
+  };
+
   const handleInvite = async (e) => {
     e.preventDefault();
-    const trimmedName = inviteForm.name.trim();
+    const firstName = inviteForm.firstName.trim();
+    const lastName = inviteForm.lastName.trim();
     const trimmedEmail = inviteForm.email.trim();
+    if (!firstName) {
+      notify('First Name is required.', 'error');
+      return;
+    }
+    if (!/^[A-Z][A-Za-z ]*$/.test(firstName)) {
+      notify('First Name must start with a capital letter and cannot contain numbers or special characters.', 'error');
+      return;
+    }
+    if (!lastName) {
+      notify('Last Name is required.', 'error');
+      return;
+    }
+    if (!/^[A-Z][A-Za-z ]*$/.test(lastName)) {
+      notify('Last Name must start with a capital letter and cannot contain numbers or special characters.', 'error');
+      return;
+    }
+    const trimmedName = `${firstName} ${lastName}`.replace(/\s+/g, ' ').trim();
     if (trimmedName.length < 2) {
       notify('Team member name must be at least 2 characters.', 'error');
       return;
@@ -53,9 +99,21 @@ export default function SettingsPage() {
       notify('Please enter a valid work email address.', 'error');
       return;
     }
-    const ok = await addTeamMember({ ...inviteForm, name: trimmedName, email: trimmedEmail });
+    const ok = await addTeamMember({
+      name: trimmedName,
+      email: trimmedEmail,
+      role: inviteForm.role,
+      department: inviteForm.department,
+    });
     if (ok) {
-      setInviteForm({ name: '', email: '', role: 'Recruiter', department: 'Engineering Hiring' });
+      setInviteForm({
+        firstName: '',
+        lastName: '',
+        email: '',
+        role: 'Recruiter',
+        department: 'Engineering Hiring',
+      });
+      setNameWarning({ first: '', last: '' });
     }
   };
 
@@ -197,16 +255,36 @@ export default function SettingsPage() {
       {tab === 'team' && (
         <div className="space-y-5">
           {permissions.manageUsers && (
-            <form onSubmit={handleInvite} className="lwd-card p-5 grid grid-cols-1 sm:grid-cols-4 gap-3 items-end text-xs">
+            <form onSubmit={handleInvite} className="lwd-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-start text-xs">
               <div>
-                <label className="block font-bold mb-1">Full Name</label>
+                <label className="block font-bold mb-1">First Name</label>
                 <input
                   required
-                  value={inviteForm.name}
-                  onChange={(e) => setInviteForm({ ...inviteForm, name: e.target.value })}
+                  value={inviteForm.firstName}
+                  onChange={(e) => handleInviteNameChange('first', e.target.value)}
                   className="w-full px-3 py-2 lwd-input"
-                  placeholder="Priya Nair"
+                  placeholder="First Name"
                 />
+                {nameWarning.first && (
+                  <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                    {nameWarning.first}
+                  </p>
+                )}
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Last Name</label>
+                <input
+                  required
+                  value={inviteForm.lastName}
+                  onChange={(e) => handleInviteNameChange('last', e.target.value)}
+                  className="w-full px-3 py-2 lwd-input"
+                  placeholder="Last Name"
+                />
+                {nameWarning.last && (
+                  <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                    {nameWarning.last}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block font-bold mb-1">Work Email</label>
@@ -231,9 +309,11 @@ export default function SettingsPage() {
                   ))}
                 </select>
               </div>
-              <button type="submit" className="py-2 px-4 font-bold lwd-btn-primary flex items-center justify-center gap-1.5 cursor-pointer">
-                <UserPlus className="w-4 h-4" /> Invite Member
-              </button>
+              <div className="lg:pt-[21px]">
+                <button type="submit" className="w-full py-2 px-4 font-bold lwd-btn-primary flex items-center justify-center gap-1.5 cursor-pointer">
+                  <UserPlus className="w-4 h-4" /> Invite Member
+                </button>
+              </div>
             </form>
           )}
 
@@ -247,7 +327,6 @@ export default function SettingsPage() {
                   <th className="py-2 pr-4">Name</th>
                   <th className="py-2 pr-4">Email</th>
                   <th className="py-2 pr-4">Role</th>
-                  <th className="py-2 pr-4">Department</th>
                   <th className="py-2">Status</th>
                 </tr>
               </thead>
@@ -261,7 +340,6 @@ export default function SettingsPage() {
                         {u.role}
                       </span>
                     </td>
-                    <td className="py-2.5 pr-4">{u.department}</td>
                     <td className="py-2.5">{u.status}</td>
                   </tr>
                 ))}

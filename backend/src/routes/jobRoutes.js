@@ -79,6 +79,18 @@ const jobFieldsSchema = z.object({
       ),
     ])
     .refine((arr) => arr.length > 0, 'At least one required skill must be provided'),
+  preferredLanguages: z
+    .union([
+      z.array(z.string().trim().min(1)).max(20),
+      z.string().transform((s) =>
+        s
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean)
+      ),
+    ])
+    .optional()
+    .default([]),
   description: z.string().trim().min(10, 'Job description must be at least 10 characters').max(5000),
   jobTimings: z.string().trim().max(250).optional().default(''),
   interviewDetails: z.string().trim().max(250).optional().default(''),
@@ -143,6 +155,7 @@ router.post('/', requireAuth, requirePermission('manageJobs'), async (req, res) 
       negotiation: data.negotiation,
       salaryRange: data.salaryRange,
       skills: data.skills,
+      preferredLanguages: data.preferredLanguages,
       description: data.description,
       jobTimings: data.jobTimings,
       interviewDetails: data.interviewDetails,

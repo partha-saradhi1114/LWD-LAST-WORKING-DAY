@@ -26,6 +26,7 @@ const jobSchema = new mongoose.Schema(
     negotiation: { type: String, default: 'Negotiable' },
     salaryRange: { type: String, default: 'Competitive' },
     skills: [{ type: String }],
+    preferredLanguages: [{ type: String, trim: true }],
     description: { type: String, required: true },
     jobTimings: { type: String, default: '' },
     interviewDetails: { type: String, default: '' },

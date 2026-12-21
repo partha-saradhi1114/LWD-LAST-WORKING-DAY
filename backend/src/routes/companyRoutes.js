@@ -64,7 +64,13 @@ const companyUpdateSchema = z.object({
 });
 
 const inviteUserSchema = z.object({
-  name: z.string().trim().min(2, 'Member name must be at least 2 characters').max(100),
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Member name must be at least 2 characters')
+    .max(100)
+    .refine((val) => !/\d/.test(val), 'Name cannot contain numbers')
+    .refine((val) => /^[A-Z][A-Za-z ]*$/.test(val), 'Name must start with a capital letter and contain only letters'),
   email: z.string().trim().email('Valid work email is required').toLowerCase(),
   role: z.enum(['Company Admin', 'HR Manager', 'Recruiter', 'Hiring Manager']).default('Recruiter'),
   department: z.string().trim().max(100).default('Talent Acquisition'),
@@ -81,7 +87,7 @@ const createRecruiterSchema = z.object({
     .min(2, 'Recruiter name must be at least 2 characters')
     .max(100)
     .refine((val) => !/\d/.test(val), 'Recruiter name cannot contain numbers')
-    .refine((val) => /^[A-Z]/.test(val), 'Recruiter name must start with a capital letter'),
+    .refine((val) => /^[A-Z][A-Za-z ]*$/.test(val), 'Recruiter name must start with a capital letter and contain only letters'),
   email: z.string().trim().email('Valid work email is required').toLowerCase(),
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
   department: z.string().trim().min(2).max(100).default('Talent Acquisition'),
@@ -99,7 +105,7 @@ const updateRecruiterSchema = z.object({
     .min(2, 'Recruiter name must be at least 2 characters')
     .max(100)
     .refine((val) => !/\d/.test(val), 'Recruiter name cannot contain numbers')
-    .refine((val) => /^[A-Z]/.test(val), 'Recruiter name must start with a capital letter'),
+    .refine((val) => /^[A-Z][A-Za-z ]*$/.test(val), 'Recruiter name must start with a capital letter and contain only letters'),
   email: z.string().trim().email('Valid work email is required').toLowerCase(),
   department: z.string().trim().min(2, 'Department is required').max(100),
 });
@@ -441,6 +447,59 @@ router.post('/recruiters/:id/reset-password', requireAuth, requirePermission('ma
     res.json({ message: 'Recruiter password updated.', recruiter });
   } catch (err) {
     res.status(400).json({ message: err.message });
+  }
+});
+
+// Detailed Jobs, Shortlists, and Unlocks activity for a specific created Recruiter
+router.get('/recruiters/:id/activity', requireAuth, requirePermission('manageUsers'), async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid recruiter ID.' });
+    }
+
+    const target = await CompanyUser.findOne({
+      _id: req.params.id,
+      companyId: req.user.companyId,
+      role: 'Recruiter',
+      createdBy: req.user._id,
+    }).select('-passwordHash -otpCode -resetToken');
+
+    if (!target) {
+      return res.status(404).json({ message: 'Recruiter not found in your created recruiters list.' });
+    }
+
+    const filterJobs = { companyId: req.user.companyId, createdBy: target._id };
+    const filterShortlists = { companyId: req.user.companyId, addedBy: target._id };
+    const filterUnlocks = { companyId: req.user.companyId, unlockedBy: target._id };
+
+    const [jobsCount, shortlistsCount, unlocksCount, jobs, shortlists, unlocks] = await Promise.all([
+      Job.countDocuments(filterJobs),
+      Shortlist.countDocuments(filterShortlists),
+      CandidateContact.countDocuments(filterUnlocks),
+      Job.find(filterJobs)
+        .select('title department location workMode employmentType status openingsCount applicantsCount createdAt')
+        .sort({ createdAt: -1 })
+        .limit(50),
+      Shortlist.find(filterShortlists)
+        .populate('candidateId', 'name designation currentCompany location lwdDate availability')
+        .select('candidateId folderName status note createdAt')
+        .sort({ createdAt: -1 })
+        .limit(50),
+      CandidateContact.find(filterUnlocks)
+        .populate('candidateId', 'name designation currentCompany location contactEmail contactPhone')
+        .select('candidateId channel followUpStatus creditsCharged createdAt')
+        .sort({ createdAt: -1 })
+        .limit(50),
+    ]);
+
+    res.json({
+      counts: { jobsCount, shortlistsCount, unlocksCount },
+      jobs,
+      shortlists,
+      unlocks,
+    });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 });
 

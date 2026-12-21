@@ -1,27 +1,36 @@
+import { useState } from 'react';
 import { Unlock, Phone, Mail, ShieldCheck, AlertTriangle, Gem } from 'lucide-react';
 import Modal from '../common/Modal';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { useAuth } from '../../context/AuthContext';
 
 export default function UnlockContactModal({ open, onClose, candidate }) {
-  const { credits, isContactUnlocked, unlockCandidateContact } = useWorkspace();
+  const { candidates, credits, isContactUnlocked, unlockCandidateContact } = useWorkspace();
   const { permissions } = useAuth();
+  const [unlocking, setUnlocking] = useState(false);
 
   if (!candidate) return null;
 
-  const unlocked = isContactUnlocked(candidate.id);
-  const consentAllowed = candidate.consent?.allowContactUnlock;
+  const liveCandidate = candidates.find((c) => String(c.id) === String(candidate.id)) || candidate;
+  const unlocked = isContactUnlocked(liveCandidate.id);
+  const consentAllowed = liveCandidate.consent?.allowContactUnlock;
 
-  const handleUnlock = () => {
-    unlockCandidateContact(candidate.id);
+  const handleUnlock = async () => {
+    if (unlocking || unlocked) return;
+    setUnlocking(true);
+    try {
+      await unlockCandidateContact(liveCandidate.id);
+    } finally {
+      setUnlocking(false);
+    }
   };
 
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={unlocked ? `Contact Details — ${candidate.name}` : `Unlock Contact — ${candidate.name}`}
-      subtitle={`Job360 ID: ${candidate.job360CandidateId} • Duplicate-Safe Credit Policy`}
+      title={unlocked ? `Contact Details — ${liveCandidate.name}` : `Unlock Contact — ${liveCandidate.name}`}
+      subtitle={`Job360 ID: ${liveCandidate.job360CandidateId} • Duplicate-Safe Credit Policy`}
       maxWidth="max-w-md"
       footer={
         <>
@@ -36,10 +45,12 @@ export default function UnlockContactModal({ open, onClose, candidate }) {
           {!unlocked && permissions.unlockContacts && consentAllowed && (
             <button
               type="button"
+              disabled={unlocking}
               onClick={handleUnlock}
-              className="px-4 py-2 text-xs font-bold lwd-btn-primary flex items-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 text-xs font-bold lwd-btn-primary flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
-              <Unlock className="w-3.5 h-3.5" /> Confirm Unlock (1 Credit)
+              <Unlock className="w-3.5 h-3.5" />
+              {unlocking ? 'Unlocking...' : 'Confirm Unlock (1 Credit)'}
             </button>
           )}
         </>
@@ -60,13 +71,13 @@ export default function UnlockContactModal({ open, onClose, candidate }) {
             <div className="flex items-center gap-2.5">
               <Mail className="w-4 h-4" style={{ color: 'var(--lwd-primary)' }} />
               <span className="font-mono-code text-xs font-bold" style={{ color: 'var(--lwd-text)' }}>
-                {candidate.unlockedEmail}
+                {liveCandidate.unlockedEmail || 'Available in Contact Activity'}
               </span>
             </div>
             <div className="flex items-center gap-2.5">
               <Phone className="w-4 h-4" style={{ color: 'var(--lwd-primary)' }} />
               <span className="font-mono-code text-xs font-bold" style={{ color: 'var(--lwd-text)' }}>
-                {candidate.unlockedPhone}
+                {liveCandidate.unlockedPhone || 'Available in Contact Activity'}
               </span>
             </div>
           </div>
@@ -94,10 +105,10 @@ export default function UnlockContactModal({ open, onClose, candidate }) {
             style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)' }}
           >
             <p>
-              <strong>Masked Email:</strong> <span className="font-mono-code">{candidate.maskedEmail}</span>
+              <strong>Masked Email:</strong> <span className="font-mono-code">{liveCandidate.maskedEmail}</span>
             </p>
             <p>
-              <strong>Masked Phone:</strong> <span className="font-mono-code">{candidate.maskedPhone}</span>
+              <strong>Masked Phone:</strong> <span className="font-mono-code">{liveCandidate.maskedPhone}</span>
             </p>
           </div>
           <div className="flex items-center justify-between p-3 rounded-xl border" style={{ borderColor: 'var(--lwd-border)' }}>

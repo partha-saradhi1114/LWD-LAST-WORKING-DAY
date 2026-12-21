@@ -14,6 +14,8 @@ import {
   Crown,
   Building,
   RefreshCw,
+  Mail,
+  Phone,
 } from 'lucide-react';
 
 export default function CandidateCard({
@@ -197,6 +199,32 @@ export default function CandidateCard({
             <strong style={{ color: 'var(--ok)' }}>{candidate.lastActive}</strong>
           </span>
         </div>
+
+        {/* Unlocked Direct Contact Strip */}
+        {isUnlocked && (candidate.unlockedEmail || candidate.unlockedPhone) && (
+          <div
+            className="mt-2.5 px-3 py-1.5 rounded-xl border flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]"
+            style={{
+              backgroundColor: 'var(--lwd-success-soft)',
+              borderColor: 'color-mix(in srgb, var(--ok) 35%, transparent)',
+              color: 'var(--ok)',
+            }}
+          >
+            <span className="font-bold">Unlocked Contact:</span>
+            {candidate.unlockedEmail && (
+              <span className="inline-flex items-center gap-1 font-mono-code font-semibold" style={{ color: 'var(--lwd-text)' }}>
+                <Mail className="w-3 h-3" style={{ color: 'var(--ok)' }} />
+                {candidate.unlockedEmail}
+              </span>
+            )}
+            {candidate.unlockedPhone && (
+              <span className="inline-flex items-center gap-1 font-mono-code font-semibold" style={{ color: 'var(--lwd-text)' }}>
+                <Phone className="w-3 h-3" style={{ color: 'var(--ok)' }} />
+                {candidate.unlockedPhone}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Column 3: Actions */}

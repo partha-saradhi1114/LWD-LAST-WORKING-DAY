@@ -9,10 +9,9 @@ export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
 
-  const savedEmployerEmail = localStorage.getItem('lwd_last_employer_email') || '';
   const [portalMode, setPortalMode] = useState('employer'); // 'employer' | 'recruiter'
 
-  const [employerEmail, setEmployerEmail] = useState(savedEmployerEmail);
+  const [employerEmail, setEmployerEmail] = useState('');
   const [employerPassword, setEmployerPassword] = useState('');
   const [showEmployerPwd, setShowEmployerPwd] = useState(false);
 
@@ -25,8 +24,20 @@ export default function LoginPage() {
 
   const isRecruiterMode = portalMode === 'recruiter';
 
+  const unlockInput = (e) => {
+    if (e.currentTarget.hasAttribute('readonly')) {
+      e.currentTarget.removeAttribute('readonly');
+    }
+  };
+
   const switchPortal = (nextMode) => {
     setPortalMode(nextMode);
+    setEmployerEmail('');
+    setEmployerPassword('');
+    setRecruiterEmail('');
+    setRecruiterPassword('');
+    setShowEmployerPwd(false);
+    setShowRecruiterPwd(false);
     setError('');
   };
 
@@ -170,7 +181,7 @@ export default function LoginPage() {
               </div>
             )}
 
-            <form onSubmit={(e) => handleSignIn(e, 'employer')} className="space-y-3.5">
+            <form onSubmit={(e) => handleSignIn(e, 'employer')} autoComplete="off" className="space-y-3.5">
               <div className="relative">
                 <Mail
                   className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
@@ -178,7 +189,13 @@ export default function LoginPage() {
                 />
                 <input
                   type="email"
+                  name="lwd_employer_email"
                   required
+                  autoComplete="off"
+                  readOnly
+                  onFocus={unlockInput}
+                  onMouseDown={unlockInput}
+                  onTouchStart={unlockInput}
                   value={employerEmail}
                   onChange={(e) => setEmployerEmail(e.target.value)}
                   className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border outline-none transition"
@@ -198,7 +215,13 @@ export default function LoginPage() {
                 />
                 <input
                   type={showEmployerPwd ? 'text' : 'password'}
+                  name="lwd_employer_secret"
                   required
+                  autoComplete="new-password"
+                  readOnly
+                  onFocus={unlockInput}
+                  onMouseDown={unlockInput}
+                  onTouchStart={unlockInput}
                   value={employerPassword}
                   onChange={(e) => setEmployerPassword(e.target.value)}
                   className="w-full pl-10 pr-10 py-2.5 text-sm rounded-xl border outline-none transition"
@@ -287,7 +310,7 @@ export default function LoginPage() {
               </div>
             )}
 
-            <form onSubmit={(e) => handleSignIn(e, 'recruiter')} className="space-y-3.5">
+            <form onSubmit={(e) => handleSignIn(e, 'recruiter')} autoComplete="off" className="space-y-3.5">
               <div className="relative">
                 <Mail
                   className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
@@ -295,7 +318,13 @@ export default function LoginPage() {
                 />
                 <input
                   type="email"
+                  name="lwd_recruiter_email"
                   required
+                  autoComplete="off"
+                  readOnly
+                  onFocus={unlockInput}
+                  onMouseDown={unlockInput}
+                  onTouchStart={unlockInput}
                   value={recruiterEmail}
                   onChange={(e) => setRecruiterEmail(e.target.value)}
                   className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border outline-none transition"
@@ -315,7 +344,13 @@ export default function LoginPage() {
                 />
                 <input
                   type={showRecruiterPwd ? 'text' : 'password'}
+                  name="lwd_recruiter_secret"
                   required
+                  autoComplete="new-password"
+                  readOnly
+                  onFocus={unlockInput}
+                  onMouseDown={unlockInput}
+                  onTouchStart={unlockInput}
                   value={recruiterPassword}
                   onChange={(e) => setRecruiterPassword(e.target.value)}
                   className="w-full pl-10 pr-10 py-2.5 text-sm rounded-xl border outline-none transition"
