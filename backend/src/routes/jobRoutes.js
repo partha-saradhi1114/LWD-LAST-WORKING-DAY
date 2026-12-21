@@ -58,6 +58,16 @@ const jobFieldsSchema = z.object({
     .default('Up to 30 Days'),
   negotiation: z.string().trim().max(80).default('Negotiable'),
   salaryRange: z.string().trim().max(80).default('Competitive'),
+  candidateRequirement: z
+    .object({
+      experienceType: z.enum(['Any', 'Fresher Only', 'Experienced Only']).default('Any'),
+      minExperience: z.string().trim().max(40).optional().default('Fresher'),
+      maxExperience: z.string().trim().max(40).optional().default(''),
+      minMonthlySalary: z.union([z.string(), z.number()]).transform((v) => String(v ?? '').trim()).optional().default(''),
+      maxMonthlySalary: z.union([z.string(), z.number()]).transform((v) => String(v ?? '').trim()).optional().default(''),
+      offerBonus: z.enum(['Yes', 'No', '']).optional().default(''),
+    })
+    .optional(),
   skills: z
     .union([
       z.array(z.string().trim().min(1)).max(30),
@@ -123,14 +133,20 @@ router.post('/', requireAuth, requirePermission('manageJobs'), async (req, res) 
       location: data.location,
       workMode: data.workMode,
       employmentType: data.employmentType,
-      experience: expStr ?? '2',
+      experience: expStr ?? 'Any (Fresher & Experienced)',
       experienceMin: data.experienceMin ?? 0,
       experienceMax: data.experienceMax ?? 10,
+      candidateRequirement: data.candidateRequirement,
+      gender: data.gender,
+      openingsCount: data.openingsCount,
       noticePeriod: data.noticePeriod,
       negotiation: data.negotiation,
       salaryRange: data.salaryRange,
       skills: data.skills,
       description: data.description,
+      jobTimings: data.jobTimings,
+      interviewDetails: data.interviewDetails,
+      aboutCompany: data.aboutCompany,
       status: data.status,
       companyId: req.user.companyId,
       createdBy: req.user._id,

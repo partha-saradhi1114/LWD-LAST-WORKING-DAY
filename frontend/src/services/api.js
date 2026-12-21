@@ -67,6 +67,7 @@ export const companyApi = {
   inviteUser: (payload) => api.post('/company/users', payload),
   recruiters: () => api.get('/company/recruiters'),
   createRecruiter: (payload) => api.post('/company/recruiters', payload),
+  updateRecruiter: (id, payload) => api.patch(`/company/recruiters/${id}`, payload),
   updateRecruiterStatus: (id, status) => api.patch(`/company/recruiters/${id}/status`, { status }),
   resetRecruiterPassword: (id, payload) => api.post(`/company/recruiters/${id}/reset-password`, payload),
 };

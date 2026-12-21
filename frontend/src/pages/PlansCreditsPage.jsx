@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { motion } from 'motion/react';
 import { Gem, CheckCircle2, Zap, ShieldCheck, ArrowUpRight } from 'lucide-react';
 import { AnimatedCounter } from '../components/motion/MotionPrimitives';
@@ -249,28 +250,36 @@ export default function PlansCreditsPage() {
             </tr>
           </thead>
           <tbody>
-            {transactions.map((txn) => (
-              <tr key={txn.id} className="lwd-table-row border-b last:border-b-0" style={{ borderColor: 'var(--lwd-border)' }}>
-                <td className="py-3 pr-4 font-mono-code font-bold">{txn.id}</td>
-                <td className="py-3 pr-4">{txn.date}</td>
-                <td className="py-3 pr-4 font-medium">{txn.description}</td>
-                <td
-                  className="py-3 pr-4 font-bold font-mono-code"
-                  style={{ color: txn.credits > 0 ? 'var(--lwd-success)' : 'var(--lwd-danger)' }}
-                >
-                  {txn.credits > 0 ? `+${txn.credits}` : txn.credits}
-                </td>
-                <td className="py-3 pr-4">{txn.amount}</td>
-                <td className="py-3">
-                  <span
-                    className="px-2 py-0.5 rounded-full text-[10px] font-bold"
-                    style={{ backgroundColor: 'var(--lwd-success-soft)', color: 'var(--lwd-success)' }}
-                  >
-                    {txn.status}
-                  </span>
+            {transactions.length === 0 ? (
+              <tr>
+                <td colSpan={6} className="py-6 text-center text-xs" style={{ color: 'var(--lwd-text-muted)' }}>
+                  No billing or credit transactions recorded yet. Switch plans or add credits above to log an entry.
                 </td>
               </tr>
-            ))}
+            ) : (
+              transactions.map((txn) => (
+                <tr key={txn.id} className="lwd-table-row border-b last:border-b-0" style={{ borderColor: 'var(--lwd-border)' }}>
+                  <td className="py-3 pr-4 font-mono-code font-bold">{txn.id}</td>
+                  <td className="py-3 pr-4">{txn.date}</td>
+                  <td className="py-3 pr-4 font-medium">{txn.description}</td>
+                  <td
+                    className="py-3 pr-4 font-bold font-mono-code"
+                    style={{ color: txn.credits > 0 ? 'var(--lwd-success)' : 'var(--lwd-danger)' }}
+                  >
+                    {txn.credits > 0 ? `+${txn.credits}` : txn.credits}
+                  </td>
+                  <td className="py-3 pr-4">{txn.amount}</td>
+                  <td className="py-3">
+                    <span
+                      className="px-2 py-0.5 rounded-full text-[10px] font-bold"
+                      style={{ backgroundColor: 'var(--lwd-success-soft)', color: 'var(--lwd-success)' }}
+                    >
+                      {txn.status}
+                    </span>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

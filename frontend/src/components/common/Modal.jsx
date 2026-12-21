@@ -6,11 +6,16 @@ import { modalBackdropVariants, modalPanelVariants } from '../motion/motionToken
 export default function Modal({ open, onClose, title, subtitle, maxWidth = 'max-w-2xl', children, footer }) {
   useEffect(() => {
     if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e) => {
       if (e.key === 'Escape') onClose?.();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [open, onClose]);
 
   return (
@@ -24,14 +29,14 @@ export default function Modal({ open, onClose, title, subtitle, maxWidth = 'max-
           onClick={(e) => {
             if (e.target === e.currentTarget) onClose?.();
           }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overscroll-contain"
         >
           <motion.div
             variants={modalPanelVariants}
             initial="hidden"
             animate="visible"
             exit="exit"
-            className={`w-full ${maxWidth} lwd-card overflow-hidden flex flex-col max-h-[90vh]`}
+            className={`w-full ${maxWidth} lwd-card overflow-hidden flex flex-col max-h-[88vh]`}
             style={{ backgroundColor: 'var(--lwd-surface-elevated)' }}
           >
             <div
@@ -61,7 +66,7 @@ export default function Modal({ open, onClose, title, subtitle, maxWidth = 'max-
               </motion.button>
             </div>
 
-            <div className="p-5 overflow-y-auto flex-1">{children}</div>
+            <div className="p-5 overflow-y-auto flex-1 min-h-0 overscroll-contain">{children}</div>
 
             {footer && (
               <div

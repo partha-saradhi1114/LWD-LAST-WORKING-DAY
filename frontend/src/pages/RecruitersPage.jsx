@@ -20,6 +20,7 @@ import {
   X,
   Sparkles,
   Clock,
+  Pencil,
 } from 'lucide-react';
 import StatSparkCard from '../components/common/StatSparkCard';
 import EmptyState from '../components/common/EmptyState';
@@ -66,6 +67,24 @@ function capitalizeFirst(val) {
   return String(val || '').replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
 }
 
+function validateRecruiterIdentity(rawName, rawEmail) {
+  const name = capitalizeFirst(String(rawName || '').trim());
+  const email = String(rawEmail || '').trim().toLowerCase();
+  if (name.length < 2) {
+    return { error: 'Recruiter name must be at least 2 characters.' };
+  }
+  if (/\d/.test(name)) {
+    return { error: 'Recruiter name cannot contain numbers.' };
+  }
+  if (!/^[A-Z]/.test(name)) {
+    return { error: 'Recruiter name must start with a capital letter.' };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: 'Please enter a valid work email address.' };
+  }
+  return { name, email };
+}
+
 export default function RecruitersPage() {
   const prefersReduced = useReducedMotion();
   const { user, permissions, authReady } = useAuth();
@@ -81,18 +100,19 @@ export default function RecruitersPage() {
   const [createForm, setCreateForm] = useState({
     name: '',
     email: '',
-    department: 'Talent Acquisition',
     password: '',
-    mustChangePassword: true,
   });
   const [showCreatePwd, setShowCreatePwd] = useState(false);
   const [submittingCreate, setSubmittingCreate] = useState(false);
 
   const [resetTarget, setResetTarget] = useState(null);
   const [resetPasswordVal, setResetPasswordVal] = useState('');
-  const [resetMustChange, setResetMustChange] = useState(true);
   const [showResetPwd, setShowResetPwd] = useState(false);
   const [submittingReset, setSubmittingReset] = useState(false);
+
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState({ name: '', email: '' });
+  const [submittingEdit, setSubmittingEdit] = useState(false);
 
   const [credentialsModal, setCredentialsModal] = useState(null);
   const [copiedKey, setCopiedKey] = useState('');
@@ -172,36 +192,21 @@ export default function RecruitersPage() {
     setCreateForm({
       name: '',
       email: '',
-      department: 'Talent Acquisition',
-      password: generateStrongPassword(),
-      mustChangePassword: true,
+      password: '',
     });
-    setShowCreatePwd(true);
+    setShowCreatePwd(false);
     setCreateOpen(true);
   };
 
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
-    const trimmedName = capitalizeFirst(createForm.name.trim());
-    const trimmedEmail = createForm.email.trim().toLowerCase();
+    const validation = validateRecruiterIdentity(createForm.name, createForm.email);
+    if (validation.error) {
+      notify(validation.error, 'error');
+      return;
+    }
+    const { name: trimmedName, email: trimmedEmail } = validation;
     const password = createForm.password;
-
-    if (trimmedName.length < 2) {
-      notify('Recruiter name must be at least 2 characters.', 'error');
-      return;
-    }
-    if (/\d/.test(trimmedName)) {
-      notify('Recruiter name cannot contain numbers.', 'error');
-      return;
-    }
-    if (!/^[A-Z]/.test(trimmedName)) {
-      notify('Recruiter name must start with a capital letter.', 'error');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      notify('Please enter a valid work email address.', 'error');
-      return;
-    }
     if (password.length < 8) {
       notify('Password must be at least 8 characters.', 'error');
       return;
@@ -217,9 +222,8 @@ export default function RecruitersPage() {
       const res = await companyApi.createRecruiter({
         name: trimmedName,
         email: trimmedEmail,
-        department: createForm.department,
         password,
-        mustChangePassword: createForm.mustChangePassword,
+        mustChangePassword: false,
       });
 
       const created = res.data?.recruiter;
@@ -232,7 +236,6 @@ export default function RecruitersPage() {
         name: trimmedName,
         email: trimmedEmail,
         password,
-        mustChangePassword: createForm.mustChangePassword,
       });
       notify(`Recruiter ${trimmedName} created and ready to log in.`);
     } catch (err) {
@@ -268,11 +271,53 @@ export default function RecruitersPage() {
     }
   };
 
+  const openEditModal = (rec) => {
+    setEditTarget(rec);
+    setEditForm({
+      name: rec.name || '',
+      email: rec.email || '',
+    });
+  };
+
+  const handleEditSubmit = async (e) => {
+    e.preventDefault();
+    if (!editTarget) return;
+    const validation = validateRecruiterIdentity(editForm.name, editForm.email);
+    if (validation.error) {
+      notify(validation.error, 'error');
+      return;
+    }
+    const id = editTarget._id || editTarget.id;
+    setSubmittingEdit(true);
+    try {
+      if (!localStorage.getItem('lwd_token')) {
+        notify('Live session required. Please sign in again.', 'error');
+        return;
+      }
+      const res = await companyApi.updateRecruiter(id, {
+        name: validation.name,
+        email: validation.email,
+        department: editTarget.department || 'Talent Acquisition',
+      });
+      const updated = res.data?.recruiter;
+      if (updated) {
+        setRecruiters((prev) =>
+          prev.map((item) => ((item._id || item.id) === id ? updated : item))
+        );
+      }
+      setEditTarget(null);
+      notify(`Updated recruiter ${validation.name}.`);
+    } catch (err) {
+      notify(err.response?.data?.message || 'Failed to update recruiter details.', 'error');
+    } finally {
+      setSubmittingEdit(false);
+    }
+  };
+
   const openResetModal = (rec) => {
     setResetTarget(rec);
-    setResetPasswordVal(generateStrongPassword());
-    setResetMustChange(true);
-    setShowResetPwd(true);
+    setResetPasswordVal('');
+    setShowResetPwd(false);
   };
 
   const handleResetPasswordSubmit = async (e) => {
@@ -293,7 +338,7 @@ export default function RecruitersPage() {
 
       const res = await companyApi.resetRecruiterPassword(id, {
         password: resetPasswordVal,
-        mustChangePassword: resetMustChange,
+        mustChangePassword: false,
       });
       const updated = res.data?.recruiter;
       if (updated) {
@@ -302,11 +347,10 @@ export default function RecruitersPage() {
         );
       }
       setCredentialsModal({
-        title: 'New Temporary Password Issued',
+        title: 'New Password Issued',
         name: resetTarget.name,
         email: resetTarget.email,
         password: resetPasswordVal,
-        mustChangePassword: resetMustChange,
       });
       setResetTarget(null);
       notify(`Updated login password for ${resetTarget.name}.`);
@@ -429,7 +473,7 @@ export default function RecruitersPage() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search your recruiters by name, email, or department..."
+            placeholder="Search your recruiters by name or email..."
             className="w-full pl-9 pr-3 py-2 text-xs lwd-input"
           />
         </div>
@@ -522,22 +566,10 @@ export default function RecruitersPage() {
                       >
                         {rec.status}
                       </span>
-                      {rec.mustChangePassword && (
-                        <span
-                          className="text-[10px] font-bold px-2 py-0.5 rounded-full border"
-                          style={{
-                            backgroundColor: 'var(--lwd-surface-muted)',
-                            borderColor: 'var(--lwd-border)',
-                            color: 'var(--lwd-text-secondary)',
-                          }}
-                        >
-                          Password Change Pending
-                        </span>
-                      )}
                     </div>
 
                     <p className="text-xs truncate" style={{ color: 'var(--lwd-text-secondary)' }}>
-                      {rec.email} • {rec.department || 'Talent Acquisition'}
+                      {rec.email}
                     </p>
                     <p
                       className="text-[11px] flex flex-wrap items-center gap-x-3 gap-y-1"
@@ -584,6 +616,14 @@ export default function RecruitersPage() {
                   </div>
 
                   <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(rec)}
+                      className="px-3 py-1.5 text-xs font-bold lwd-btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      Edit
+                    </button>
                     <button
                       type="button"
                       onClick={() => openResetModal(rec)}
@@ -680,43 +720,15 @@ export default function RecruitersPage() {
 
                 <div>
                   <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
-                    Department
+                    Password (min 8 chars)
                   </label>
-                  <select
-                    value={createForm.department}
-                    onChange={(e) => setCreateForm((prev) => ({ ...prev, department: e.target.value }))}
-                    className="w-full px-3 py-2 lwd-input"
-                  >
-                    {DEPARTMENTS.map((dept) => (
-                      <option key={dept} value={dept}>
-                        {dept}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold" style={{ color: 'var(--lwd-text-secondary)' }}>
-                      Initial Password (min 8 chars)
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setCreateForm((prev) => ({ ...prev, password: generateStrongPassword() }))}
-                      className="text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer hover:underline"
-                      style={{ color: 'var(--lwd-primary)' }}
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      Generate
-                    </button>
-                  </div>
                   <div className="relative">
                     <input
                       type={showCreatePwd ? 'text' : 'password'}
                       required
                       value={createForm.password}
                       onChange={(e) => setCreateForm((prev) => ({ ...prev, password: e.target.value }))}
-                      placeholder="Minimum 8 characters"
+                      placeholder="Enter password (min 8 characters)"
                       className="w-full px-3 pr-10 py-2 lwd-input font-mono-code"
                     />
                     <button
@@ -729,20 +741,6 @@ export default function RecruitersPage() {
                     </button>
                   </div>
                 </div>
-
-                <label className="flex items-center gap-2 cursor-pointer pt-1">
-                  <input
-                    type="checkbox"
-                    checked={createForm.mustChangePassword}
-                    onChange={(e) =>
-                      setCreateForm((prev) => ({ ...prev, mustChangePassword: e.target.checked }))
-                    }
-                    className="rounded"
-                  />
-                  <span style={{ color: 'var(--lwd-text-secondary)' }}>
-                    Require recruiter to set a private password on first login
-                  </span>
-                </label>
 
                 <div className="pt-2 flex items-center justify-end gap-2">
                   <button
@@ -759,6 +757,91 @@ export default function RecruitersPage() {
                   >
                     <UserPlus className="w-3.5 h-3.5" />
                     {submittingCreate ? 'Creating...' : 'Create & Show Credentials'}
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit Recruiter Details Modal */}
+      <AnimatePresence>
+        {editTarget && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/55 backdrop-blur-xs">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              transition={LWD_SPRING_SNAPPY}
+              className="w-full max-w-md lwd-card p-6 space-y-4 shadow-2xl"
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-lg font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+                    Edit Recruiter Details
+                  </h2>
+                  <p className="text-[11px]" style={{ color: 'var(--lwd-text-muted)' }}>
+                    Update name or work email for <strong>{editTarget.name}</strong>.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setEditTarget(null)}
+                  className="p-1.5 rounded-lg hover:bg-black/5 cursor-pointer"
+                  style={{ color: 'var(--lwd-text-muted)' }}
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <form onSubmit={handleEditSubmit} className="space-y-3.5 text-xs">
+                <div>
+                  <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                    Recruiter Full Name
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editForm.name}
+                    onChange={(e) => {
+                      const cleaned = capitalizeFirst(e.target.value.replace(/\d+/g, ''));
+                      setEditForm((prev) => ({ ...prev, name: cleaned }));
+                    }}
+                    placeholder="e.g. Kavya Deshmukh"
+                    className="w-full px-3 py-2 lwd-input"
+                  />
+                </div>
+
+                <div>
+                  <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                    Work Email (Login Username)
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={editForm.email}
+                    onChange={(e) => setEditForm((prev) => ({ ...prev, email: e.target.value }))}
+                    placeholder="e.g. kavya.recruiter@company.com"
+                    className="w-full px-3 py-2 lwd-input"
+                  />
+                </div>
+
+                <div className="pt-2 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEditTarget(null)}
+                    className="px-3.5 py-2 text-xs font-semibold lwd-btn-secondary cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submittingEdit}
+                    className="px-4 py-2 text-xs font-bold lwd-btn-primary inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                    {submittingEdit ? 'Saving...' : 'Save Changes'}
                   </button>
                 </div>
               </form>
@@ -784,7 +867,7 @@ export default function RecruitersPage() {
                     Reset Recruiter Password
                   </h2>
                   <p className="text-[11px]" style={{ color: 'var(--lwd-text-muted)' }}>
-                    Issue a new temporary login password for <strong>{resetTarget.name}</strong>.
+                    Set a new login password for <strong>{resetTarget.name}</strong>.
                   </p>
                 </div>
                 <button
@@ -799,26 +882,16 @@ export default function RecruitersPage() {
 
               <form onSubmit={handleResetPasswordSubmit} className="space-y-3.5 text-xs">
                 <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="font-bold" style={{ color: 'var(--lwd-text-secondary)' }}>
-                      New Temporary Password
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => setResetPasswordVal(generateStrongPassword())}
-                      className="text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer hover:underline"
-                      style={{ color: 'var(--lwd-primary)' }}
-                    >
-                      <RefreshCw className="w-3 h-3" />
-                      Generate
-                    </button>
-                  </div>
+                  <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                    New Password (min 8 chars)
+                  </label>
                   <div className="relative">
                     <input
                       type={showResetPwd ? 'text' : 'password'}
                       required
                       value={resetPasswordVal}
                       onChange={(e) => setResetPasswordVal(e.target.value)}
+                      placeholder="Enter new password"
                       className="w-full px-3 pr-10 py-2 lwd-input font-mono-code"
                     />
                     <button
@@ -831,18 +904,6 @@ export default function RecruitersPage() {
                     </button>
                   </div>
                 </div>
-
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={resetMustChange}
-                    onChange={(e) => setResetMustChange(e.target.checked)}
-                    className="rounded"
-                  />
-                  <span style={{ color: 'var(--lwd-text-secondary)' }}>
-                    Force password change after next login
-                  </span>
-                </label>
 
                 <div className="pt-2 flex items-center justify-end gap-2">
                   <button
@@ -858,7 +919,7 @@ export default function RecruitersPage() {
                     className="px-4 py-2 text-xs font-bold lwd-btn-primary inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
                   >
                     <KeyRound className="w-3.5 h-3.5" />
-                    {submittingReset ? 'Saving...' : 'Set Temporary Password'}
+                    {submittingReset ? 'Saving...' : 'Save Password'}
                   </button>
                 </div>
               </form>
@@ -932,12 +993,6 @@ export default function RecruitersPage() {
                   </button>
                 </div>
               </div>
-
-              {credentialsModal.mustChangePassword && (
-                <p className="text-[11px]" style={{ color: 'var(--lwd-text-muted)' }}>
-                  The recruiter will be prompted to set a private password immediately after logging in.
-                </p>
-              )}
 
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button
