@@ -613,7 +613,7 @@ function RecruiterDashboardView() {
                     <path d="M12 4a8 8 0 0 1 8 8" strokeLinecap="round" />
                     <path d="M19.5 15a8 8 0 0 1-11 4" strokeLinecap="round" stroke="#0EA5E9" />
                   </svg>
-                </span>
+                </motion.span>
                 Candidate LWD Readiness
               </h2>
               <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
