@@ -23,6 +23,7 @@ import {
   Building2,
   X,
   Info,
+  Languages,
 } from 'lucide-react';
 import Modal from '../components/common/Modal';
 import EmptyState from '../components/common/EmptyState';
@@ -44,6 +45,19 @@ const DEPARTMENT_OPTIONS = [
 ];
 
 const PRESET_DEPARTMENT_VALUES = DEPARTMENT_OPTIONS.map((d) => d.value);
+
+const PREFERRED_LANGUAGE_OPTIONS = [
+  'English',
+  'Hindi',
+  'Telugu',
+  'Marathi',
+  'Punjabi',
+  'Kannada',
+  'Tamil',
+  'Malayalam',
+  'Bengali',
+  'Gujarati',
+];
 
 const SUBLOCATIONS_BY_CITY = {
   Hyderabad: [
@@ -213,6 +227,7 @@ const EMPTY_JOB = {
   negotiation: '',
   salaryRange: '',
   skills: [],
+  preferredLanguages: [],
   status: 'Active',
   description: '',
   candidateRequirement: { ...DEFAULT_CANDIDATE_REQUIREMENT },
@@ -232,6 +247,8 @@ export default function JobsPage() {
   const [customNoticePeriod, setCustomNoticePeriod] = useState('');
   const [deptMenuOpen, setDeptMenuOpen] = useState(false);
   const [deptSearch, setDeptSearch] = useState('');
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [langSearch, setLangSearch] = useState('');
   const [locationMenuOpen, setLocationMenuOpen] = useState(false);
   const [skillDraft, setSkillDraft] = useState('');
   const [deptWarning, setDeptWarning] = useState('');
@@ -239,15 +256,19 @@ export default function JobsPage() {
   const [formError, setFormError] = useState('');
   const [titleWarning, setTitleWarning] = useState('');
   const deptDropdownRef = useRef(null);
+  const langDropdownRef = useRef(null);
   const locationBoxRef = useRef(null);
   const locationInputRef = useRef(null);
   const skillInputRef = useRef(null);
 
   useEffect(() => {
-    if (!deptMenuOpen && !locationMenuOpen) return;
+    if (!deptMenuOpen && !langMenuOpen && !locationMenuOpen) return;
     const handleOutside = (e) => {
       if (deptDropdownRef.current && !deptDropdownRef.current.contains(e.target)) {
         setDeptMenuOpen(false);
+      }
+      if (langDropdownRef.current && !langDropdownRef.current.contains(e.target)) {
+        setLangMenuOpen(false);
       }
       if (locationBoxRef.current && !locationBoxRef.current.contains(e.target)) {
         setLocationMenuOpen(false);
@@ -255,7 +276,7 @@ export default function JobsPage() {
     };
     document.addEventListener('mousedown', handleOutside);
     return () => document.removeEventListener('mousedown', handleOutside);
-  }, [deptMenuOpen, locationMenuOpen]);
+  }, [deptMenuOpen, langMenuOpen, locationMenuOpen]);
 
   const filtered = jobs.filter((j) => (statusFilter === 'All' ? true : j.status === statusFilter));
 
@@ -266,12 +287,15 @@ export default function JobsPage() {
     setContactNameWarning({ first: '', last: '' });
     setCustomNoticePeriod('');
     setDeptSearch('');
+    setLangSearch('');
     setSkillDraft('');
     setDeptMenuOpen(false);
+    setLangMenuOpen(false);
     setLocationMenuOpen(false);
     setEditingJob({
       ...EMPTY_JOB,
       skills: [],
+      preferredLanguages: [],
       candidateRequirement: { ...DEFAULT_CANDIDATE_REQUIREMENT },
       aboutCompany: { ...DEFAULT_ABOUT_COMPANY },
     });
@@ -284,8 +308,10 @@ export default function JobsPage() {
     setDeptWarning('');
     setContactNameWarning({ first: '', last: '' });
     setDeptSearch('');
+    setLangSearch('');
     setSkillDraft('');
     setDeptMenuOpen(false);
+    setLangMenuOpen(false);
     setLocationMenuOpen(false);
     const rawDept = String(job.department || 'Engineering').trim();
     const matchedPreset = PRESET_DEPARTMENT_VALUES.find((v) => v.toLowerCase() === rawDept.toLowerCase());
@@ -301,6 +327,12 @@ export default function JobsPage() {
         .split(',')
         .map((s) => s.trim())
         .filter(Boolean);
+    const normalizedLanguages = Array.isArray(job.preferredLanguages)
+      ? job.preferredLanguages
+      : String(job.preferredLanguages || '')
+        .split(',')
+        .map((l) => l.trim())
+        .filter(Boolean);
     const existingReq = job.candidateRequirement || {};
     setEditingJob({
       ...job,
@@ -311,6 +343,7 @@ export default function JobsPage() {
       noticePeriod: isPresetNotice ? normalizedNotice : 'Others',
       negotiation: job.negotiation || 'Negotiable',
       skills: normalizedSkills,
+      preferredLanguages: normalizedLanguages,
       candidateRequirement: {
         ...DEFAULT_CANDIDATE_REQUIREMENT,
         ...existingReq,
@@ -610,6 +643,7 @@ export default function JobsPage() {
       },
       openingsCount: openingsNum,
       skills: parsedSkills,
+      preferredLanguages: Array.isArray(editingJob.preferredLanguages) ? editingJob.preferredLanguages : [],
       aboutCompany: {
         ...(editingJob.aboutCompany || {}),
         contactFirstName: contactFirst,
@@ -777,6 +811,12 @@ export default function JobsPage() {
                     </span>
                   ))}
                 </div>
+                {Array.isArray(job.preferredLanguages) && job.preferredLanguages.length > 0 && (
+                  <p className="text-[11px] mt-2 inline-flex items-center gap-1.5" style={{ color: 'var(--lwd-text-muted)' }}>
+                    <Languages className="w-3.5 h-3.5 shrink-0" />
+                    <span>Languages: {job.preferredLanguages.join(', ')}</span>
+                  </p>
+                )}
               </div>
 
               <div className="pt-3 border-t flex flex-wrap items-center justify-between gap-2" style={{ borderColor: 'var(--lwd-border)' }}>
@@ -1289,6 +1329,176 @@ export default function JobsPage() {
                 style={{ color: 'var(--lwd-text)' }}
               />
             </div>
+          </div>
+
+          {/* Preferred Languages */}
+          <div className="relative" ref={langDropdownRef}>
+            <label className="block font-bold mb-1">Preferred Languages</label>
+            {(() => {
+              const selectedLangs = Array.isArray(editingJob.preferredLanguages)
+                ? editingJob.preferredLanguages
+                : [];
+              const toggleLanguage = (langName) => {
+                const formatted = sanitizePersonName(langName).trim();
+                if (!formatted) return;
+                setEditingJob((prev) => {
+                  const list = Array.isArray(prev.preferredLanguages) ? prev.preferredLanguages : [];
+                  const exists = list.some((l) => l.toLowerCase() === formatted.toLowerCase());
+                  return {
+                    ...prev,
+                    preferredLanguages: exists
+                      ? list.filter((l) => l.toLowerCase() !== formatted.toLowerCase())
+                      : [...list, formatted],
+                  };
+                });
+              };
+              const query = langSearch.trim().toLowerCase();
+              const filteredLangs = PREFERRED_LANGUAGE_OPTIONS.filter(
+                (l) => !query || l.toLowerCase().includes(query)
+              );
+              const customLang = sanitizePersonName(langSearch).trim();
+              const hasExactLang = PREFERRED_LANGUAGE_OPTIONS.some(
+                (l) => l.toLowerCase() === customLang.toLowerCase()
+              );
+
+              return (
+                <>
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => {
+                      setLangSearch('');
+                      setLangMenuOpen((o) => !o);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setLangSearch('');
+                        setLangMenuOpen((o) => !o);
+                      }
+                    }}
+                    className="w-full px-3 py-2 lwd-input flex items-center justify-between gap-2 min-h-[38px] cursor-pointer"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+                      {selectedLangs.length === 0 ? (
+                        <span className="flex items-center gap-2 text-xs" style={{ color: 'var(--lwd-text-muted)' }}>
+                          <Languages className="w-3.5 h-3.5 shrink-0" />
+                          <span>Select Preferred Languages</span>
+                        </span>
+                      ) : (
+                        selectedLangs.map((lang) => (
+                          <span
+                            key={lang}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border"
+                            style={{
+                              backgroundColor: '#eff6ff',
+                              color: '#1d4ed8',
+                              borderColor: '#bfdbfe',
+                            }}
+                          >
+                            <span>{lang}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                toggleLanguage(lang);
+                              }}
+                              className="hover:opacity-75 cursor-pointer"
+                              aria-label={`Remove ${lang}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))
+                      )}
+                    </div>
+                    <ChevronDown className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--lwd-text-muted)' }} />
+                  </div>
+
+                  {langMenuOpen && (
+                    <div
+                      className="absolute left-0 right-0 mt-1.5 z-50 rounded-xl border shadow-xl overflow-hidden"
+                      style={{
+                        backgroundColor: 'var(--lwd-surface-elevated)',
+                        borderColor: 'var(--lwd-border)',
+                      }}
+                    >
+                      <div className="p-2 border-b" style={{ borderColor: 'var(--lwd-border)' }}>
+                        <div className="relative">
+                          <Search
+                            className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                            style={{ color: 'var(--lwd-text-muted)' }}
+                          />
+                          <input
+                            type="text"
+                            autoFocus
+                            value={langSearch}
+                            onChange={(e) => setLangSearch(sanitizePersonName(e.target.value))}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                if (customLang.length >= 2) {
+                                  const match = PREFERRED_LANGUAGE_OPTIONS.find(
+                                    (l) => l.toLowerCase() === customLang.toLowerCase()
+                                  );
+                                  toggleLanguage(match || customLang);
+                                  setLangSearch('');
+                                }
+                              }
+                            }}
+                            placeholder="Search or add language..."
+                            className="w-full pl-8 pr-2.5 py-1.5 text-xs lwd-input"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="py-1 max-h-48 overflow-y-auto">
+                        {filteredLangs.map((lang) => {
+                          const checked = selectedLangs.some(
+                            (l) => l.toLowerCase() === lang.toLowerCase()
+                          );
+                          return (
+                            <button
+                              key={lang}
+                              type="button"
+                              onClick={() => toggleLanguage(lang)}
+                              className="w-full px-3 py-2 text-xs flex items-center justify-between gap-2 text-left hover:bg-black/5 cursor-pointer"
+                              style={{ color: 'var(--lwd-text)' }}
+                            >
+                              <span>{lang}</span>
+                              {checked && <Check className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--lwd-primary)' }} />}
+                            </button>
+                          );
+                        })}
+
+                        {customLang.length >= 2 && !hasExactLang && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              toggleLanguage(customLang);
+                              setLangSearch('');
+                            }}
+                            className="w-full px-3 py-2 text-xs flex items-center justify-between gap-2 text-left cursor-pointer border-t"
+                            style={{
+                              borderColor: 'var(--lwd-border)',
+                              color: 'var(--lwd-primary)',
+                              backgroundColor: 'var(--lwd-surface)',
+                            }}
+                          >
+                            <span className="flex items-center gap-1.5 font-bold">
+                              <Plus className="w-3.5 h-3.5" />
+                              Add &quot;{customLang}&quot;
+                            </span>
+                            <span className="text-[10px] opacity-75">Enter</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           {/* Candidate Requirements Section */}

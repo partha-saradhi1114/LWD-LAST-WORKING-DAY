@@ -5,14 +5,11 @@ import Sidebar from './Sidebar';
 import Navbar from './Navbar';
 import ToastBanner from '../common/ToastBanner';
 import { MotionPage } from '../motion/MotionPrimitives';
-import { useWorkspace } from '../../context/WorkspaceContext';
-import { PREVIEW_BANNER_NOTICE } from '../../data/previewData';
 
 export default function MainLayout() {
   const [collapsed, setCollapsed] = useState(false);
   const [openMobile, setOpenMobile] = useState(false);
   const location = useLocation();
-  const { job360Config, backendConnected } = useWorkspace();
 
   return (
     <div className="min-h-screen flex" style={{ backgroundColor: 'var(--lwd-bg)' }}>
@@ -34,11 +31,6 @@ export default function MainLayout() {
               <Outlet />
             </MotionPage>
           </AnimatePresence>
-          <p className="mt-6 text-[11px] text-center opacity-75" style={{ color: 'var(--lwd-text-muted)' }}>
-            {backendConnected
-              ? `Connected to MongoDB (lwd_database) • ${job360Config.connected ? 'Job360 Live API' : 'Job360 Sandbox Mode'}`
-              : PREVIEW_BANNER_NOTICE}
-          </p>
         </main>
       </div>
 

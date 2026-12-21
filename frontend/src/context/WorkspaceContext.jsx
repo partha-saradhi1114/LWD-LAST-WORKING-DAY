@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import {
   PREVIEW_APPLICATIONS,
   PREVIEW_CANDIDATES,
@@ -147,6 +147,7 @@ export function WorkspaceProvider({ children }) {
   ]);
 
   const [toast, setToast] = useState(null);
+  const unlockingIdsRef = useRef(new Set());
 
   const notify = useCallback((message, type = 'success') => {
     setToast({ id: Date.now(), message, type });
@@ -281,7 +282,13 @@ export function WorkspaceProvider({ children }) {
     shortlists.some((s) => s.candidateId === candidateId);
 
   const isContactUnlocked = (candidateId) =>
-    contacts.some((c) => c.candidateId === candidateId);
+    contacts.some((c) => String(c.candidateId) === String(candidateId)) ||
+    (backendConnected &&
+      candidates.some(
+        (c) =>
+          String(c.id) === String(candidateId) &&
+          (Boolean(c.unlockedEmail) || Boolean(c.unlockedPhone))
+      ));
 
   const toggleShortlist = async (candidateId, folderId = shortlistFolders[0]?.id || '', note = '') => {
     if (!permissions.manageShortlists) {
@@ -372,45 +379,64 @@ export function WorkspaceProvider({ children }) {
       notify('Permission denied: Your role cannot unlock candidate contact details.', 'error');
       return { ok: false, reason: 'forbidden' };
     }
-    const candidate = candidates.find((c) => c.id === candidateId);
+    const candidate = candidates.find((c) => String(c.id) === String(candidateId));
     if (!candidate) return { ok: false, reason: 'not_found' };
     if (!candidate.consent?.allowContactUnlock) {
       notify('Candidate consent settings restrict direct contact unlocking.', 'error');
       return { ok: false, reason: 'consent_denied' };
     }
 
+    const lockKey = String(candidateId);
+    if (unlockingIdsRef.current.has(lockKey)) {
+      return { ok: false, reason: 'in_progress' };
+    }
+
+    if (isContactUnlocked(candidateId)) {
+      const existingContact = contacts.find((c) => String(c.candidateId) === lockKey);
+      notify(`${candidate.name}'s contact is already unlocked. No extra credit charged.`, 'info');
+      return { ok: true, alreadyUnlocked: true, contact: existingContact };
+    }
+
     if (backendConnected) {
+      unlockingIdsRef.current.add(lockKey);
       try {
         const res = await candidateApi.unlockContact(candidateId);
         const { alreadyUnlocked, creditsRemaining, contact, unlockedEmail, unlockedPhone } = res.data;
         setCandidates((prev) =>
-          prev.map((c) => (c.id === candidateId ? { ...c, unlockedEmail, unlockedPhone } : c))
+          prev.map((c) =>
+            String(c.id) === lockKey ? { ...c, unlockedEmail, unlockedPhone } : c
+          )
         );
         if (creditsRemaining !== undefined) setCredits(creditsRemaining);
 
         const normContact = normalizeContact(contact);
         setContacts((prev) =>
-          prev.some((c) => c.candidateId === candidateId) ? prev : [normContact, ...prev]
+          prev.some((c) => String(c.candidateId) === lockKey) ? prev : [normContact, ...prev]
         );
 
-        // Refresh transaction ledger
+        // Refresh transaction ledger & exact balance
         plansApi.overview().then((p) => {
+          if (p.data?.subscription?.creditsBalance !== undefined) {
+            setCredits(p.data.subscription.creditsBalance);
+          }
           if (p.data?.transactions) setTransactions(p.data.transactions.map(normalizeTransaction));
         }).catch(() => {});
 
         if (alreadyUnlocked) {
           notify(`${candidate.name}'s contact is already unlocked. No extra credit charged.`, 'info');
         } else {
-          notify(`Contact unlocked for ${candidate.name}. 1 credit deducted in MongoDB.`);
+          notify(`Contact unlocked for ${candidate.name}. 1 credit deducted.`);
         }
         return { ok: true, alreadyUnlocked, contact: normContact };
       } catch (err) {
         notify(err.response?.data?.message || 'Failed to unlock contact.', 'error');
         return { ok: false, reason: 'api_error' };
+      } finally {
+        unlockingIdsRef.current.delete(lockKey);
       }
     }
 
-    const existing = contacts.find((c) => c.candidateId === candidateId);
+    const existing = contacts.find((c) => String(c.candidateId) === lockKey);
     if (existing) {
       notify(`${candidate.name}'s contact is already unlocked. No extra credit charged.`, 'info');
       return { ok: true, alreadyUnlocked: true, contact: existing };
@@ -430,7 +456,7 @@ export function WorkspaceProvider({ children }) {
       followUpStatus: 'Unlocked — Pending Outreach',
       lastNote: `Contact unlocked via Job360 reference ${candidate.job360CandidateId}.`,
     };
-    setCredits((c) => c - 1);
+    setCredits((c) => Math.max(0, c - 1));
     setContacts((prev) => [newRecord, ...prev]);
     notify(`Contact unlocked for ${candidate.name}. 1 credit deducted.`);
     return { ok: true, alreadyUnlocked: false, contact: newRecord };

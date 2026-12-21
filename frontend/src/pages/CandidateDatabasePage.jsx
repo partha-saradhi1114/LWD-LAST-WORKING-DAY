@@ -15,6 +15,7 @@ import {
   Star,
   BookmarkCheck,
   Briefcase,
+  Download,
 } from 'lucide-react';
 import Pagination from '../components/common/Pagination';
 import EmptyState from '../components/common/EmptyState';
@@ -57,25 +58,66 @@ const INITIAL_FILTERS = {
 const capitalizeFirstLetter = (val) =>
   String(val || '').replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
 
+const sanitizeHeroSearch = (raw) =>
+  capitalizeFirstLetter(
+    String(raw || '')
+      .replace(/[^A-Za-z0-9 &/,]/g, '')
+      .replace(/^[\s&/,]+/, '')
+  );
+
+const extractCityName = (raw) =>
+  String(raw || '')
+    .split(',')[0]
+    .trim()
+    .toLowerCase();
+
+const isCandidateInCity = (cand, city) => {
+  if (!city) return true;
+  const candCity = extractCityName(cand.location);
+  if (!candCity) return false;
+  return candCity === city || candCity.includes(city) || city.includes(candCity);
+};
+
+const getCandidateDistanceKm = (cand, city) => {
+  if (
+    cand.locationDistanceKm !== null &&
+    cand.locationDistanceKm !== undefined &&
+    Number.isFinite(Number(cand.locationDistanceKm))
+  ) {
+    return Number(cand.locationDistanceKm);
+  }
+  if (!isCandidateInCity(cand, city)) return 250;
+  const key = String(cand.job360CandidateId || cand.name || cand.id || '');
+  let hash = 0;
+  for (let i = 0; i < key.length; i += 1) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return (hash % 17) + 2;
+};
+
 export default function CandidateDatabasePage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const {
+    company,
     candidates,
     shortlists,
     applications,
+    contacts,
     isCandidateShortlisted,
     isContactUnlocked,
     toggleShortlist,
     recordProfileView,
+    notify,
   } = useWorkspace();
 
   const [filters, setFilters] = useState(() => ({
     ...INITIAL_FILTERS,
-    query: capitalizeFirstLetter(searchParams.get('q') || ''),
+    query: sanitizeHeroSearch(searchParams.get('q') || ''),
     location: searchParams.get('loc') || '',
   }));
-  const [searchDraft, setSearchDraft] = useState(() => capitalizeFirstLetter(searchParams.get('q') || ''));
+  const [searchDraft, setSearchDraft] = useState(() => sanitizeHeroSearch(searchParams.get('q') || ''));
+  const [searchWarning, setSearchWarning] = useState('');
   const [locationDraft, setLocationDraft] = useState(() => searchParams.get('loc') || '');
   const resultsRef = useRef(null);
   const hasAnimatedMount = useRef(false);
@@ -96,7 +138,7 @@ export default function CandidateDatabasePage() {
     const q = searchParams.get('q');
     const loc = searchParams.get('loc');
     if (q !== null || loc !== null) {
-      const formatted = q !== null ? capitalizeFirstLetter(q) : '';
+      const formatted = q !== null ? sanitizeHeroSearch(q) : '';
       if (q !== null) setSearchDraft(formatted);
       if (loc !== null) setLocationDraft(loc);
       setFilters((p) => ({
@@ -112,15 +154,21 @@ export default function CandidateDatabasePage() {
     setLocationDraft(filters.location);
   }, [filters.location]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [filters, activeTab]);
+
   const counts = useMemo(() => {
     return {
       all: candidates.length,
+      unlocked: candidates.filter((c) => isContactUnlocked(c.id)).length,
+      locked: candidates.filter((c) => !isContactUnlocked(c.id)).length,
       active: candidates.filter((c) => c.lastActiveMinutes <= 360).length,
       shortlisted: candidates.filter((c) => isCandidateShortlisted(c.id)).length,
       updated: candidates.filter((c) => c.lastUpdatedDays <= 2).length,
       available: candidates.filter((c) => c.noticePeriodDays <= 15).length,
     };
-  }, [candidates, shortlists]);
+  }, [candidates, shortlists, contacts]);
 
   // Count up stat numbers once on page load
   useEffect(() => {
@@ -174,6 +222,8 @@ export default function CandidateDatabasePage() {
     let list = candidates.filter((c) => c.consent?.discoverableInLwd !== false);
 
     // Tab filtering
+    if (activeTab === 'unlocked') list = list.filter((c) => isContactUnlocked(c.id));
+    if (activeTab === 'locked') list = list.filter((c) => !isContactUnlocked(c.id));
     if (activeTab === 'active') list = list.filter((c) => c.lastActiveMinutes <= 360);
     if (activeTab === 'shortlisted') list = list.filter((c) => isCandidateShortlisted(c.id));
     if (activeTab === 'updated') list = list.filter((c) => c.lastUpdatedDays <= 2);
@@ -229,12 +279,20 @@ export default function CandidateDatabasePage() {
     }
 
     if (filters.locationDistance) {
-      const kmMatch = filters.locationDistance.match(/^(\d+)\s*KM/i);
-      if (kmMatch) {
-        const maxKm = Number(kmMatch[1]);
-        list = list.filter(
-          (c) => c.locationDistanceKm === null || c.locationDistanceKm === undefined || c.locationDistanceKm <= maxKm
-        );
+      const companyCity = extractCityName(company?.location) || 'hyderabad';
+      const activeCity = extractCityName(filters.location) || companyCity;
+      const distVal = filters.locationDistance.trim().toLowerCase();
+
+      if (distVal === 'anywhere in the city') {
+        list = list.filter((c) => isCandidateInCity(c, activeCity));
+      } else if (distVal === 'outside city') {
+        list = list.filter((c) => !isCandidateInCity(c, companyCity));
+      } else {
+        const kmMatch = filters.locationDistance.match(/^(\d+)\s*KM/i);
+        if (kmMatch) {
+          const maxKm = Number(kmMatch[1]);
+          list = list.filter((c) => getCandidateDistanceKm(c, activeCity) <= maxKm);
+        }
       }
     }
 
@@ -343,23 +401,34 @@ export default function CandidateDatabasePage() {
     if (sortBy === 'salary') sorted.sort((a, b) => a.expectedSalaryLpa - b.expectedSalaryLpa);
 
     return sorted;
-  }, [candidates, activeTab, filters, sortBy, shortlists, applications]);
+  }, [candidates, company?.location, activeTab, filters, sortBy, shortlists, applications, contacts]);
 
   const totalPages = Math.max(1, Math.ceil(filteredCandidates.length / pageSize));
   const paginatedCandidates = filteredCandidates.slice((page - 1) * pageSize, page * pageSize);
 
   const handleReset = () => {
     setSearchDraft('');
+    setSearchWarning('');
     setLocationDraft('');
     setFilters(INITIAL_FILTERS);
     setActiveTab('all');
     setPage(1);
   };
 
+  const handleHeroSearchChange = (raw) => {
+    const hadDisallowed = /[^A-Za-z0-9 &/,]/.test(raw);
+    const cleaned = sanitizeHeroSearch(raw);
+    setSearchDraft(cleaned);
+    setSearchWarning(
+      hadDisallowed ? 'Special characters are not allowed except &, /, and comma (,).' : ''
+    );
+  };
+
   const handleHeroSearch = (e) => {
     e.preventDefault();
-    const formattedQuery = capitalizeFirstLetter(searchDraft.trim());
+    const formattedQuery = sanitizeHeroSearch(searchDraft.trim());
     setSearchDraft(formattedQuery);
+    setSearchWarning('');
     setFilters((p) => ({
       ...p,
       query: formattedQuery,
@@ -382,28 +451,117 @@ export default function CandidateDatabasePage() {
     }
   };
 
+  const handleDownloadCandidates = () => {
+    if (filteredCandidates.length === 0) {
+      notify('No candidates to download for the current filters.', 'info');
+      return;
+    }
+
+    const csvEscape = (val) => {
+      const str = String(val ?? '').replace(/\r?\n/g, ' ');
+      return `"${str.replace(/"/g, '""')}"`;
+    };
+
+    const headers = [
+      'Job360 ID',
+      'Name',
+      'Designation',
+      'Current Company',
+      'Department',
+      'Experience (Years)',
+      'Location',
+      'Preferred Locations',
+      'Work Mode',
+      'Employment Type',
+      'Availability / Notice Period',
+      'LWD Date',
+      'Expected Salary',
+      'Skills',
+      'Preferred Languages',
+      'Match Score (%)',
+      'Verified',
+      'Shortlisted',
+      'Contact Status',
+      'Email',
+      'Phone',
+      'Last Active',
+    ];
+
+    const rows = filteredCandidates.map((cand) => {
+      const unlocked = isContactUnlocked(cand.id);
+      const shortlisted = isCandidateShortlisted(cand.id);
+      const email = unlocked
+        ? cand.unlockedEmail || 'Unlocked'
+        : cand.maskedEmail || 'Locked';
+      const phone = unlocked
+        ? cand.unlockedPhone || 'Unlocked'
+        : cand.maskedPhone || 'Locked';
+
+      return [
+        cand.job360CandidateId || '',
+        cand.name || '',
+        cand.designation || '',
+        cand.currentCompany || '',
+        cand.department || '',
+        cand.experienceYears ?? '',
+        cand.location || '',
+        (cand.preferredLocations || []).join('; '),
+        cand.workMode || '',
+        cand.employmentType || '',
+        cand.availability || '',
+        cand.lwdDate || '',
+        cand.salaryDisplay || (cand.expectedSalaryLpa ? `${cand.expectedSalaryLpa} LPA` : ''),
+        (cand.skills || []).join('; '),
+        (cand.languages || []).join('; '),
+        cand.matchScore ?? '',
+        cand.verified ? 'Yes' : 'No',
+        shortlisted ? 'Yes' : 'No',
+        unlocked ? 'Unlocked' : 'Locked',
+        email,
+        phone,
+        cand.lastActive || '',
+      ]
+        .map(csvEscape)
+        .join(',');
+    });
+
+    const csvContent = '\uFEFF' + [headers.map(csvEscape).join(','), ...rows].join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const today = new Date().toISOString().slice(0, 10);
+    link.href = url;
+    link.download = `lwd-candidates-${activeTab}-${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    notify(`Downloaded ${filteredCandidates.length} candidate${filteredCandidates.length === 1 ? '' : 's'} as CSV.`);
+  };
+
   return (
     <div className="space-y-5">
       {/* Hero Banner with Unified Floating Search Bar */}
-      <section className="lwd-hero-banner p-6 lg:p-8">
+      <section className="lwd-hero-banner p-4 sm:px-6 sm:py-5">
         <div className="relative z-10 max-w-3xl">
           <div
-            className="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-bold mb-3"
+            className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold mb-2"
             style={{
               backgroundColor: 'rgba(255, 255, 255, 0.1)',
               borderColor: 'rgba(255, 255, 255, 0.2)',
               color: '#e6f9f7',
             }}
           >
-            <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--aqua)' }} />
+            <Sparkles className="w-3 h-3" style={{ color: 'var(--aqua)' }} />
             Smart LWD Hiring Made Easy
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-semibold font-display tracking-tight leading-tight text-white">
+          <h1 className="text-xl sm:text-2xl font-semibold font-display tracking-tight leading-snug text-white">
             Hire people who can{' '}
             <span style={{ color: 'var(--aqua)' }}>start now</span>
           </h1>
-          <p className="text-xs sm:text-sm mt-2 max-w-xl" style={{ color: 'rgba(230, 234, 252, 0.84)' }}>
+          <p className="text-xs mt-1 max-w-2xl" style={{ color: 'rgba(230, 234, 252, 0.84)' }}>
             Explore qualified, consented candidates with verified Last Working Day dates synchronized from Job360
           </p>
         </div>
@@ -411,15 +569,15 @@ export default function CandidateDatabasePage() {
         {/* Floating White Search Bar */}
         <form
           onSubmit={handleHeroSearch}
-          className="relative z-10 mt-6 p-2 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center gap-2 shadow-2xl"
+          className="relative z-10 mt-3.5 p-1.5 rounded-xl flex flex-col md:flex-row items-stretch md:items-center gap-1.5 shadow-xl"
           style={{ backgroundColor: '#ffffff', color: '#12142b' }}
         >
-          <div className="flex items-center gap-2.5 flex-1 px-3 py-1.5">
+          <div className="flex items-center gap-2 flex-1 px-2.5 py-1">
             <Search className="w-4 h-4 shrink-0 text-[#6a6e8a]" />
             <input
               type="text"
               value={searchDraft}
-              onChange={(e) => setSearchDraft(capitalizeFirstLetter(e.target.value))}
+              onChange={(e) => handleHeroSearchChange(e.target.value)}
               placeholder="Search by name, skills, designation, company, or Job360 ID (e.g. React, Ananya, Hyderabad)"
               className="w-full text-xs sm:text-sm bg-transparent focus:outline-none text-[#12142b] placeholder:text-[#6a6e8a]"
             />
@@ -428,6 +586,7 @@ export default function CandidateDatabasePage() {
                 type="button"
                 onClick={() => {
                   setSearchDraft('');
+                  setSearchWarning('');
                   setFilters((p) => ({ ...p, query: '' }));
                   setPage(1);
                 }}
@@ -439,9 +598,9 @@ export default function CandidateDatabasePage() {
             )}
           </div>
 
-          <div className="hidden md:block h-7 w-px bg-[#e4e6ef]" />
+          <div className="hidden md:block h-6 w-px bg-[#e4e6ef]" />
 
-          <div className="flex items-center gap-2 px-3 py-1.5 md:w-52">
+          <div className="flex items-center gap-2 px-2.5 py-1 md:w-48">
             <MapPin className="w-4 h-4 shrink-0 text-[#4b4ff0]" />
             <select
               value={locationDraft}
@@ -460,11 +619,16 @@ export default function CandidateDatabasePage() {
 
           <button
             type="submit"
-            className="px-6 py-2.5 text-xs sm:text-sm font-bold lwd-btn-gradient flex items-center justify-center gap-2 cursor-pointer"
+            className="px-5 py-2 text-xs font-bold lwd-btn-gradient flex items-center justify-center gap-1.5 cursor-pointer"
           >
-            Search <ArrowRight className="w-4 h-4" />
+            Search <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </form>
+        {searchWarning && (
+          <p className="relative z-10 mt-2 text-[11px] font-semibold" style={{ color: '#fecaca' }}>
+            {searchWarning}
+          </p>
+        )}
       </section>
 
       {/* 4 KPI Sparkline Cards */}
@@ -552,6 +716,8 @@ export default function CandidateDatabasePage() {
             <div className="flex flex-wrap items-center gap-1.5">
               {[
                 { id: 'all', label: `All (${counts.all})` },
+                { id: 'unlocked', label: `Unlocked (${counts.unlocked})` },
+                { id: 'locked', label: `Locked (${counts.locked})` },
                 { id: 'active', label: `Recently Active (${counts.active})` },
                 { id: 'shortlisted', label: `Shortlisted (${counts.shortlisted})` },
                 { id: 'updated', label: `Updated (${counts.updated})` },
@@ -633,6 +799,17 @@ export default function CandidateDatabasePage() {
                   <LayoutGrid className="w-4 h-4" />
                 </button>
               </div>
+
+              <button
+                type="button"
+                disabled={filteredCandidates.length === 0}
+                onClick={handleDownloadCandidates}
+                title={`Download ${filteredCandidates.length} candidate(s) as CSV`}
+                className="px-3 py-1.5 text-xs font-bold lwd-btn-secondary inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Download className="w-3.5 h-3.5" style={{ color: 'var(--lwd-primary)' }} />
+                Download
+              </button>
             </div>
           </div>
 

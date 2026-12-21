@@ -13,10 +13,7 @@ import {
   Clock,
   CheckCircle2,
   TrendingUp,
-  Search,
-  MapPin,
   ArrowRight,
-  X,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -69,24 +66,10 @@ function Bar3DShape({ x = 0, y = 0, width = 0, height = 0, frontColor, topColor,
 
 function RecruiterDashboardView() {
   const navigate = useNavigate();
-  const { isRecruiter } = useAuth();
+  const { user, isRecruiter } = useAuth();
   const prefersReduced = useReducedMotion();
-  const [searchDraft, setSearchDraft] = useState('');
-  const [locationDraft, setLocationDraft] = useState('');
   const [activeFunnelSeries, setActiveFunnelSeries] = useState(null);
   const [hoveredSlice, setHoveredSlice] = useState(null);
-
-  const handleHeroSearch = (e) => {
-    e.preventDefault();
-    const formattedQuery = searchDraft
-      .trim()
-      .replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
-    const params = new URLSearchParams();
-    if (formattedQuery) params.set('q', formattedQuery);
-    if (locationDraft) params.set('loc', locationDraft);
-    const qs = params.toString();
-    navigate(qs ? `/candidates?${qs}` : '/candidates');
-  };
   const {
     candidates,
     jobs,
@@ -253,85 +236,75 @@ function RecruiterDashboardView() {
 
   return (
     <div className="space-y-6">
-      {/* Hero Banner with Unified Floating Search Bar */}
-      <section className="lwd-hero-banner p-6 lg:p-8">
-        <div className="relative z-10 max-w-3xl">
-          <div
-            className="inline-flex items-center gap-2 px-3 py-1 rounded-full border text-[11px] font-bold mb-3"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.1)',
-              borderColor: 'rgba(255, 255, 255, 0.2)',
-              color: '#e6f9f7',
-            }}
-          >
-            <Sparkles className="w-3.5 h-3.5" style={{ color: 'var(--aqua)' }} />
-            Smart LWD Hiring Made Easy
-          </div>
-
-          <h1 className="text-2xl sm:text-4xl font-semibold font-display tracking-tight leading-tight text-white">
-            Hire people who can{' '}
-            <span style={{ color: 'var(--aqua)' }}>start now</span>
-          </h1>
-          <p className="text-xs sm:text-sm mt-2 max-w-xl" style={{ color: 'rgba(230, 234, 252, 0.84)' }}>
-            Explore qualified, consented candidates with verified Last Working Day dates synchronized from Job360
-          </p>
-        </div>
-
-        {/* Floating White Search Bar */}
-        <form
-          onSubmit={handleHeroSearch}
-          className="relative z-10 mt-6 p-2 rounded-2xl flex flex-col md:flex-row items-stretch md:items-center gap-2 shadow-2xl"
-          style={{ backgroundColor: '#ffffff', color: '#12142b' }}
-        >
-          <div className="flex items-center gap-2.5 flex-1 px-3 py-1.5">
-            <Search className="w-4 h-4 shrink-0 text-[#6a6e8a]" />
-            <input
-              type="text"
-              value={searchDraft}
-              onChange={(e) =>
-                setSearchDraft(e.target.value.replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase()))
-              }
-              placeholder="Search by name, skills, designation, company, or Job360 ID (e.g. React, Ananya, Hyderabad)"
-              className="w-full text-xs sm:text-sm bg-transparent focus:outline-none text-[#12142b] placeholder:text-[#6a6e8a]"
-            />
-            {searchDraft && (
-              <button
-                type="button"
-                onClick={() => setSearchDraft('')}
-                className="p-1 rounded-full hover:opacity-75 cursor-pointer text-[#6a6e8a]"
-                aria-label="Clear search query"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-
-          <div className="hidden md:block h-7 w-px bg-[#e4e6ef]" />
-
-          <div className="flex items-center gap-2 px-3 py-1.5 md:w-52">
-            <MapPin className="w-4 h-4 shrink-0 text-[#4b4ff0]" />
-            <select
-              value={locationDraft}
-              onChange={(e) => setLocationDraft(e.target.value)}
-              className="w-full text-xs sm:text-sm bg-transparent focus:outline-none font-semibold text-[#12142b]"
+      {/* Recruiter Dashboard Overview Header */}
+      <section className="lwd-hero-banner p-4 sm:px-6 sm:py-5">
+        <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="max-w-2xl">
+            <div
+              className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-bold mb-2"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                borderColor: 'rgba(255, 255, 255, 0.2)',
+                color: '#e6f9f7',
+              }}
             >
-              <option value="">All Locations</option>
-              <option value="Hyderabad">Hyderabad</option>
-              <option value="Bengaluru">Bengaluru</option>
-              <option value="Pune">Pune</option>
-              <option value="Chennai">Chennai</option>
-              <option value="Delhi NCR">Delhi NCR</option>
-              <option value="Remote">Remote</option>
-            </select>
+              <Sparkles className="w-3 h-3" style={{ color: 'var(--aqua)' }} />
+              Recruiter Command Center
+            </div>
+
+            <h1 className="text-xl sm:text-2xl lg:text-3xl font-semibold font-display tracking-tight leading-snug text-white">
+              Welcome back,{' '}
+              <span style={{ color: 'var(--aqua)' }}>{user?.name || 'Recruiter'}</span>
+            </h1>
+            <p className="text-xs mt-1 max-w-xl" style={{ color: 'rgba(230, 234, 252, 0.84)' }}>
+              {activeJobsCount} active openings • {shortlists.length} shortlisted candidates • {applications.length} tracked applications
+            </p>
           </div>
 
-          <button
-            type="submit"
-            className="px-6 py-2.5 text-xs sm:text-sm font-bold lwd-btn-gradient flex items-center justify-center gap-2 cursor-pointer"
-          >
-            Search <ArrowRight className="w-4 h-4" />
-          </button>
-        </form>
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <motion.button
+              type="button"
+              whileHover={prefersReduced ? undefined : { y: -1 }}
+              whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+              onClick={() => navigate('/candidates')}
+              className="px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer border"
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.12)',
+                borderColor: 'rgba(255,255,255,0.24)',
+                color: '#ffffff',
+              }}
+            >
+              <Users className="w-3.5 h-3.5" />
+              Browse Candidates
+            </motion.button>
+            <motion.button
+              type="button"
+              whileHover={prefersReduced ? undefined : { y: -1 }}
+              whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+              onClick={() => navigate('/applications')}
+              className="px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer border"
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.12)',
+                borderColor: 'rgba(255,255,255,0.24)',
+                color: '#ffffff',
+              }}
+            >
+              <Send className="w-3.5 h-3.5" />
+              Applications
+            </motion.button>
+            <motion.button
+              type="button"
+              whileHover={prefersReduced ? undefined : { y: -1 }}
+              whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+              onClick={() => navigate('/jobs')}
+              className="px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer lwd-btn-gradient"
+            >
+              <Briefcase className="w-3.5 h-3.5" />
+              Job Postings
+              <ArrowRight className="w-3.5 h-3.5" />
+            </motion.button>
+          </div>
+        </div>
       </section>
 
       {/* Primary KPI Row */}
@@ -595,31 +568,26 @@ function RecruiterDashboardView() {
         {/* Notice / LWD Availability Breakdown (3D Donut) */}
         <MotionSection delay={0.14} className="lwd-card-3d p-5 flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold font-display flex items-center gap-2" style={{ color: 'var(--lwd-text)' }}>
-                <motion.span
-                  animate={prefersReduced ? undefined : { rotate: [0, 8, -4, 0] }}
-                  transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
-                  className="w-7 h-7 rounded-xl inline-flex items-center justify-center border lwd-icon-3d"
-                  style={{
-                    backgroundColor: 'var(--lwd-accent-soft)',
-                    borderColor: 'var(--lwd-border)',
-                    color: 'var(--lwd-primary)',
-                  }}
-                  title="Readiness Donut Chart"
-                >
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
-                    <circle cx="12" cy="12" r="8" strokeOpacity="0.28" />
-                    <path d="M12 4a8 8 0 0 1 8 8" strokeLinecap="round" />
-                    <path d="M19.5 15a8 8 0 0 1-11 4" strokeLinecap="round" stroke="#0EA5E9" />
-                  </svg>
-                </motion.span>
-                Candidate LWD Readiness
-              </h2>
-              <p className="text-xs mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
-                3D notice period distribution across synced Job360 pool
-              </p>
-            </div>
+            <h2 className="text-base font-bold font-display flex items-center gap-2" style={{ color: 'var(--lwd-text)' }}>
+              <motion.span
+                animate={prefersReduced ? undefined : { rotate: [0, 8, -4, 0] }}
+                transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
+                className="w-7 h-7 rounded-xl inline-flex items-center justify-center border lwd-icon-3d"
+                style={{
+                  backgroundColor: 'var(--lwd-accent-soft)',
+                  borderColor: 'var(--lwd-border)',
+                  color: 'var(--lwd-primary)',
+                }}
+                title="Readiness Donut Chart"
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2">
+                  <circle cx="12" cy="12" r="8" strokeOpacity="0.28" />
+                  <path d="M12 4a8 8 0 0 1 8 8" strokeLinecap="round" />
+                  <path d="M19.5 15a8 8 0 0 1-11 4" strokeLinecap="round" stroke="#0EA5E9" />
+                </svg>
+              </motion.span>
+              Candidate LWD Readiness
+            </h2>
             <p className="text-xs mt-1" style={{ color: 'var(--lwd-text-muted)' }}>
               Notice period distribution across synced Job360 pool
             </p>

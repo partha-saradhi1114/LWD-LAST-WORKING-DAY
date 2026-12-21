@@ -21,9 +21,16 @@ import {
   Sparkles,
   Clock,
   Pencil,
+  BarChart3,
+  ChevronRight,
+  ChevronDown,
+  MapPin,
+  Mail,
+  Phone,
 } from 'lucide-react';
 import StatSparkCard from '../components/common/StatSparkCard';
 import EmptyState from '../components/common/EmptyState';
+import Modal from '../components/common/Modal';
 import { MotionSection } from '../components/motion/MotionPrimitives';
 import { LWD_SPRING_SNAPPY } from '../components/motion/motionTokens';
 import { useAuth } from '../context/AuthContext';
@@ -67,17 +74,40 @@ function capitalizeFirst(val) {
   return String(val || '').replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
 }
 
-function validateRecruiterIdentity(rawName, rawEmail) {
-  const name = capitalizeFirst(String(rawName || '').trim());
+function sanitizePersonName(raw) {
+  return String(raw || '')
+    .replace(/[^A-Za-z ]/g, '')
+    .replace(/^\s+/, '')
+    .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
+}
+
+function splitFullName(fullName) {
+  const parts = sanitizePersonName(fullName).trim().split(/\s+/).filter(Boolean);
+  return {
+    firstName: parts[0] ? sanitizePersonName(parts[0]) : '',
+    lastName: parts.length > 1 ? sanitizePersonName(parts.slice(1).join(' ')) : '',
+  };
+}
+
+function validateRecruiterIdentity(rawFirst, rawLast, rawEmail) {
+  const firstName = capitalizeFirst(String(rawFirst || '').trim());
+  const lastName = capitalizeFirst(String(rawLast || '').trim());
   const email = String(rawEmail || '').trim().toLowerCase();
+  if (!firstName) {
+    return { error: 'First Name is required.' };
+  }
+  if (!/^[A-Z][A-Za-z ]*$/.test(firstName)) {
+    return { error: 'First Name must start with a capital letter and cannot contain numbers or special characters.' };
+  }
+  if (!lastName) {
+    return { error: 'Last Name is required.' };
+  }
+  if (!/^[A-Z][A-Za-z ]*$/.test(lastName)) {
+    return { error: 'Last Name must start with a capital letter and cannot contain numbers or special characters.' };
+  }
+  const name = `${firstName} ${lastName}`.replace(/\s+/g, ' ').trim();
   if (name.length < 2) {
     return { error: 'Recruiter name must be at least 2 characters.' };
-  }
-  if (/\d/.test(name)) {
-    return { error: 'Recruiter name cannot contain numbers.' };
-  }
-  if (!/^[A-Z]/.test(name)) {
-    return { error: 'Recruiter name must start with a capital letter.' };
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { error: 'Please enter a valid work email address.' };
@@ -98,10 +128,12 @@ export default function RecruitersPage() {
 
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState({
-    name: '',
+    firstName: '',
+    lastName: '',
     email: '',
     password: '',
   });
+  const [createNameWarning, setCreateNameWarning] = useState({ first: '', last: '' });
   const [showCreatePwd, setShowCreatePwd] = useState(false);
   const [submittingCreate, setSubmittingCreate] = useState(false);
 
@@ -111,13 +143,43 @@ export default function RecruitersPage() {
   const [submittingReset, setSubmittingReset] = useState(false);
 
   const [editTarget, setEditTarget] = useState(null);
-  const [editForm, setEditForm] = useState({ name: '', email: '' });
+  const [editForm, setEditForm] = useState({ firstName: '', lastName: '', email: '' });
+  const [editNameWarning, setEditNameWarning] = useState({ first: '', last: '' });
   const [submittingEdit, setSubmittingEdit] = useState(false);
+
+  const [activityTarget, setActivityTarget] = useState(null);
+  const [activityTab, setActivityTab] = useState('jobs');
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityDetail, setActivityDetail] = useState({
+    counts: { jobsCount: 0, shortlistsCount: 0, unlocksCount: 0 },
+    jobs: [],
+    shortlists: [],
+    unlocks: [],
+  });
 
   const [credentialsModal, setCredentialsModal] = useState(null);
   const [copiedKey, setCopiedKey] = useState('');
   const [togglingId, setTogglingId] = useState('');
+  const [openActionsId, setOpenActionsId] = useState('');
   const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    if (!openActionsId) return;
+    const handleOutside = (e) => {
+      if (!e.target.closest('[data-actions-menu]')) {
+        setOpenActionsId('');
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setOpenActionsId('');
+    };
+    document.addEventListener('mousedown', handleOutside);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [openActionsId]);
 
   const loadRecruiters = useCallback(async () => {
     if (!permissions?.manageUsers || inFlightRef.current) {
@@ -190,17 +252,36 @@ export default function RecruitersPage() {
 
   const openCreateModal = () => {
     setCreateForm({
-      name: '',
+      firstName: '',
+      lastName: '',
       email: '',
       password: '',
     });
+    setCreateNameWarning({ first: '', last: '' });
     setShowCreatePwd(false);
     setCreateOpen(true);
   };
 
+  const handleCreateNameChange = (field, raw) => {
+    const hadDisallowed = /[^A-Za-z ]/.test(raw);
+    const cleaned = sanitizePersonName(raw);
+    setCreateForm((prev) => ({
+      ...prev,
+      [field === 'first' ? 'firstName' : 'lastName']: cleaned,
+    }));
+    setCreateNameWarning((prev) => ({
+      ...prev,
+      [field]: hadDisallowed ? 'Numbers and special characters are not allowed.' : '',
+    }));
+  };
+
   const handleCreateSubmit = async (e) => {
     e.preventDefault();
-    const validation = validateRecruiterIdentity(createForm.name, createForm.email);
+    const validation = validateRecruiterIdentity(
+      createForm.firstName,
+      createForm.lastName,
+      createForm.email
+    );
     if (validation.error) {
       notify(validation.error, 'error');
       return;
@@ -272,17 +353,37 @@ export default function RecruitersPage() {
   };
 
   const openEditModal = (rec) => {
+    const { firstName, lastName } = splitFullName(rec.name || '');
     setEditTarget(rec);
     setEditForm({
-      name: rec.name || '',
+      firstName,
+      lastName,
       email: rec.email || '',
     });
+    setEditNameWarning({ first: '', last: '' });
+  };
+
+  const handleEditNameChange = (field, raw) => {
+    const hadDisallowed = /[^A-Za-z ]/.test(raw);
+    const cleaned = sanitizePersonName(raw);
+    setEditForm((prev) => ({
+      ...prev,
+      [field === 'first' ? 'firstName' : 'lastName']: cleaned,
+    }));
+    setEditNameWarning((prev) => ({
+      ...prev,
+      [field]: hadDisallowed ? 'Numbers and special characters are not allowed.' : '',
+    }));
   };
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editTarget) return;
-    const validation = validateRecruiterIdentity(editForm.name, editForm.email);
+    const validation = validateRecruiterIdentity(
+      editForm.firstName,
+      editForm.lastName,
+      editForm.email
+    );
     if (validation.error) {
       notify(validation.error, 'error');
       return;
@@ -318,6 +419,50 @@ export default function RecruitersPage() {
     setResetTarget(rec);
     setResetPasswordVal('');
     setShowResetPwd(false);
+  };
+
+  const openActivityModal = async (rec) => {
+    const id = rec._id || rec.id;
+    const baseCounts = {
+      jobsCount: Number(rec.activity?.jobsCount || 0),
+      shortlistsCount: Number(rec.activity?.shortlistsCount || 0),
+      unlocksCount: Number(rec.activity?.unlocksCount || 0),
+    };
+    const defaultTab =
+      baseCounts.jobsCount > 0
+        ? 'jobs'
+        : baseCounts.shortlistsCount > 0
+          ? 'shortlists'
+          : baseCounts.unlocksCount > 0
+            ? 'unlocks'
+            : 'jobs';
+
+    setActivityTarget(rec);
+    setActivityTab(defaultTab);
+    setActivityDetail({
+      counts: baseCounts,
+      jobs: [],
+      shortlists: [],
+      unlocks: [],
+    });
+
+    if (!localStorage.getItem('lwd_token')) return;
+
+    setActivityLoading(true);
+    try {
+      const res = await companyApi.recruiterActivity(id);
+      const data = res.data || {};
+      setActivityDetail({
+        counts: data.counts || baseCounts,
+        jobs: data.jobs || [],
+        shortlists: data.shortlists || [],
+        unlocks: data.unlocks || [],
+      });
+    } catch {
+      // Keep base summary counts from the list when detailed fetch is unavailable
+    } finally {
+      setActivityLoading(false);
+    }
   };
 
   const handleResetPasswordSubmit = async (e) => {
@@ -539,9 +684,16 @@ export default function RecruitersPage() {
             return (
               <MotionSection
                 key={id}
-                className="lwd-card lwd-card-hover p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                className={`lwd-card lwd-card-hover p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 relative ${
+                  openActionsId === id ? 'z-30' : ''
+                }`}
               >
-                <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => openActivityModal(rec)}
+                  className="group flex items-start sm:items-center gap-3.5 min-w-0 text-left flex-1 cursor-pointer"
+                  title={`Open ${rec.name}'s Jobs, Shortlists & Unlocks`}
+                >
                   <div
                     className="w-11 h-11 rounded-2xl flex items-center justify-center text-sm font-extrabold text-white shrink-0 shadow-sm"
                     style={{
@@ -552,7 +704,10 @@ export default function RecruitersPage() {
                   </div>
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-extrabold font-display truncate" style={{ color: 'var(--lwd-text)' }}>
+                      <h3
+                        className="text-sm font-extrabold font-display truncate group-hover:underline"
+                        style={{ color: 'var(--lwd-text)' }}
+                      >
                         {rec.name}
                       </h3>
                       <span
@@ -565,6 +720,12 @@ export default function RecruitersPage() {
                         }}
                       >
                         {rec.status}
+                      </span>
+                      <span
+                        className="text-[11px] font-semibold inline-flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity"
+                        style={{ color: 'var(--lwd-primary)' }}
+                      >
+                        View Activity <ChevronRight className="w-3.5 h-3.5" />
                       </span>
                     </div>
 
@@ -584,70 +745,96 @@ export default function RecruitersPage() {
                       </span>
                     </p>
                   </div>
-                </div>
+                </button>
 
-                {/* Activity Metrics + Creator Actions */}
-                <div className="flex flex-wrap items-center justify-between lg:justify-end gap-3">
-                  <div className="flex items-center gap-2 text-[11px]">
-                    <span
-                      className="px-2.5 py-1.5 rounded-xl border inline-flex items-center gap-1.5 font-semibold"
-                      style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)', color: 'var(--lwd-text)' }}
-                      title="Jobs posted by this recruiter"
-                    >
-                      <Briefcase className="w-3.5 h-3.5" style={{ color: 'var(--lwd-primary)' }} />
-                      {rec.activity?.jobsCount || 0} Jobs
-                    </span>
-                    <span
-                      className="px-2.5 py-1.5 rounded-xl border inline-flex items-center gap-1.5 font-semibold"
-                      style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)', color: 'var(--lwd-text)' }}
-                      title="Candidates shortlisted by this recruiter"
-                    >
-                      <BookmarkCheck className="w-3.5 h-3.5" style={{ color: '#10b981' }} />
-                      {rec.activity?.shortlistsCount || 0} Shortlists
-                    </span>
-                    <span
-                      className="px-2.5 py-1.5 rounded-xl border inline-flex items-center gap-1.5 font-semibold"
-                      style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)', color: 'var(--lwd-text)' }}
-                      title="Candidate contacts unlocked by this recruiter"
-                    >
-                      <Unlock className="w-3.5 h-3.5" style={{ color: '#8b5cf6' }} />
-                      {rec.activity?.unlocksCount || 0} Unlocks
-                    </span>
-                  </div>
+                {/* Creator Actions */}
+                <div className="flex items-center justify-end gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openActivityModal(rec)}
+                    className="px-3 py-1.5 text-xs font-bold lwd-btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <BarChart3 className="w-3.5 h-3.5" style={{ color: 'var(--lwd-primary)' }} />
+                    Activity
+                  </button>
 
-                  <div className="flex items-center gap-2">
+                  <div className="relative" data-actions-menu>
                     <button
                       type="button"
-                      onClick={() => openEditModal(rec)}
-                      className="px-3 py-1.5 text-xs font-bold lwd-btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                      onClick={() => setOpenActionsId((prev) => (prev === id ? '' : id))}
+                      className="px-3.5 py-1.5 text-xs font-bold lwd-btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                      aria-expanded={openActionsId === id}
+                      aria-haspopup="menu"
                     >
-                      <Pencil className="w-3.5 h-3.5" />
-                      Edit
+                      Actions
+                      <ChevronDown
+                        className={`w-3.5 h-3.5 transition-transform ${openActionsId === id ? 'rotate-180' : ''}`}
+                      />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => openResetModal(rec)}
-                      className="px-3 py-1.5 text-xs font-bold lwd-btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <KeyRound className="w-3.5 h-3.5" />
-                      Reset Password
-                    </button>
-                    <button
-                      type="button"
-                      disabled={togglingId === id}
-                      onClick={() => handleToggleStatus(rec)}
-                      className="px-3 py-1.5 text-xs font-bold rounded-xl border inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                      style={{
-                        backgroundColor: isActive
-                          ? 'color-mix(in srgb, var(--lwd-danger) 10%, var(--lwd-surface))'
-                          : 'var(--lwd-success-soft)',
-                        borderColor: isActive ? 'var(--lwd-danger)' : 'var(--lwd-success)',
-                        color: isActive ? 'var(--lwd-danger)' : 'var(--lwd-success)',
-                      }}
-                    >
-                      <Power className="w-3.5 h-3.5" />
-                      {isActive ? 'Disable' : 'Activate'}
-                    </button>
+
+                    <AnimatePresence>
+                      {openActionsId === id && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -4, scale: 0.97 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                          transition={LWD_SPRING_SNAPPY}
+                          role="menu"
+                          className="absolute right-0 mt-1.5 w-48 rounded-xl border shadow-xl py-1.5 z-50 overflow-hidden"
+                          style={{
+                            backgroundColor: 'var(--lwd-surface-elevated)',
+                            borderColor: 'var(--lwd-border)',
+                          }}
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenActionsId('');
+                              openEditModal(rec);
+                            }}
+                            className="w-full px-3.5 py-2 text-xs font-semibold flex items-center gap-2.5 text-left hover:bg-black/5 cursor-pointer"
+                            style={{ color: 'var(--lwd-text)' }}
+                          >
+                            <Pencil className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-secondary)' }} />
+                            Edit
+                          </button>
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenActionsId('');
+                              openResetModal(rec);
+                            }}
+                            className="w-full px-3.5 py-2 text-xs font-semibold flex items-center gap-2.5 text-left hover:bg-black/5 cursor-pointer"
+                            style={{ color: 'var(--lwd-text)' }}
+                          >
+                            <KeyRound className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-secondary)' }} />
+                            Reset Password
+                          </button>
+
+                          <div className="my-1 border-t" style={{ borderColor: 'var(--lwd-border)' }} />
+
+                          <button
+                            type="button"
+                            role="menuitem"
+                            disabled={togglingId === id}
+                            onClick={() => {
+                              setOpenActionsId('');
+                              handleToggleStatus(rec);
+                            }}
+                            className="w-full px-3.5 py-2 text-xs font-bold flex items-center gap-2.5 text-left hover:bg-black/5 cursor-pointer disabled:opacity-60"
+                            style={{
+                              color: isActive ? 'var(--lwd-danger)' : 'var(--lwd-success)',
+                            }}
+                          >
+                            <Power className="w-3.5 h-3.5" />
+                            {isActive ? 'Disable' : 'Activate'}
+                          </button>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                   </div>
                 </div>
               </MotionSection>
@@ -686,22 +873,44 @@ export default function RecruitersPage() {
                 </button>
               </div>
 
-              <form onSubmit={handleCreateSubmit} className="space-y-3.5 text-xs">
-                <div>
-                  <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
-                    Recruiter Full Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={createForm.name}
-                    onChange={(e) => {
-                      const cleaned = capitalizeFirst(e.target.value.replace(/\d+/g, ''));
-                      setCreateForm((prev) => ({ ...prev, name: cleaned }));
-                    }}
-                    placeholder="e.g. Kavya Deshmukh"
-                    className="w-full px-3 py-2 lwd-input"
-                  />
+              <form onSubmit={handleCreateSubmit} autoComplete="off" className="space-y-3.5 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                      First Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={createForm.firstName}
+                      onChange={(e) => handleCreateNameChange('first', e.target.value)}
+                      placeholder="First Name"
+                      className="w-full px-3 py-2 lwd-input"
+                    />
+                    {createNameWarning.first && (
+                      <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                        {createNameWarning.first}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                      Last Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={createForm.lastName}
+                      onChange={(e) => handleCreateNameChange('last', e.target.value)}
+                      placeholder="Last Name"
+                      className="w-full px-3 py-2 lwd-input"
+                    />
+                    {createNameWarning.last && (
+                      <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                        {createNameWarning.last}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div>
@@ -711,6 +920,7 @@ export default function RecruitersPage() {
                   <input
                     type="email"
                     required
+                    autoComplete="off"
                     value={createForm.email}
                     onChange={(e) => setCreateForm((prev) => ({ ...prev, email: e.target.value }))}
                     placeholder="e.g. kavya.recruiter@company.com"
@@ -726,6 +936,7 @@ export default function RecruitersPage() {
                     <input
                       type={showCreatePwd ? 'text' : 'password'}
                       required
+                      autoComplete="new-password"
                       value={createForm.password}
                       onChange={(e) => setCreateForm((prev) => ({ ...prev, password: e.target.value }))}
                       placeholder="Enter password (min 8 characters)"
@@ -796,21 +1007,43 @@ export default function RecruitersPage() {
               </div>
 
               <form onSubmit={handleEditSubmit} className="space-y-3.5 text-xs">
-                <div>
-                  <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
-                    Recruiter Full Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={editForm.name}
-                    onChange={(e) => {
-                      const cleaned = capitalizeFirst(e.target.value.replace(/\d+/g, ''));
-                      setEditForm((prev) => ({ ...prev, name: cleaned }));
-                    }}
-                    placeholder="e.g. Kavya Deshmukh"
-                    className="w-full px-3 py-2 lwd-input"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                      First Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editForm.firstName}
+                      onChange={(e) => handleEditNameChange('first', e.target.value)}
+                      placeholder="First Name"
+                      className="w-full px-3 py-2 lwd-input"
+                    />
+                    {editNameWarning.first && (
+                      <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                        {editNameWarning.first}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                      Last Name
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={editForm.lastName}
+                      onChange={(e) => handleEditNameChange('last', e.target.value)}
+                      placeholder="Last Name"
+                      className="w-full px-3 py-2 lwd-input"
+                    />
+                    {editNameWarning.last && (
+                      <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                        {editNameWarning.last}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div>
@@ -1020,6 +1253,227 @@ export default function RecruitersPage() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* Recruiter Activity Dialog (Jobs, Shortlists & Unlocks) */}
+      <Modal
+        open={Boolean(activityTarget)}
+        onClose={() => setActivityTarget(null)}
+        title={activityTarget?.name || 'Recruiter Activity'}
+        subtitle={
+          activityTarget
+            ? `${activityTarget.email} · ${activityTarget.status}`
+            : ''
+        }
+        maxWidth="max-w-2xl"
+        footer={
+          <button
+            type="button"
+            onClick={() => setActivityTarget(null)}
+            className="px-4 py-2 text-xs font-semibold lwd-btn-secondary cursor-pointer"
+          >
+            Close
+          </button>
+        }
+      >
+        {activityTarget && (
+          <div className="space-y-4">
+            {/* Summary Cards for Jobs, Shortlists & Unlocks */}
+            <div className="grid grid-cols-3 gap-3">
+              {[
+                {
+                  key: 'jobs',
+                  label: 'Jobs',
+                  count: activityDetail.counts.jobsCount,
+                  icon: Briefcase,
+                  accent: 'var(--lwd-primary)',
+                },
+                {
+                  key: 'shortlists',
+                  label: 'Shortlists',
+                  count: activityDetail.counts.shortlistsCount,
+                  icon: BookmarkCheck,
+                  accent: '#10b981',
+                },
+                {
+                  key: 'unlocks',
+                  label: 'Unlocks',
+                  count: activityDetail.counts.unlocksCount,
+                  icon: Unlock,
+                  accent: '#8b5cf6',
+                },
+              ].map((stat) => {
+                const Icon = stat.icon;
+                const selected = activityTab === stat.key;
+                return (
+                  <button
+                    key={stat.key}
+                    type="button"
+                    onClick={() => setActivityTab(stat.key)}
+                    className="p-3.5 rounded-xl border text-left transition-all cursor-pointer"
+                    style={{
+                      backgroundColor: selected
+                        ? `color-mix(in srgb, ${stat.accent} 10%, var(--lwd-surface))`
+                        : 'var(--lwd-surface-muted)',
+                      borderColor: selected ? stat.accent : 'var(--lwd-border)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold" style={{ color: 'var(--lwd-text-secondary)' }}>
+                        {stat.label}
+                      </span>
+                      <Icon className="w-4 h-4 shrink-0" style={{ color: stat.accent }} />
+                    </div>
+                    <p className="text-2xl font-extrabold font-display mt-1.5" style={{ color: 'var(--lwd-text)' }}>
+                      {stat.count}
+                    </p>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Tab Details List */}
+            <div className="space-y-2.5">
+              {activityLoading ? (
+                <div
+                  className="p-6 rounded-xl border text-center text-xs font-semibold"
+                  style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-muted)' }}
+                >
+                  Loading {activityTarget.name}&apos;s activity...
+                </div>
+              ) : activityTab === 'jobs' ? (
+                activityDetail.jobs.length === 0 ? (
+                  <div
+                    className="p-6 rounded-xl border text-center text-xs"
+                    style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-muted)' }}
+                  >
+                    {activityDetail.counts.jobsCount > 0
+                      ? `${activityTarget.name} has posted ${activityDetail.counts.jobsCount} job(s).`
+                      : `No jobs posted by ${activityTarget.name} yet.`}
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    {activityDetail.jobs.map((job) => (
+                      <div
+                        key={job._id}
+                        className="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs"
+                        style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)' }}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold truncate" style={{ color: 'var(--lwd-text)' }}>
+                            {job.title}
+                          </p>
+                          <p className="text-[11px] flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
+                            <span>{job.department}</span>
+                            {job.location && (
+                              <span className="inline-flex items-center gap-1">
+                                <MapPin className="w-3 h-3" />
+                                {job.location}
+                              </span>
+                            )}
+                            <span>{job.workMode}</span>
+                          </p>
+                        </div>
+                        <span
+                          className="text-[10px] font-bold px-2.5 py-0.5 rounded-full"
+                          style={{
+                            backgroundColor: job.status === 'Active' ? 'var(--lwd-success-soft)' : 'var(--lwd-surface)',
+                            color: job.status === 'Active' ? 'var(--lwd-success)' : 'var(--lwd-text-secondary)',
+                          }}
+                        >
+                          {job.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : activityTab === 'shortlists' ? (
+                activityDetail.shortlists.length === 0 ? (
+                  <div
+                    className="p-6 rounded-xl border text-center text-xs"
+                    style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-muted)' }}
+                  >
+                    {activityDetail.counts.shortlistsCount > 0
+                      ? `${activityTarget.name} has shortlisted ${activityDetail.counts.shortlistsCount} candidate(s).`
+                      : `No candidates shortlisted by ${activityTarget.name} yet.`}
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                    {activityDetail.shortlists.map((item) => (
+                      <div
+                        key={item._id}
+                        className="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs"
+                        style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)' }}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold truncate" style={{ color: 'var(--lwd-text)' }}>
+                            {item.candidateId?.name || 'Candidate'}
+                          </p>
+                          <p className="text-[11px] truncate mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
+                            {item.candidateId?.designation || 'Candidate Profile'}
+                            {item.folderName ? ` · ${item.folderName}` : ''}
+                          </p>
+                        </div>
+                        <span
+                          className="text-[10px] font-bold px-2.5 py-0.5 rounded-full"
+                          style={{ backgroundColor: 'var(--lwd-surface)', color: 'var(--lwd-text-secondary)' }}
+                        >
+                          {item.status || 'Saved'}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )
+              ) : activityDetail.unlocks.length === 0 ? (
+                <div
+                  className="p-6 rounded-xl border text-center text-xs"
+                  style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-muted)' }}
+                >
+                  {activityDetail.counts.unlocksCount > 0
+                    ? `${activityTarget.name} has unlocked ${activityDetail.counts.unlocksCount} contact(s).`
+                    : `No candidate contacts unlocked by ${activityTarget.name} yet.`}
+                </div>
+              ) : (
+                <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                  {activityDetail.unlocks.map((unlock) => (
+                    <div
+                      key={unlock._id}
+                      className="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs"
+                      style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)' }}
+                    >
+                      <div className="min-w-0">
+                        <p className="font-bold truncate" style={{ color: 'var(--lwd-text)' }}>
+                          {unlock.candidateId?.name || 'Unlocked Candidate'}
+                        </p>
+                        <p className="text-[11px] flex flex-wrap items-center gap-x-2.5 gap-y-0.5 mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
+                          {unlock.candidateId?.designation && <span>{unlock.candidateId.designation}</span>}
+                          {unlock.candidateId?.contactEmail && (
+                            <span className="inline-flex items-center gap-1">
+                              <Mail className="w-3 h-3" />
+                              {unlock.candidateId.contactEmail}
+                            </span>
+                          )}
+                          {unlock.candidateId?.contactPhone && (
+                            <span className="inline-flex items-center gap-1">
+                              <Phone className="w-3 h-3" />
+                              {unlock.candidateId.contactPhone}
+                            </span>
+                          )}
+                        </p>
+                      </div>
+                      <span
+                        className="text-[10px] font-bold px-2.5 py-0.5 rounded-full"
+                        style={{ backgroundColor: 'var(--lwd-surface)', color: 'var(--lwd-text-secondary)' }}
+                      >
+                        {unlock.followUpStatus || unlock.channel || 'Unlocked'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }
