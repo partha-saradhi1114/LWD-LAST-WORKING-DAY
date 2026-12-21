@@ -5,6 +5,7 @@ import { z } from 'zod';
 import Company from '../models/Company.js';
 import CompanyUser from '../models/CompanyUser.js';
 import Subscription from '../models/Subscription.js';
+import Transaction from '../models/Transaction.js';
 import { requireAuth } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/rateLimiter.js';
 import { formatZodError } from '../utils/validation.js';
@@ -75,11 +76,21 @@ router.post('/register', authLimiter, async (req, res) => {
       shortCode: companyName.slice(0, 2).toUpperCase(),
     });
 
-    await Subscription.create({
+    const sub = await Subscription.create({
       companyId: company._id,
       planId: 'growth',
       planName: 'Growth Pro',
       creditsBalance: 250,
+    });
+
+    await Transaction.create({
+      companyId: company._id,
+      type: 'Credit',
+      credits: 250,
+      description: 'Growth Pro — Initial Plan Allocation (+250 Credits)',
+      amountDisplay: '₹14,999',
+      idempotencyKey: `opening-sub-${sub._id}`,
+      status: 'Completed',
     });
 
     const otpCode = String(Math.floor(100000 + Math.random() * 900000));

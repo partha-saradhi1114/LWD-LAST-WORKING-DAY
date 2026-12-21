@@ -22,6 +22,7 @@ import {
   Clock,
   Building2,
   X,
+  Info,
 } from 'lucide-react';
 import Modal from '../components/common/Modal';
 import EmptyState from '../components/common/EmptyState';
@@ -120,7 +121,57 @@ const PRESET_NOTICE_OPTIONS = [
   'Up to 15 Days',
   'Up to 30 Days',
   'Up to 60 Days',
+  'Up to 90 Days',
 ];
+
+const EXPERIENCE_TYPES = ['Any', 'Fresher Only', 'Experienced Only'];
+
+const MIN_EXPERIENCE_OPTIONS = [
+  '6 Months',
+  '1 year',
+  '2 years',
+  '3 years',
+  '4 years',
+  '5 years',
+  '6 years',
+  '7 years',
+  '8 years',
+  '9 years',
+  '10+ years',
+];
+
+const MAX_EXPERIENCE_OPTIONS = [
+  '6 Months',
+  '1 year',
+  '2 years',
+  '3 years',
+  '4 years',
+  '5 years',
+  '6 years',
+  '7 years',
+  '8 years',
+  '9 years',
+  '10 years',
+  '12 years',
+  '15+ years',
+];
+
+const parseExperienceYears = (label) => {
+  const s = String(label || '').trim().toLowerCase();
+  if (!s || s === 'fresher') return 0;
+  if (s.includes('month')) return 0.5;
+  const num = parseFloat(s);
+  return Number.isFinite(num) ? num : 0;
+};
+
+const DEFAULT_CANDIDATE_REQUIREMENT = {
+  experienceType: '',
+  minExperience: '',
+  maxExperience: '',
+  minMonthlySalary: '',
+  maxMonthlySalary: '',
+  offerBonus: '',
+};
 
 const sanitizePersonName = (raw) =>
   String(raw || '')
@@ -143,29 +194,28 @@ const DEFAULT_ABOUT_COMPANY = {
   contactPersonName: '',
   phoneNumber: '',
   emailId: '',
-  contactPersonProfile: 'HR/Recruiter',
-  organizationSize: '11 - 50',
-  hiringUrgency: 'Immediately (1-2 weeks)',
-  hiringFrequency: 'Not sure',
+  contactPersonProfile: '',
+  organizationSize: '',
+  hiringUrgency: '',
+  hiringFrequency: '',
   jobAddress: '',
 };
 
 const EMPTY_JOB = {
   title: '',
-  department: 'Engineering',
-  location: 'Hyderabad',
-  workMode: 'Hybrid',
-  employmentType: 'Full-time',
-  experience: '2',
-  gender: 'Any',
-  openingsCount: '1',
-  noticePeriod: 'Up to 15 Days',
-  negotiation: 'Negotiable',
-  salaryRange: '₹10 - 16 LPA',
-  skills: ['React.js', 'Node.js', 'MongoDB'],
+  department: '',
+  location: '',
+  workMode: '',
+  employmentType: '',
+  gender: '',
+  openingsCount: '',
+  noticePeriod: '',
+  negotiation: '',
+  salaryRange: '',
+  skills: [],
   status: 'Active',
-  applyUrl: '',
   description: '',
+  candidateRequirement: { ...DEFAULT_CANDIDATE_REQUIREMENT },
   jobTimings: '',
   interviewDetails: '',
   aboutCompany: { ...DEFAULT_ABOUT_COMPANY },
@@ -219,19 +269,11 @@ export default function JobsPage() {
     setSkillDraft('');
     setDeptMenuOpen(false);
     setLocationMenuOpen(false);
-    const { firstName, lastName } = splitFullName(user?.name || '');
     setEditingJob({
       ...EMPTY_JOB,
-      skills: ['React.js', 'Node.js', 'MongoDB'],
-      aboutCompany: {
-        ...DEFAULT_ABOUT_COMPANY,
-        companyName: company?.name || '',
-        contactFirstName: firstName,
-        contactLastName: lastName,
-        contactPersonName: [firstName, lastName].filter(Boolean).join(' '),
-        emailId: user?.email || '',
-        jobAddress: company?.location || '',
-      },
+      skills: [],
+      candidateRequirement: { ...DEFAULT_CANDIDATE_REQUIREMENT },
+      aboutCompany: { ...DEFAULT_ABOUT_COMPANY },
     });
     setModalOpen(true);
   };
@@ -245,12 +287,6 @@ export default function JobsPage() {
     setSkillDraft('');
     setDeptMenuOpen(false);
     setLocationMenuOpen(false);
-    const parsedYears =
-      job.experience !== undefined && job.experience !== ''
-        ? String(parseInt(job.experience, 10) || 0)
-        : job.experienceMin !== undefined
-          ? String(job.experienceMin)
-          : '2';
     const rawDept = String(job.department || 'Engineering').trim();
     const matchedPreset = PRESET_DEPARTMENT_VALUES.find((v) => v.toLowerCase() === rawDept.toLowerCase());
     const normalizedNotice =
@@ -262,19 +298,23 @@ export default function JobsPage() {
     const normalizedSkills = Array.isArray(job.skills)
       ? job.skills
       : String(job.skills || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    const existingReq = job.candidateRequirement || {};
     setEditingJob({
       ...job,
       department: matchedPreset || sanitizePersonName(rawDept) || 'Engineering',
       workMode: job.workMode === 'Fulltime' ? 'Onsite' : job.workMode || 'Hybrid',
-      experience: parsedYears,
       gender: job.gender || 'Any',
       openingsCount: String(job.openingsCount || 1),
       noticePeriod: isPresetNotice ? normalizedNotice : 'Others',
       negotiation: job.negotiation || 'Negotiable',
       skills: normalizedSkills,
+      candidateRequirement: {
+        ...DEFAULT_CANDIDATE_REQUIREMENT,
+        ...existingReq,
+      },
       jobTimings: job.jobTimings || '',
       interviewDetails: job.interviewDetails || '',
       aboutCompany: (() => {
@@ -322,13 +362,15 @@ export default function JobsPage() {
     }));
   };
 
-  const stepExperience = (delta) => {
-    setEditingJob((prev) => {
-      const current = parseInt(prev.experience, 10);
-      const base = Number.isNaN(current) ? 0 : current;
-      const next = Math.max(0, Math.min(50, base + delta));
-      return { ...prev, experience: String(next) };
-    });
+  const updateCandidateReq = (patch) => {
+    setEditingJob((prev) => ({
+      ...prev,
+      candidateRequirement: {
+        ...DEFAULT_CANDIDATE_REQUIREMENT,
+        ...(prev.candidateRequirement || {}),
+        ...patch,
+      },
+    }));
   };
 
   const handleTitleChange = (raw) => {
@@ -380,14 +422,17 @@ export default function JobsPage() {
     const uniqueLocations = [...new Set(locationParts)];
     const location = uniqueLocations.join(', ');
     const description = String(editingJob.description || '').trim();
-    const expNum = Number(editingJob.experience);
     const openingsNum = Number(editingJob.openingsCount);
+    const req = {
+      ...DEFAULT_CANDIDATE_REQUIREMENT,
+      ...(editingJob.candidateRequirement || {}),
+    };
     const baseSkills = Array.isArray(editingJob.skills)
       ? editingJob.skills
       : String(editingJob.skills || '')
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
     const draftSkills = skillDraft
       .split(',')
       .map((s) => s.trim())
@@ -431,6 +476,14 @@ export default function JobsPage() {
       setFormError('Please enter one or more valid locations separated by commas (at least 2 characters each).');
       return;
     }
+    if (!editingJob.workMode) {
+      setFormError('Please select a Work Mode.');
+      return;
+    }
+    if (!editingJob.employmentType) {
+      setFormError('Please select an Employment Type.');
+      return;
+    }
     const isNoticeOthers = editingJob.noticePeriod === 'Others';
     const noticePeriod = isNoticeOthers
       ? customNoticePeriod.trim()
@@ -447,8 +500,12 @@ export default function JobsPage() {
       setFormError('Notice period must start with a capital letter.');
       return;
     }
-    if (!Number.isFinite(expNum) || expNum < 0 || expNum > 50) {
-      setFormError('Experience must be between 0 and 50 years.');
+    if (!editingJob.negotiation) {
+      setFormError('Please select a Negotiation option.');
+      return;
+    }
+    if (!editingJob.gender) {
+      setFormError('Please select a Gender preference.');
       return;
     }
     if (!Number.isInteger(openingsNum) || openingsNum < 1 || openingsNum > 999) {
@@ -459,9 +516,66 @@ export default function JobsPage() {
       setFormError('Please specify at least one required skill.');
       return;
     }
+
+    const expType = String(req.experienceType || '').trim();
+    if (!expType) {
+      setFormError('Please select Total Experience of Candidate.');
+      return;
+    }
+    const minExpLabel = expType === 'Any' ? 'Fresher' : String(req.minExperience || '').trim();
+    const maxExpLabel = String(req.maxExperience || '').trim();
+    if (expType === 'Experienced Only' && (!minExpLabel || !maxExpLabel)) {
+      setFormError('Please select both Minimum and Maximum Experience for Experienced Only roles.');
+      return;
+    }
+    if (expType !== 'Fresher Only' && minExpLabel && maxExpLabel) {
+      if (parseExperienceYears(minExpLabel) > parseExperienceYears(maxExpLabel)) {
+        setFormError('Minimum Experience cannot exceed Maximum Experience.');
+        return;
+      }
+    }
+
+    const minSalStr = String(req.minMonthlySalary || '').trim();
+    const maxSalStr = String(req.maxMonthlySalary || '').trim();
+    if (!minSalStr || !maxSalStr) {
+      setFormError('Please enter both Minimum and Maximum Monthly in-hand salary.');
+      return;
+    }
+    const minSalNum = Number(minSalStr);
+    const maxSalNum = Number(maxSalStr);
+    if (!Number.isFinite(minSalNum) || minSalNum <= 0 || !Number.isFinite(maxSalNum) || maxSalNum <= 0) {
+      setFormError('Monthly in-hand salary must be valid positive numbers.');
+      return;
+    }
+    if (minSalNum > maxSalNum) {
+      setFormError('Minimum Monthly salary cannot exceed Maximum Monthly salary.');
+      return;
+    }
+    if (!req.offerBonus) {
+      setFormError('Please select Yes or No for whether you offer a bonus in addition to monthly salary.');
+      return;
+    }
+
     if (description.length < 10) {
       setFormError('Job description must be at least 10 characters.');
       return;
+    }
+
+    let derivedExperience = 'Any (Fresher & Experienced)';
+    let derivedExpMin = 0;
+    let derivedExpMax = 10;
+    if (expType === 'Fresher Only') {
+      derivedExperience = 'Fresher Only (Upto 6 months)';
+      derivedExpMin = 0;
+      derivedExpMax = 0;
+    } else if (expType === 'Experienced Only') {
+      derivedExperience = `${minExpLabel} - ${maxExpLabel}`;
+      derivedExpMin = parseExperienceYears(minExpLabel);
+      derivedExpMax = parseExperienceYears(maxExpLabel);
+    } else if (maxExpLabel) {
+      derivedExperience = `Fresher - ${maxExpLabel}`;
+      derivedExpMin = 0;
+      derivedExpMax = parseExperienceYears(maxExpLabel);
     }
 
     const contactFirst = String(editingJob.aboutCompany?.contactFirstName || '').trim();
@@ -480,9 +594,20 @@ export default function JobsPage() {
       title,
       department,
       location,
+      salaryRange: String(editingJob.salaryRange || '').trim() || 'Competitive',
       noticePeriod,
       description,
-      experience: String(expNum),
+      experience: derivedExperience,
+      experienceMin: derivedExpMin,
+      experienceMax: derivedExpMax,
+      candidateRequirement: {
+        experienceType: expType,
+        minExperience: expType === 'Fresher Only' ? 'Fresher' : minExpLabel,
+        maxExperience: expType === 'Fresher Only' ? '' : maxExpLabel,
+        minMonthlySalary: minSalStr,
+        maxMonthlySalary: maxSalStr,
+        offerBonus: req.offerBonus,
+      },
       openingsCount: openingsNum,
       skills: parsedSkills,
       aboutCompany: {
@@ -733,7 +858,8 @@ export default function JobsPage() {
                   (opt) => opt.value.toLowerCase() === String(editingJob.department || '').toLowerCase()
                 );
                 const SelectedIcon = selectedOpt?.icon || Briefcase;
-                const displayDeptLabel = selectedOpt?.label || editingJob.department || 'Engineering';
+                const hasDepartment = Boolean(String(editingJob.department || '').trim());
+                const displayDeptLabel = selectedOpt?.label || editingJob.department || 'Select Department';
                 return (
                   <>
                     <button
@@ -746,8 +872,16 @@ export default function JobsPage() {
                       className="w-full px-3 py-2 lwd-input flex items-center justify-between gap-2 text-left cursor-pointer"
                     >
                       <span className="flex items-center gap-2 truncate">
-                        <SelectedIcon className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--lwd-primary)' }} />
-                        <span className="truncate">{displayDeptLabel}</span>
+                        <SelectedIcon
+                          className="w-3.5 h-3.5 shrink-0"
+                          style={{ color: hasDepartment ? 'var(--lwd-primary)' : 'var(--lwd-text-muted)' }}
+                        />
+                        <span
+                          className="truncate"
+                          style={{ color: hasDepartment ? 'var(--lwd-text)' : 'var(--lwd-text-muted)' }}
+                        >
+                          {displayDeptLabel}
+                        </span>
                       </span>
                       <ChevronDown className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--lwd-text-muted)' }} />
                     </button>
@@ -893,8 +1027,8 @@ export default function JobsPage() {
 
                 const citySubOptions = matchedParentCity
                   ? SUBLOCATIONS_BY_CITY[matchedParentCity]
-                      .filter((area) => !committedLower.has(area.toLowerCase()))
-                      .map((area) => ({ value: area }))
+                    .filter((area) => !committedLower.has(area.toLowerCase()))
+                    .map((area) => ({ value: area }))
                   : [];
 
                 const cityOptions = LOCATION_SUGGESTIONS.filter(
@@ -923,13 +1057,13 @@ export default function JobsPage() {
 
                 const matches = activeToken
                   ? [
-                      ...deduped.filter((item) => item.value.toLowerCase().startsWith(activeToken)),
-                      ...deduped.filter(
-                        (item) =>
-                          !item.value.toLowerCase().startsWith(activeToken) &&
-                          item.value.toLowerCase().includes(activeToken)
-                      ),
-                    ]
+                    ...deduped.filter((item) => item.value.toLowerCase().startsWith(activeToken)),
+                    ...deduped.filter(
+                      (item) =>
+                        !item.value.toLowerCase().startsWith(activeToken) &&
+                        item.value.toLowerCase().includes(activeToken)
+                    ),
+                  ]
                   : deduped.slice(0, 10);
 
                 if (matches.length === 0) return null;
@@ -969,26 +1103,32 @@ export default function JobsPage() {
             <div>
               <label className="block font-bold mb-1">Work Mode</label>
               <select
+                required
                 value={editingJob.workMode}
                 onChange={(e) => setEditingJob({ ...editingJob, workMode: e.target.value })}
                 className="w-full px-2.5 py-2 lwd-input"
+                style={{ color: editingJob.workMode ? 'var(--lwd-text)' : 'var(--lwd-text-muted)' }}
               >
-                <option>Hybrid</option>
-                <option>Remote</option>
-                <option>Onsite</option>
+                <option value="">Select Work Mode</option>
+                <option value="Hybrid">Hybrid</option>
+                <option value="Remote">Remote</option>
+                <option value="Onsite">Onsite</option>
               </select>
             </div>
             <div>
               <label className="block font-bold mb-1">Employment Type</label>
               <select
+                required
                 value={editingJob.employmentType}
                 onChange={(e) => setEditingJob({ ...editingJob, employmentType: e.target.value })}
                 className="w-full px-2.5 py-2 lwd-input"
+                style={{ color: editingJob.employmentType ? 'var(--lwd-text)' : 'var(--lwd-text-muted)' }}
               >
-                <option>Full-time</option>
-                <option>Part-time</option>
-                <option>Contract</option>
-                <option>Internship</option>
+                <option value="">Select Employment Type</option>
+                <option value="Full-time">Full-time</option>
+                <option value="Part-time">Part-time</option>
+                <option value="Contract">Contract</option>
+                <option value="Internship">Internship</option>
               </select>
             </div>
             <div>
@@ -996,70 +1136,28 @@ export default function JobsPage() {
               <input
                 value={editingJob.salaryRange}
                 onChange={(e) => setEditingJob({ ...editingJob, salaryRange: e.target.value })}
+                placeholder="e.g. ₹10 - 16 LPA"
                 className="w-full px-3 py-2 lwd-input"
               />
             </div>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
-            <div>
-              <label className="block font-bold mb-1">Experience (Years)</label>
-              <div className="relative flex items-center lwd-input overflow-hidden">
-                <input
-                  type="number"
-                  min={0}
-                  max={50}
-                  required
-                  value={editingJob.experience}
-                  onChange={(e) => setEditingJob({ ...editingJob, experience: e.target.value })}
-                  placeholder="2"
-                  className="w-full pl-3 pr-14 py-2 bg-transparent focus:outline-none lwd-no-spinner"
-                />
-                <span className="text-[11px] font-semibold mr-2 select-none" style={{ color: 'var(--lwd-text-muted)' }}>
-                  yrs
-                </span>
-                <div
-                  className="flex flex-col border-l self-stretch"
-                  style={{ borderColor: 'var(--lwd-border)' }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => stepExperience(1)}
-                    className="flex-1 px-2 flex items-center justify-center hover:opacity-75 cursor-pointer border-b"
-                    style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-primary)' }}
-                    aria-label="Increase experience"
-                    title="Increase experience"
-                  >
-                    <svg width="9" height="6" viewBox="0 0 9 6" fill="currentColor" aria-hidden="true">
-                      <path d="M4.5 0L9 6H0L4.5 0Z" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => stepExperience(-1)}
-                    className="flex-1 px-2 flex items-center justify-center hover:opacity-75 cursor-pointer"
-                    style={{ color: 'var(--lwd-primary)' }}
-                    aria-label="Decrease experience"
-                    title="Decrease experience"
-                  >
-                    <svg width="9" height="6" viewBox="0 0 9 6" fill="currentColor" aria-hidden="true">
-                      <path d="M4.5 6L0 0H9L4.5 6Z" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
             <div>
               <label className="block font-bold mb-1">Notice Period</label>
               <select
+                required
                 value={editingJob.noticePeriod}
                 onChange={(e) => setEditingJob({ ...editingJob, noticePeriod: e.target.value })}
                 className="w-full px-2.5 py-2 lwd-input"
+                style={{ color: editingJob.noticePeriod ? 'var(--lwd-text)' : 'var(--lwd-text-muted)' }}
               >
+                <option value="">Select Notice Period</option>
                 <option value="Immediate Joiner">Immediate Joiner</option>
                 <option value="Up to 7 Days">Up to 7 Days</option>
                 <option value="Up to 15 Days">Up to 15 Days</option>
                 <option value="Up to 30 Days">Up to 30 Days</option>
                 <option value="Up to 60 Days">Up to 60 Days</option>
+                <option value="Up to 90 Days">Up to 90 Days</option>
                 <option value="Others">Others</option>
               </select>
               {editingJob.noticePeriod === 'Others' && (
@@ -1080,13 +1178,16 @@ export default function JobsPage() {
             <div>
               <label className="block font-bold mb-1">Negotiation</label>
               <select
+                required
                 value={editingJob.negotiation}
                 onChange={(e) => setEditingJob({ ...editingJob, negotiation: e.target.value })}
                 className="w-full px-2.5 py-2 lwd-input"
+                style={{ color: editingJob.negotiation ? 'var(--lwd-text)' : 'var(--lwd-text-muted)' }}
               >
-                <option>Negotiable</option>
-                <option>Notice Buyout Available</option>
-                <option>Fixed / Non-Negotiable</option>
+                <option value="">Select Negotiation</option>
+                <option value="Negotiable">Negotiable</option>
+                <option value="Notice Buyout Available">Notice Buyout Available</option>
+                <option value="Fixed / Non-Negotiable">Fixed / Non-Negotiable</option>
               </select>
             </div>
           </div>
@@ -1095,10 +1196,13 @@ export default function JobsPage() {
             <div>
               <label className="block font-bold mb-1">Gender</label>
               <select
-                value={editingJob.gender || 'Any'}
+                required
+                value={editingJob.gender || ''}
                 onChange={(e) => setEditingJob({ ...editingJob, gender: e.target.value })}
                 className="w-full px-2.5 py-2 lwd-input"
+                style={{ color: editingJob.gender ? 'var(--lwd-text)' : 'var(--lwd-text-muted)' }}
               >
+                <option value="">Select Gender</option>
                 <option value="Any">Any Gender</option>
                 <option value="Male">Male</option>
                 <option value="Female">Female</option>
@@ -1112,9 +1216,9 @@ export default function JobsPage() {
                 min={1}
                 max={999}
                 required
-                value={editingJob.openingsCount ?? '1'}
+                value={editingJob.openingsCount ?? ''}
                 onChange={(e) => setEditingJob({ ...editingJob, openingsCount: e.target.value })}
-                placeholder="1"
+                placeholder="e.g. 2"
                 className="w-full px-3 py-2 lwd-input"
               />
             </div>
@@ -1176,23 +1280,205 @@ export default function JobsPage() {
                 onBlur={() => {
                   if (skillDraft.trim()) addSkillTag(skillDraft);
                 }}
-                placeholder="Add skill"
-                className="flex-1 min-w-[110px] bg-transparent text-xs focus:outline-none py-0.5"
+                placeholder={
+                  Array.isArray(editingJob.skills) && editingJob.skills.length > 0
+                    ? 'Add skill'
+                    : 'e.g. React.js, Node.js, MongoDB'
+                }
+                className="flex-1 min-w-[180px] bg-transparent text-xs focus:outline-none py-0.5"
                 style={{ color: 'var(--lwd-text)' }}
               />
             </div>
           </div>
 
-          <div>
-            <label className="block font-bold mb-1">Apply / Career URL (Optional)</label>
-            <input
-              type="url"
-              value={editingJob.applyUrl || ''}
-              onChange={(e) => setEditingJob({ ...editingJob, applyUrl: e.target.value })}
-              placeholder="https://careers.yourcompany.com/jobs/..."
-              className="w-full px-3 py-2 lwd-input"
-            />
-          </div>
+          {/* Candidate Requirements Section */}
+          {(() => {
+            const req = {
+              ...DEFAULT_CANDIDATE_REQUIREMENT,
+              ...(editingJob.candidateRequirement || {}),
+            };
+            const expType = req.experienceType || '';
+            return (
+              <div
+                className="pt-3.5 border-t space-y-3"
+                style={{ borderColor: 'var(--lwd-border)' }}
+              >
+                <h4 className="text-xs font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+                  Candidate Requirements
+                </h4>
+
+                <div
+                  className="p-4 rounded-xl border space-y-3.5"
+                  style={{ backgroundColor: 'var(--lwd-surface)', borderColor: 'var(--lwd-border)' }}
+                >
+                  {/* Total Experience of Candidate */}
+                  <div className="space-y-2">
+                    <label className="block font-bold" style={{ color: 'var(--lwd-text)' }}>
+                      Total Experience of Candidate <span style={{ color: 'var(--lwd-danger)' }}>*</span>
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {EXPERIENCE_TYPES.map((typeOpt) => {
+                        const selected = expType === typeOpt;
+                        return (
+                          <button
+                            key={typeOpt}
+                            type="button"
+                            onClick={() =>
+                              updateCandidateReq({
+                                experienceType: typeOpt,
+                                minExperience:
+                                  typeOpt === 'Any'
+                                    ? 'Fresher'
+                                    : typeOpt === 'Experienced Only'
+                                      ? req.minExperience === 'Fresher'
+                                        ? ''
+                                        : req.minExperience
+                                      : 'Fresher',
+                                maxExperience: typeOpt === 'Fresher Only' ? '' : req.maxExperience,
+                              })
+                            }
+                            className="px-3.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition"
+                            style={{
+                              backgroundColor: selected ? 'var(--lwd-primary)' : 'var(--lwd-surface)',
+                              borderColor: selected ? 'var(--lwd-primary)' : 'var(--lwd-border)',
+                              color: selected ? '#ffffff' : 'var(--lwd-text-secondary)',
+                            }}
+                          >
+                            {typeOpt}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {expType && expType !== 'Experienced Only' && (
+                      <div
+                        className="px-3 py-2 rounded-lg text-[11px] font-semibold flex items-center gap-2 text-white"
+                        style={{ backgroundColor: 'var(--lwd-primary)' }}
+                      >
+                        <Info className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {expType === 'Fresher Only'
+                            ? 'Only Fresher candidates upto 6 months of experience will be able to Call/Apply.'
+                            : 'Both freshers and experienced candidates will be able to Call/Apply.'}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Minimum & Maximum Experience Dropdowns */}
+                  {expType !== 'Fresher Only' && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label className="block font-bold mb-1" style={{ color: 'var(--lwd-text)' }}>
+                          Minimum Experience <span style={{ color: 'var(--lwd-danger)' }}>*</span>
+                        </label>
+                        {expType === 'Any' ? (
+                          <select
+                            disabled
+                            value="Fresher"
+                            className="w-full px-2.5 py-2 lwd-input opacity-75 cursor-not-allowed"
+                          >
+                            <option value="Fresher">Fresher</option>
+                          </select>
+                        ) : (
+                          <select
+                            value={req.minExperience}
+                            onChange={(e) => updateCandidateReq({ minExperience: e.target.value })}
+                            className="w-full px-2.5 py-2 lwd-input"
+                            style={{ color: req.minExperience ? 'var(--lwd-text)' : 'var(--lwd-text-muted)' }}
+                          >
+                            <option value="">Select Min</option>
+                            {MIN_EXPERIENCE_OPTIONS.map((opt) => (
+                              <option key={opt} value={opt}>
+                                {opt}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block font-bold mb-1" style={{ color: 'var(--lwd-text)' }}>
+                          Maximum Experience <span style={{ color: 'var(--lwd-danger)' }}>*</span>
+                        </label>
+                        <select
+                          value={req.maxExperience}
+                          onChange={(e) => updateCandidateReq({ maxExperience: e.target.value })}
+                          className="w-full px-2.5 py-2 lwd-input"
+                          style={{ color: req.maxExperience ? 'var(--lwd-text)' : 'var(--lwd-text-muted)' }}
+                        >
+                          <option value="">Select Max</option>
+                          {MAX_EXPERIENCE_OPTIONS.map((opt) => (
+                            <option key={opt} value={opt}>
+                              {opt}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Monthly In-Hand Salary */}
+                  <div>
+                    <label className="block font-bold mb-1" style={{ color: 'var(--lwd-text)' }}>
+                      Monthly in-hand salary <span style={{ color: 'var(--lwd-danger)' }}>*</span>
+                    </label>
+                    <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                      <input
+                        type="number"
+                        min={1}
+                        required
+                        value={req.minMonthlySalary}
+                        onChange={(e) => updateCandidateReq({ minMonthlySalary: e.target.value })}
+                        placeholder="Enter Minimum Monthly Salary"
+                        className="flex-1 px-3 py-2 lwd-input"
+                      />
+                      <span className="text-xs font-semibold text-center px-1" style={{ color: 'var(--lwd-text-muted)' }}>
+                        To
+                      </span>
+                      <input
+                        type="number"
+                        min={1}
+                        required
+                        value={req.maxMonthlySalary}
+                        onChange={(e) => updateCandidateReq({ maxMonthlySalary: e.target.value })}
+                        placeholder="Enter Maximum Monthly Salary"
+                        className="flex-1 px-3 py-2 lwd-input"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Bonus Toggle */}
+                  <div>
+                    <label className="block font-bold mb-1.5" style={{ color: 'var(--lwd-text)' }}>
+                      Do you offer bonus in addition to monthly salary? <span style={{ color: 'var(--lwd-danger)' }}>*</span>
+                    </label>
+                    <div className="flex items-center gap-2">
+                      {['Yes', 'No'].map((choice) => {
+                        const selected = req.offerBonus === choice;
+                        return (
+                          <button
+                            key={choice}
+                            type="button"
+                            onClick={() => updateCandidateReq({ offerBonus: choice })}
+                            className="px-4 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition"
+                            style={{
+                              backgroundColor: selected ? 'var(--lwd-primary)' : 'var(--lwd-surface)',
+                              borderColor: selected ? 'var(--lwd-primary)' : 'var(--lwd-border)',
+                              color: selected ? '#ffffff' : 'var(--lwd-text-secondary)',
+                            }}
+                          >
+                            {choice}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
           <div>
             <label className="block font-bold mb-1">Job Description</label>
             <textarea
@@ -1200,6 +1486,7 @@ export default function JobsPage() {
               rows={3}
               value={editingJob.description}
               onChange={(e) => setEditingJob({ ...editingJob, description: e.target.value })}
+              placeholder="e.g. Describe key responsibilities, required technical expertise, and day-to-day expectations..."
               className="w-full px-3 py-2 lwd-input"
             />
           </div>
@@ -1383,7 +1670,7 @@ export default function JobsPage() {
               <div>
                 <label className="block font-bold mb-1">Contact Person Profile</label>
                 <select
-                  value={editingJob.aboutCompany?.contactPersonProfile || 'HR/Recruiter'}
+                  value={editingJob.aboutCompany?.contactPersonProfile || ''}
                   onChange={(e) =>
                     setEditingJob((prev) => ({
                       ...prev,
@@ -1394,7 +1681,13 @@ export default function JobsPage() {
                     }))
                   }
                   className="w-full px-2.5 py-2 lwd-input"
+                  style={{
+                    color: editingJob.aboutCompany?.contactPersonProfile
+                      ? 'var(--lwd-text)'
+                      : 'var(--lwd-text-muted)',
+                  }}
                 >
+                  <option value="">Select Profile</option>
                   <option value="HR/Recruiter">HR/Recruiter</option>
                   <option value="Founder / CEO">Founder / CEO</option>
                   <option value="Hiring Manager">Hiring Manager</option>
@@ -1406,7 +1699,7 @@ export default function JobsPage() {
               <div>
                 <label className="block font-bold mb-1">Size of Organization</label>
                 <select
-                  value={editingJob.aboutCompany?.organizationSize || '11 - 50'}
+                  value={editingJob.aboutCompany?.organizationSize || ''}
                   onChange={(e) =>
                     setEditingJob((prev) => ({
                       ...prev,
@@ -1417,7 +1710,13 @@ export default function JobsPage() {
                     }))
                   }
                   className="w-full px-2.5 py-2 lwd-input"
+                  style={{
+                    color: editingJob.aboutCompany?.organizationSize
+                      ? 'var(--lwd-text)'
+                      : 'var(--lwd-text-muted)',
+                  }}
                 >
+                  <option value="">Select Organization Size</option>
                   <option value="1 - 10">1 - 10</option>
                   <option value="11 - 50">11 - 50</option>
                   <option value="51 - 200">51 - 200</option>
@@ -1429,8 +1728,7 @@ export default function JobsPage() {
                 <label className="block font-bold mb-1">How soon do you want to fill the position?</label>
                 <div className="flex flex-wrap gap-2 mt-1">
                   {['Immediately (1-2 weeks)', 'Can wait'].map((option) => {
-                    const active =
-                      (editingJob.aboutCompany?.hiringUrgency || 'Immediately (1-2 weeks)') === option;
+                    const active = (editingJob.aboutCompany?.hiringUrgency || '') === option;
                     return (
                       <button
                         key={option}
@@ -1457,7 +1755,7 @@ export default function JobsPage() {
               <div>
                 <label className="block font-bold mb-1">How often do you need to hire?</label>
                 <select
-                  value={editingJob.aboutCompany?.hiringFrequency || 'Not sure'}
+                  value={editingJob.aboutCompany?.hiringFrequency || ''}
                   onChange={(e) =>
                     setEditingJob((prev) => ({
                       ...prev,
@@ -1468,7 +1766,13 @@ export default function JobsPage() {
                     }))
                   }
                   className="w-full px-2.5 py-2 lwd-input"
+                  style={{
+                    color: editingJob.aboutCompany?.hiringFrequency
+                      ? 'var(--lwd-text)'
+                      : 'var(--lwd-text-muted)',
+                  }}
                 >
+                  <option value="">Select Hiring Frequency</option>
                   <option value="Not sure">Not sure</option>
                   <option value="Every month">Every month</option>
                   <option value="Every quarter">Every quarter</option>

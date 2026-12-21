@@ -26,10 +26,32 @@ const topupSchema = z.object({
 
 router.get('/', requireAuth, async (req, res) => {
   try {
-    const [subscription, transactions] = await Promise.all([
+    const [subscription, existingTransactions] = await Promise.all([
       Subscription.findOne({ companyId: req.user.companyId }),
       Transaction.find({ companyId: req.user.companyId }).sort({ createdAt: -1 }).limit(50),
     ]);
+
+    let transactions = existingTransactions;
+    if (subscription && transactions.length === 0) {
+      const openingCredits = subscription.creditsBalance || PLAN_MAP[subscription.planId]?.credits || 250;
+      const meta = PLAN_MAP[subscription.planId] || PLAN_MAP.growth;
+      try {
+        await Transaction.create({
+          companyId: req.user.companyId,
+          userId: req.user._id,
+          type: 'Credit',
+          credits: openingCredits,
+          description: `${subscription.planName || meta.planName} — Initial Plan Allocation (+${openingCredits} Credits)`,
+          amountDisplay: meta.price || 'Included in Plan',
+          idempotencyKey: `opening-sub-${subscription._id}`,
+          status: 'Completed',
+        });
+      } catch (dupErr) {
+        if (dupErr?.code !== 11000) throw dupErr;
+      }
+      transactions = await Transaction.find({ companyId: req.user.companyId }).sort({ createdAt: -1 }).limit(50);
+    }
+
     res.json({ subscription, transactions });
   } catch (err) {
     res.status(500).json({ message: err.message });

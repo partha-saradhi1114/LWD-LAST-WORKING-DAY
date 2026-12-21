@@ -176,19 +176,9 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
               }}
               onChange={(e) => handleGlobalQueryChange(e.target.value)}
               placeholder="Search Job360 talent, skills, locations..."
-              className="w-full pl-9 pr-12 py-1.5 text-xs lwd-input"
+              className="w-full pl-9 pr-3 py-1.5 text-xs lwd-input"
               aria-invalid={Boolean(searchWarning)}
             />
-            <kbd
-              className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono-code font-semibold rounded border absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none"
-              style={{
-                backgroundColor: 'var(--lwd-surface-muted)',
-                borderColor: 'var(--lwd-border)',
-                color: 'var(--lwd-text-muted)',
-              }}
-            >
-              /
-            </kbd>
           </motion.div>
           <AnimatePresence>
             {searchWarning && (

@@ -92,6 +92,18 @@ const recruiterStatusSchema = z.object({
   status: z.enum(['Active', 'Disabled']),
 });
 
+const updateRecruiterSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Recruiter name must be at least 2 characters')
+    .max(100)
+    .refine((val) => !/\d/.test(val), 'Recruiter name cannot contain numbers')
+    .refine((val) => /^[A-Z]/.test(val), 'Recruiter name must start with a capital letter'),
+  email: z.string().trim().email('Valid work email is required').toLowerCase(),
+  department: z.string().trim().min(2, 'Department is required').max(100),
+});
+
 const recruiterPasswordResetSchema = z.object({
   password: z.string().min(8, 'Temporary password must be at least 8 characters').max(128),
   mustChangePassword: z.boolean().optional().default(true),
@@ -321,6 +333,46 @@ router.post('/recruiters', requireAuth, requirePermission('manageUsers'), async 
 
     const [recruiter] = await attachRecruiterActivity(req.user.companyId, [created]);
     res.status(201).json({ recruiter });
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+});
+
+// Update name, work email, or department for a Recruiter created by the signed-in user
+router.patch('/recruiters/:id', requireAuth, requirePermission('manageUsers'), async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid recruiter ID.' });
+    }
+    const parsed = updateRecruiterSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+
+    const { name, email, department } = parsed.data;
+
+    const target = await CompanyUser.findOne({
+      _id: req.params.id,
+      companyId: req.user.companyId,
+      role: 'Recruiter',
+      createdBy: req.user._id,
+    });
+    if (!target) {
+      return res.status(404).json({ message: 'Recruiter not found in your created recruiters list.' });
+    }
+
+    const emailConflict = await CompanyUser.findOne({ email, _id: { $ne: req.params.id } });
+    if (emailConflict) {
+      return res.status(409).json({ message: 'Another account with this work email already exists.' });
+    }
+
+    target.name = name;
+    target.email = email;
+    target.department = department;
+    await target.save();
+
+    const [recruiter] = await attachRecruiterActivity(req.user.companyId, [target]);
+    res.json({ recruiter });
   } catch (err) {
     res.status(400).json({ message: err.message });
   }

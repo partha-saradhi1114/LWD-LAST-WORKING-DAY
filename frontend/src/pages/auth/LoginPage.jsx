@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Lock, Mail, ArrowRight, ShieldCheck, Sparkles, Eye, EyeOff } from 'lucide-react';
+import { Lock, Mail, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import ThemeSwitcher from '../../components/common/ThemeSwitcher';
 import LwdLogo from '../../components/common/LwdLogo';
@@ -8,20 +8,42 @@ import LwdLogo from '../../components/common/LwdLogo';
 export default function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+
   const savedEmployerEmail = localStorage.getItem('lwd_last_employer_email') || '';
-  const [loginMode, setLoginMode] = useState('employer');
-  const [email, setEmail] = useState(savedEmployerEmail);
-  const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [portalMode, setPortalMode] = useState('employer'); // 'employer' | 'recruiter'
+
+  const [employerEmail, setEmployerEmail] = useState(savedEmployerEmail);
+  const [employerPassword, setEmployerPassword] = useState('');
+  const [showEmployerPwd, setShowEmployerPwd] = useState(false);
+
+  const [recruiterEmail, setRecruiterEmail] = useState('');
+  const [recruiterPassword, setRecruiterPassword] = useState('');
+  const [showRecruiterPwd, setShowRecruiterPwd] = useState(false);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSubmit = async (e) => {
+  const isRecruiterMode = portalMode === 'recruiter';
+
+  const switchPortal = (nextMode) => {
+    setPortalMode(nextMode);
+    setError('');
+  };
+
+  const handleSignIn = async (e, targetMode) => {
     e.preventDefault();
     setError('');
+    const targetEmail = (targetMode === 'recruiter' ? recruiterEmail : employerEmail).trim();
+    const targetPassword = targetMode === 'recruiter' ? recruiterPassword : employerPassword;
+
     setLoading(true);
-    const res = await login({ email: email.trim(), password, portalMode: loginMode });
+    const res = await login({
+      email: targetEmail,
+      password: targetPassword,
+      portalMode: targetMode,
+    });
     setLoading(false);
+
     if (res.ok) {
       navigate('/dashboard');
     } else {
@@ -30,217 +52,315 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row" style={{ backgroundColor: 'var(--lwd-bg)' }}>
-      {/* Left Brand Showcase */}
+    <div
+      className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden"
+      style={{
+        background:
+          'radial-gradient(circle at 18% 20%, rgba(21,94,239,0.08), transparent 45%), radial-gradient(circle at 82% 80%, rgba(14,165,233,0.08), transparent 45%), var(--lwd-bg)',
+      }}
+    >
+      {/* Top Bar */}
+      <div className="w-full max-w-[920px] flex items-center justify-end gap-3 mb-4 px-1">
+        <ThemeSwitcher />
+      </div>
+
+      {/* Centered Sliding Split Card */}
       <div
-        className="lg:w-1/2 p-8 lg:p-14 flex flex-col justify-between relative overflow-hidden"
-        style={{ background: 'var(--lwd-hero-bg)', color: 'var(--lwd-hero-text)' }}
+        className="w-full max-w-[920px] rounded-[28px] overflow-hidden relative shadow-2xl border md:min-h-[540px] md:grid md:grid-cols-2"
+        style={{
+          backgroundColor: 'var(--lwd-surface)',
+          borderColor: 'var(--lwd-border)',
+        }}
       >
-        <div className="flex items-center justify-between">
-          <LwdLogo size="lg" showText />
-          <ThemeSwitcher />
-        </div>
-
-        <div className="my-12 max-w-lg">
-          <span
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold mb-4 border"
-            style={{
-              backgroundColor: 'var(--lwd-hero-badge-bg)',
-              borderColor: 'var(--lwd-hero-badge-border)',
-              color: 'var(--lwd-hero-accent)',
-            }}
+        {/* Sliding Dark Atmospheric Hero Overlay (Desktop) */}
+        <div
+          className={`hidden md:flex flex-col items-center justify-between text-center p-8 lg:p-10 text-white absolute top-0 left-0 w-1/2 h-full z-20 overflow-hidden transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isRecruiterMode ? 'translate-x-0' : 'translate-x-full'
+          }`}
+          style={{
+            background:
+              'linear-gradient(160deg, #0b132b 0%, #162447 45%, #1d3557 78%, #10192b 100%)',
+          }}
+        >
+          {/* Subtle Horizon Silhouette & Glow */}
+          <svg
+            viewBox="0 0 500 220"
+            preserveAspectRatio="none"
+            className="absolute bottom-0 left-0 w-full h-44 opacity-35 pointer-events-none"
+            aria-hidden="true"
           >
-            <Sparkles className="w-3.5 h-3.5" /> Connected with Job360 Network
-          </span>
-          <h2 className="text-3xl lg:text-4xl font-extrabold font-display leading-tight">
-            Discover verified, notice-ready talent from Job360.
-          </h2>
-          <p className="mt-4 text-sm leading-relaxed" style={{ color: 'var(--lwd-hero-subtext)' }}>
-            LWD unifies consented Job360 candidate synchronization, structured shortlisting,
-            credit-protected contact unlocking, and hiring pipeline analytics in one enterprise command center.
-          </p>
+            <path
+              d="M0,180 L90,110 L175,155 L270,80 L365,145 L440,95 L500,135 L500,220 L0,220 Z"
+              fill="#070d19"
+            />
+            <path
+              d="M0,200 L120,145 L220,185 L330,120 L420,165 L500,150 L500,220 L0,220 Z"
+              fill="#030712"
+            />
+          </svg>
+          <div
+            className="absolute -top-24 -right-24 w-64 h-64 rounded-full blur-3xl opacity-30 pointer-events-none"
+            style={{ background: '#38bdf8' }}
+          />
 
-          <div className="grid grid-cols-2 gap-3 mt-8">
-            {[
-              ['Duplicate-Safe Sync', 'Upsert via job360CandidateId'],
-              ['Consent-First Access', 'Granular resume & contact gating'],
-              ['5 RBAC Roles', 'Admin, HR, Recruiter & Hiring Mgr'],
-              ['4 Signature Themes', 'Light & Dark Enterprise Modes'],
-            ].map(([title, desc]) => (
-              <div
-                key={title}
-                className="p-3.5 rounded-xl border"
-                style={{
-                  backgroundColor: 'var(--lwd-hero-badge-bg)',
-                  borderColor: 'var(--lwd-hero-badge-border)',
-                }}
-              >
-                <p className="text-xs font-bold">{title}</p>
-                <p className="text-[11px] mt-0.5 opacity-80">{desc}</p>
-              </div>
-            ))}
+          <div className="relative z-10 w-full flex items-center justify-start">
+            <LwdLogo size="sm" showText onDark />
+          </div>
+
+          <div className="relative z-10 flex flex-col items-center gap-4 max-w-xs my-auto">
+            <h2 className="text-3xl font-extrabold font-display tracking-tight text-white">
+              {isRecruiterMode ? 'Employer Portal' : 'Recruiter Portal'}
+            </h2>
+            <p className="text-xs sm:text-sm leading-relaxed text-slate-200/85">
+              {isRecruiterMode
+                ? 'Signing in as a company admin? Manage your organization profile, plans, and created recruiters.'
+                : 'Signing in as a recruiter? Flip to access the recruiter workspace using your assigned credentials.'}
+            </p>
+            <button
+              type="button"
+              onClick={() => switchPortal(isRecruiterMode ? 'employer' : 'recruiter')}
+              className="mt-1 px-9 py-3 rounded-full border border-white/85 text-[11px] font-bold tracking-[0.12em] uppercase text-white bg-transparent hover:bg-white hover:text-slate-900 transition-colors duration-300 cursor-pointer"
+            >
+              {isRecruiterMode ? 'EMPLOYER SIGN IN' : 'RECRUITER SIGN IN'}
+            </button>
+          </div>
+
+          <div className="relative z-10 flex items-center gap-1.5 text-[11px] text-slate-300/75">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            <span>JWT + OTP Authentication • Role-Based Access</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-2 text-xs opacity-80">
-          <ShieldCheck className="w-4 h-4" />
-          <span>JWT + OTP Authentication • Role-Based Access Control • Audit Logged</span>
-        </div>
-      </div>
-
-      {/* Right Sign In Form */}
-      <div className="flex-1 flex items-center justify-center p-6 lg:p-12">
-        <div className="w-full max-w-md lwd-card p-7 lg:p-8">
-          <a
-            href={import.meta.env.VITE_JOB360_URL || 'http://localhost:3000'}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold mb-4 hover:underline transition"
-            style={{ color: 'var(--lwd-text-muted)' }}
-          >
-            ← Return to Job360 Homepage
-          </a>
-          <h2 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
-            {loginMode === 'recruiter' ? 'Recruiter Sign In' : 'Employer Sign In'}
-          </h2>
-          <p className="text-xs mt-1" style={{ color: 'var(--lwd-text-muted)' }}>
-            {loginMode === 'recruiter'
-              ? 'Sign in with the recruiter credentials created by your company administrator.'
-              : 'Access your company workspace, Job360 candidate pool, and hiring pipelines.'}
-          </p>
-
-          {error && (
-            <div
-              className="mt-4 p-3 rounded-xl text-xs font-semibold"
-              style={{ backgroundColor: 'var(--lwd-danger-soft)', color: 'var(--lwd-danger)' }}
-            >
-              {error}
+        {/* Left Panel: Employer Sign In */}
+        <div
+          className={`p-7 sm:p-10 flex flex-col justify-center transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isRecruiterMode
+              ? 'hidden md:flex md:opacity-0 md:translate-x-8 md:pointer-events-none'
+              : 'flex opacity-100 translate-x-0'
+          }`}
+        >
+          <div className="w-full max-w-sm mx-auto">
+            <div className="flex md:hidden items-center justify-between mb-5">
+              <LwdLogo size="sm" showText />
+              <button
+                type="button"
+                onClick={() => switchPortal('recruiter')}
+                className="text-xs font-bold hover:underline cursor-pointer"
+                style={{ color: 'var(--lwd-primary)' }}
+              >
+                Recruiter Sign In →
+              </button>
             </div>
-          )}
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (loginMode !== 'employer') {
-                      setLoginMode('employer');
-                      setEmail(savedEmployerEmail);
-                      setPassword('');
-                      setError('');
-                    }
-                  }}
-                  className="px-2.5 py-1 text-[11px] font-bold rounded-lg border cursor-pointer"
-                  style={{
-                    backgroundColor: loginMode === 'employer' ? 'var(--lwd-accent-soft)' : 'var(--lwd-surface)',
-                    borderColor: loginMode === 'employer' ? 'var(--lwd-primary)' : 'var(--lwd-border)',
-                    color: loginMode === 'employer' ? 'var(--lwd-accent-text)' : 'var(--lwd-text-secondary)',
-                  }}
-                >
-                  Employer Admin
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (loginMode !== 'recruiter') {
-                      setLoginMode('recruiter');
-                      setEmail('');
-                      setPassword('');
-                      setError('');
-                    }
-                  }}
-                  className="px-2.5 py-1 text-[11px] font-bold rounded-lg border cursor-pointer"
-                  style={{
-                    backgroundColor: loginMode === 'recruiter' ? 'var(--lwd-accent-soft)' : 'var(--lwd-surface)',
-                    borderColor: loginMode === 'recruiter' ? 'var(--lwd-primary)' : 'var(--lwd-border)',
-                    color: loginMode === 'recruiter' ? 'var(--lwd-accent-text)' : 'var(--lwd-text-secondary)',
-                  }}
-                >
-                  Recruiter Sign In
-                </button>
+            <div className="text-center mb-6">
+              <h1 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+                Employer Sign In
+              </h1>
+              <p className="text-xs mt-1.5" style={{ color: 'var(--lwd-text-muted)' }}>
+                Access your company workspace, Job360 candidate pool, and hiring pipelines.
+              </p>
+            </div>
+
+            {!isRecruiterMode && error && (
+              <div
+                className="mb-4 p-3 rounded-xl text-xs font-semibold text-center"
+                style={{ backgroundColor: 'var(--lwd-danger-soft)', color: 'var(--lwd-danger)' }}
+              >
+                {error}
               </div>
-              {loginMode === 'recruiter' && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('kavya.d@acmecorp.demo');
-                    setPassword('LwdEnterprise#2026');
-                    setError('');
-                  }}
-                  className="text-[11px] font-semibold hover:underline cursor-pointer"
-                  style={{ color: 'var(--lwd-text-muted)' }}
-                >
-                  Fill Demo
-                </button>
-              )}
-            </div>
-            <div>
-              <label className="block text-xs font-bold mb-1.5" style={{ color: 'var(--lwd-text-secondary)' }}>
-                Work Email
-              </label>
+            )}
+
+            <form onSubmit={(e) => handleSignIn(e, 'employer')} className="space-y-3.5">
               <div className="relative">
-                <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
+                <Mail
+                  className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+                  style={{ color: 'var(--lwd-text-muted)' }}
+                />
                 <input
                   type="email"
                   required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2.5 text-sm lwd-input"
-                  placeholder="name@company.com"
+                  value={employerEmail}
+                  onChange={(e) => setEmployerEmail(e.target.value)}
+                  className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border outline-none transition"
+                  style={{
+                    backgroundColor: 'var(--lwd-surface-muted)',
+                    borderColor: 'var(--lwd-border)',
+                    color: 'var(--lwd-text)',
+                  }}
+                  placeholder="Work email address"
                 />
               </div>
-            </div>
 
-            <div>
-              <div className="flex items-center justify-between mb-1.5">
-                <label className="text-xs font-bold" style={{ color: 'var(--lwd-text-secondary)' }}>
-                  Password
-                </label>
+              <div className="relative">
+                <Lock
+                  className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+                  style={{ color: 'var(--lwd-text-muted)' }}
+                />
+                <input
+                  type={showEmployerPwd ? 'text' : 'password'}
+                  required
+                  value={employerPassword}
+                  onChange={(e) => setEmployerPassword(e.target.value)}
+                  className="w-full pl-10 pr-10 py-2.5 text-sm rounded-xl border outline-none transition"
+                  style={{
+                    backgroundColor: 'var(--lwd-surface-muted)',
+                    borderColor: 'var(--lwd-border)',
+                    color: 'var(--lwd-text)',
+                  }}
+                  placeholder="Password"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowEmployerPwd((v) => !v)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                  style={{ color: 'var(--lwd-text-muted)' }}
+                  aria-label="Toggle employer password visibility"
+                >
+                  {showEmployerPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              </div>
+
+              <div className="flex justify-end">
                 <Link
                   to="/forgot-password"
-                  className="text-xs font-semibold hover:underline"
+                  className="text-[11px] font-semibold hover:underline"
                   style={{ color: 'var(--lwd-primary)' }}
                 >
                   Forgot password?
                 </Link>
               </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 px-6 rounded-full text-xs font-bold tracking-[0.12em] uppercase lwd-btn-primary cursor-pointer disabled:opacity-60"
+              >
+                {loading && !isRecruiterMode ? 'SIGNING IN...' : 'SIGN IN'}
+              </button>
+            </form>
+
+            <p className="mt-6 text-center text-xs" style={{ color: 'var(--lwd-text-muted)' }}>
+              New employer on LWD?{' '}
+              <Link to="/register" className="font-bold hover:underline" style={{ color: 'var(--lwd-primary)' }}>
+                Create Company Account
+              </Link>
+            </p>
+          </div>
+        </div>
+
+        {/* Right Panel: Recruiter Sign In */}
+        <div
+          className={`p-7 sm:p-10 flex flex-col justify-center transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            isRecruiterMode
+              ? 'flex opacity-100 translate-x-0'
+              : 'hidden md:flex md:opacity-0 md:-translate-x-8 md:pointer-events-none'
+          }`}
+        >
+          <div className="w-full max-w-sm mx-auto">
+            <div className="flex md:hidden items-center justify-between mb-5">
+              <LwdLogo size="sm" showText />
+              <button
+                type="button"
+                onClick={() => switchPortal('employer')}
+                className="text-xs font-bold hover:underline cursor-pointer"
+                style={{ color: 'var(--lwd-primary)' }}
+              >
+                ← Employer Sign In
+              </button>
+            </div>
+
+            <div className="text-center mb-6">
+              <h2 className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+                Recruiter Sign In
+              </h2>
+              <p className="text-xs mt-1.5" style={{ color: 'var(--lwd-text-muted)' }}>
+                Enter the recruiter email and password created by your company administrator.
+              </p>
+            </div>
+
+            {isRecruiterMode && error && (
+              <div
+                className="mb-4 p-3 rounded-xl text-xs font-semibold text-center"
+                style={{ backgroundColor: 'var(--lwd-danger-soft)', color: 'var(--lwd-danger)' }}
+              >
+                {error}
+              </div>
+            )}
+
+            <form onSubmit={(e) => handleSignIn(e, 'recruiter')} className="space-y-3.5">
               <div className="relative">
-                <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
+                <Mail
+                  className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+                  style={{ color: 'var(--lwd-text-muted)' }}
+                />
                 <input
-                  type={showPassword ? 'text' : 'password'}
+                  type="email"
                   required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-9 pr-10 py-2.5 text-sm lwd-input"
-                  placeholder="••••••••••••"
+                  value={recruiterEmail}
+                  onChange={(e) => setRecruiterEmail(e.target.value)}
+                  className="w-full pl-10 pr-3.5 py-2.5 text-sm rounded-xl border outline-none transition"
+                  style={{
+                    backgroundColor: 'var(--lwd-surface-muted)',
+                    borderColor: 'var(--lwd-border)',
+                    color: 'var(--lwd-text)',
+                  }}
+                  placeholder="Recruiter email address"
+                />
+              </div>
+
+              <div className="relative">
+                <Lock
+                  className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2"
+                  style={{ color: 'var(--lwd-text-muted)' }}
+                />
+                <input
+                  type={showRecruiterPwd ? 'text' : 'password'}
+                  required
+                  value={recruiterPassword}
+                  onChange={(e) => setRecruiterPassword(e.target.value)}
+                  className="w-full pl-10 pr-10 py-2.5 text-sm rounded-xl border outline-none transition"
+                  style={{
+                    backgroundColor: 'var(--lwd-surface-muted)',
+                    borderColor: 'var(--lwd-border)',
+                    color: 'var(--lwd-text)',
+                  }}
+                  placeholder="Password"
                 />
                 <button
                   type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                  onClick={() => setShowRecruiterPwd((v) => !v)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 cursor-pointer"
                   style={{ color: 'var(--lwd-text-muted)' }}
-                  aria-label="Toggle password visibility"
+                  aria-label="Toggle recruiter password visibility"
                 >
-                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  {showRecruiterPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
-            </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2.5 px-4 text-sm font-bold lwd-btn-primary flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {loading ? 'Signing in...' : 'Sign In to LWD'}
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </form>
+              <div className="flex justify-end text-[11px]">
+                <Link
+                  to="/forgot-password"
+                  className="font-semibold hover:underline"
+                  style={{ color: 'var(--lwd-primary)' }}
+                >
+                  Forgot password?
+                </Link>
+              </div>
 
-          <p className="mt-6 text-center text-xs" style={{ color: 'var(--lwd-text-muted)' }}>
-            New employer on LWD?{' '}
-            <Link to="/register" className="font-bold hover:underline" style={{ color: 'var(--lwd-primary)' }}>
-              Create Company Account
-            </Link>
-          </p>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-3 px-6 rounded-full text-xs font-bold tracking-[0.12em] uppercase lwd-btn-primary cursor-pointer disabled:opacity-60"
+              >
+                {loading && isRecruiterMode ? 'SIGNING IN...' : 'SIGN IN'}
+              </button>
+            </form>
+
+            <p className="mt-6 text-center text-[11px]" style={{ color: 'var(--lwd-text-muted)' }}>
+              Need recruiter access? Ask your Company Admin to create your login in{' '}
+              <strong style={{ color: 'var(--lwd-text-secondary)' }}>Recruiters</strong>.
+            </p>
+          </div>
         </div>
       </div>
     </div>

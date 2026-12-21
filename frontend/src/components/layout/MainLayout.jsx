@@ -4,7 +4,6 @@ import { AnimatePresence } from 'motion/react';
 import Sidebar from './Sidebar';
 import Navbar from './Navbar';
 import ToastBanner from '../common/ToastBanner';
-import ForcePasswordModal from '../auth/ForcePasswordModal';
 import { MotionPage } from '../motion/MotionPrimitives';
 import { useWorkspace } from '../../context/WorkspaceContext';
 import { PREVIEW_BANNER_NOTICE } from '../../data/previewData';
@@ -44,7 +43,6 @@ export default function MainLayout() {
       </div>
 
       <ToastBanner />
-      <ForcePasswordModal />
     </div>
   );
 }
