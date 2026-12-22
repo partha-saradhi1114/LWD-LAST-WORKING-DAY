@@ -91,16 +91,32 @@ export default function PlansCreditsPage() {
 
       {/* Credit Summary Banner */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="lwd-card p-5">
-          <p className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--lwd-text-muted)' }}>
-            Current Plan
-          </p>
-          <p className="text-2xl font-extrabold font-display mt-1" style={{ color: 'var(--lwd-text)' }}>
-            {currentPlan.name}
-          </p>
-          <p className="text-xs mt-1" style={{ color: 'var(--lwd-primary)' }}>
-            {currentPlan.priceMonthly} / month • {currentPlan.seatsIncluded} Team Seats
-          </p>
+        <div className="lwd-card p-6 flex flex-col justify-between">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+              {currentPlan.name}
+            </h2>
+            <span
+              className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full"
+              style={{ backgroundColor: 'var(--lwd-success-soft)', color: 'var(--lwd-success)' }}
+            >
+              Active
+            </span>
+          </div>
+          <div className="mt-4 space-y-2 text-xs">
+            <div className="flex items-center justify-between">
+              <span style={{ color: 'var(--lwd-text-muted)' }}>Monthly Rate</span>
+              <span className="font-semibold" style={{ color: 'var(--lwd-text)' }}>{currentPlan.priceMonthly}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span style={{ color: 'var(--lwd-text-muted)' }}>Team Seats</span>
+              <span className="font-semibold" style={{ color: 'var(--lwd-text)' }}>{currentPlan.seatsIncluded}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span style={{ color: 'var(--lwd-text-muted)' }}>Billing Cycle</span>
+              <span className="font-semibold" style={{ color: 'var(--lwd-text)' }}>Monthly</span>
+            </div>
+          </div>
         </div>
 
         <div className="lwd-card p-5">
@@ -210,10 +226,10 @@ export default function PlansCreditsPage() {
 
               <motion.button
                 type="button"
-                whileHover={!isCurrent && permissions.manageBilling ? { y: -2, scale: 1.02 } : undefined}
-                whileTap={!isCurrent && permissions.manageBilling ? { scale: 0.97 } : undefined}
+                whileHover={permissions.manageBilling ? { y: -2, scale: 1.02 } : undefined}
+                whileTap={permissions.manageBilling ? { scale: 0.97 } : undefined}
                 transition={LWD_SPRING_SNAPPY}
-                disabled={isCurrent || !permissions.manageBilling}
+                disabled={!permissions.manageBilling}
                 onClick={() => upgradePlan(plan.id)}
                 className={`mt-6 w-full py-2.5 px-4 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
                   isCurrent ? 'rounded-xl border' : 'lwd-btn-gradient'
@@ -225,8 +241,8 @@ export default function PlansCreditsPage() {
                 }
               >
                 <Gem className="w-3.5 h-3.5" />
-                {isCurrent ? 'Active Plan' : `Switch to ${plan.name}`}
-                {!isCurrent && <ArrowUpRight className="w-3.5 h-3.5" />}
+                {isCurrent ? `Renew ${plan.name} (${plan.priceMonthly})` : `Switch to ${plan.name}`}
+                <ArrowUpRight className="w-3.5 h-3.5" />
               </motion.button>
             </motion.div>
           );

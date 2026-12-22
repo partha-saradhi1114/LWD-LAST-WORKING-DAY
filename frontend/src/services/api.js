@@ -71,6 +71,8 @@ export const companyApi = {
   updateRecruiter: (id, payload) => api.patch(`/company/recruiters/${id}`, payload),
   updateRecruiterStatus: (id, status) => api.patch(`/company/recruiters/${id}/status`, { status }),
   resetRecruiterPassword: (id, payload) => api.post(`/company/recruiters/${id}/reset-password`, payload),
+  requestQuota: (payload) => api.post('/company/request-quota', payload),
+  updateRecruiterQuotas: (id, payload) => api.patch(`/company/recruiters/${id}/quotas`, payload),
 };
 
 export const contactApi = {

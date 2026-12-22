@@ -189,7 +189,7 @@ export function WorkspaceProvider({ children }) {
         plansApi.overview(),
         notificationApi.list(),
         job360Api.status(),
-        job360Api.syncLogs(),
+        permissions.manageJob360Api ? job360Api.syncLogs() : Promise.resolve({ data: { logs: [] } }),
       ]);
 
       if (candRes.status === 'fulfilled') {

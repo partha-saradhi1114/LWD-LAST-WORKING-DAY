@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import CandidateProfile from '../models/CandidateProfile.js';
 import CandidateContact from '../models/CandidateContact.js';
 import Subscription from '../models/Subscription.js';
+import CompanyUser from '../models/CompanyUser.js';
 import Transaction from '../models/Transaction.js';
 import AuditLog from '../models/AuditLog.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
@@ -105,7 +106,10 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
     const [items, total, unlockedDocs] = await Promise.all([
       CandidateProfile.find(filter).sort({ matchScore: -1, lastActiveMinutes: 1 }).skip(skip).limit(safeLimit),
       CandidateProfile.countDocuments(filter),
-      CandidateContact.find({ companyId: req.user.companyId }).select('candidateId'),
+      CandidateContact.find({
+        companyId: req.user.companyId,
+        ...(req.user.role === 'Recruiter' ? { unlockedBy: req.user._id } : {}),
+      }).select('candidateId'),
     ]);
 
     const unlockedSet = new Set(unlockedDocs.map((d) => d.candidateId.toString()));
@@ -199,6 +203,17 @@ router.post('/:id/unlock-contact', requireAuth, requirePermission('unlockContact
         unlockedEmail: candidate.contactEmail,
         unlockedPhone: candidate.contactPhone,
       });
+    }
+
+    if (req.user.role === 'Recruiter') {
+      const updatedRecruiter = await CompanyUser.findOneAndUpdate(
+        { _id: req.user._id, allocatedCredits: { $gte: 1 } },
+        { $inc: { allocatedCredits: -1 } },
+        { new: true }
+      );
+      if (!updatedRecruiter) {
+        return res.status(402).json({ message: 'Your allocated recruiter credits are exhausted. Ask your Company Admin to allocate more.' });
+      }
     }
 
     // Atomic credit decrement only if creditsBalance >= 1

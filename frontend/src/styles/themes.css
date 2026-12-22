@@ -8,11 +8,11 @@
   --lwd-theme-name: "Light";
 
   /* Core Design Tokens */
-  --bg: #f3f4f8;
+  --bg: #f8fafc;
   --surface: #ffffff;
   --ink: #12142b;
-  --mute: #6a6e8a;
-  --line: #e4e6ef;
+  --mute: #64748b;
+  --line: #e2e8f0;
   --chip: #eceefa;
 
   /* Brand & Status Tokens */

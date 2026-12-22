@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { v2 as cloudinary } from 'cloudinary';
 import Company from '../models/Company.js';
 import CompanyUser from '../models/CompanyUser.js';
+import Notification from '../models/Notification.js';
 import Job from '../models/Job.js';
 import Shortlist from '../models/Shortlist.js';
 import CandidateContact from '../models/CandidateContact.js';
@@ -74,6 +75,8 @@ const inviteUserSchema = z.object({
   email: z.string().trim().email('Valid work email is required').toLowerCase(),
   role: z.enum(['Company Admin', 'HR Manager', 'Recruiter', 'Hiring Manager']).default('Recruiter'),
   department: z.string().trim().max(100).default('Talent Acquisition'),
+  allocatedCredits: z.coerce.number().int().min(0).optional().default(0),
+  allocatedJobPostings: z.coerce.number().int().min(0).optional().default(0),
 });
 
 const roleUpdateSchema = z.object({
@@ -91,6 +94,8 @@ const createRecruiterSchema = z.object({
   email: z.string().trim().email('Valid work email is required').toLowerCase(),
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
   department: z.string().trim().min(2).max(100).default('Talent Acquisition'),
+  allocatedCredits: z.coerce.number().int().min(0).optional().default(0),
+  allocatedJobPostings: z.coerce.number().int().min(0).optional().default(0),
   mustChangePassword: z.boolean().optional().default(true),
 });
 
@@ -258,6 +263,8 @@ router.post('/users', requireAuth, requirePermission('manageUsers'), async (req,
       passwordHash,
       role,
       department,
+      allocatedCredits: parsed.data.allocatedCredits,
+      allocatedJobPostings: parsed.data.allocatedJobPostings,
       status: 'Invited',
       otpVerified: false,
     });
@@ -331,6 +338,8 @@ router.post('/recruiters', requireAuth, requirePermission('manageUsers'), async 
       passwordHash,
       role: 'Recruiter',
       department,
+      allocatedCredits: parsed.data.allocatedCredits,
+      allocatedJobPostings: parsed.data.allocatedJobPostings,
       status: 'Active',
       otpVerified: true,
       mustChangePassword,
@@ -498,6 +507,41 @@ router.get('/recruiters/:id/activity', requireAuth, requirePermission('manageUse
       shortlists,
       unlocks,
     });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+router.post('/request-quota', requireAuth, async (req, res) => {
+  try {
+    const requestedCredits = Math.max(0, Number(req.body?.credits) || 0);
+    const requestedJobs = Math.max(0, Number(req.body?.jobPostings) || 0);
+    const note = String(req.body?.note || '').trim();
+    const notif = await Notification.create({
+      companyId: req.user.companyId,
+      title: 'Recruiter Quota Request',
+      detail: `${req.user.name} (${req.user.email}) requested +${requestedCredits} credits and +${requestedJobs} job postings.${note ? ` Note: ${note}` : ''}`,
+      type: 'info',
+    });
+    res.status(201).json({ notification: notif, message: 'Quota request sent to your Company Admin.' });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+router.patch('/recruiters/:id/quotas', requireAuth, requirePermission('manageUsers'), async (req, res) => {
+  try {
+    const allocatedCredits = Math.max(0, Number(req.body?.allocatedCredits) || 0);
+    const allocatedJobPostings = Math.max(0, Number(req.body?.allocatedJobPostings) || 0);
+    const recruiter = await CompanyUser.findOneAndUpdate(
+      { _id: req.params.id, companyId: req.user.companyId, role: 'Recruiter' },
+      { $set: { allocatedCredits, allocatedJobPostings } },
+      { new: true }
+    ).select('-passwordHash -otpCode -resetToken');
+    if (!recruiter) {
+      return res.status(404).json({ message: 'Recruiter not found.' });
+    }
+    res.json({ recruiter });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

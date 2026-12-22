@@ -17,7 +17,11 @@ const contactUpdateSchema = z
 
 router.get('/', requireAuth, async (req, res) => {
   try {
-    const contacts = await CandidateContact.find({ companyId: req.user.companyId })
+    const filter = { companyId: req.user.companyId };
+    if (req.user.role === 'Recruiter') {
+      filter.unlockedBy = req.user._id;
+    }
+    const contacts = await CandidateContact.find(filter)
       .populate('candidateId', 'name designation job360CandidateId contactEmail contactPhone')
       .populate('unlockedBy', 'name role')
       .sort({ createdAt: -1 });

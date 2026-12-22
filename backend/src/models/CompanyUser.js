@@ -13,6 +13,8 @@ const companyUserSchema = new mongoose.Schema(
       default: 'Recruiter',
     },
     department: { type: String, default: 'Talent Acquisition' },
+    allocatedCredits: { type: Number, default: 0, min: 0 },
+    allocatedJobPostings: { type: Number, default: 0, min: 0 },
     status: { type: String, enum: ['Active', 'Invited', 'Disabled'], default: 'Active' },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'CompanyUser', default: null, index: true },
     mustChangePassword: { type: Boolean, default: false },

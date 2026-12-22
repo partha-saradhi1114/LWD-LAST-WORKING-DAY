@@ -28,12 +28,14 @@ import {
   CartesianGrid,
 } from 'recharts';
 import StatSparkCard from '../components/common/StatSparkCard';
+import Modal from '../components/common/Modal';
 import { AnimatedCounter, MotionSection } from '../components/motion/MotionPrimitives';
 import { LottieEmptyBeacon } from '../components/motion/LottieWidgets';
 import { LWD_EASE, LWD_SPRING_SNAPPY, staggerContainer, staggerItem } from '../components/motion/motionTokens';
 import EmployerDashboardView from '../components/dashboard/EmployerDashboardView';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
+import { companyApi } from '../services/api';
 import { DASHBOARD_ANALYTICS } from '../data/previewData';
 
 const PIE_COLORS = ['#155EEF', '#0EA5E9', '#38BDF8', '#10B981'];
@@ -79,7 +81,11 @@ function RecruiterDashboardView() {
     credits,
     profileViewsCount,
     syncLogs,
+    notify,
   } = useWorkspace();
+  const [quotaModalOpen, setQuotaModalOpen] = useState(false);
+  const [quotaForm, setQuotaForm] = useState({ credits: '', jobPostings: '', note: '' });
+  const [sendingQuota, setSendingQuota] = useState(false);
 
   const recentlyActiveCount = candidates.filter((c) => c.lastActiveMinutes <= 360).length;
   const activeJobsCount = jobs.filter((j) => j.status === 'Active').length;
@@ -277,6 +283,23 @@ function RecruiterDashboardView() {
               <Users className="w-3.5 h-3.5" />
               Browse Candidates
             </motion.button>
+            {isRecruiter && (
+              <motion.button
+                type="button"
+                whileHover={prefersReduced ? undefined : { y: -1 }}
+                whileTap={prefersReduced ? undefined : { scale: 0.98 }}
+                onClick={() => setQuotaModalOpen(true)}
+                className="px-4 py-2.5 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer border"
+                style={{
+                  backgroundColor: 'rgba(245,158,11,0.2)',
+                  borderColor: 'rgba(245,158,11,0.45)',
+                  color: '#FEF3C7',
+                }}
+              >
+                <Gem className="w-3.5 h-3.5" />
+                Request Credits
+              </motion.button>
+            )}
             <motion.button
               type="button"
               whileHover={prefersReduced ? undefined : { y: -1 }}
@@ -343,10 +366,10 @@ function RecruiterDashboardView() {
           index={3}
           icon={Gem}
           label="Remaining Credits"
-          value={credits}
+          value={isRecruiter ? (user?.allocatedCredits ?? 0) : credits}
           trend="Available"
           accentColor="#F59E0B"
-          sparkData={[credits, credits, credits, credits, credits]}
+          sparkData={isRecruiter ? [user?.allocatedCredits ?? 0] : [credits, credits, credits, credits, credits]}
           onClick={() => navigate(isRecruiter ? '/candidates' : '/plans')}
         />
       </div>
@@ -934,6 +957,84 @@ function RecruiterDashboardView() {
           )}
         </MotionSection>
       </div>
+
+      <Modal open={quotaModalOpen} onClose={() => setQuotaModalOpen(false)} title="Request Credits & Job Postings">
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setSendingQuota(true);
+            try {
+              const c = Number(quotaForm.credits) || 0;
+              const j = Number(quotaForm.jobPostings) || 0;
+              await companyApi.requestQuota({ credits: c, jobPostings: j, note: quotaForm.note });
+              notify(`Quota request (+${c} credits, +${j} job postings) sent to your Company Admin.`);
+              setQuotaModalOpen(false);
+              setQuotaForm({ credits: '', jobPostings: '', note: '' });
+            } catch (err) {
+              notify(err.response?.data?.message || 'Failed to send quota request.', 'error');
+            } finally {
+              setSendingQuota(false);
+            }
+          }}
+          className="space-y-4 text-xs"
+        >
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+                Credits Needed
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                placeholder="e.g. 25"
+                value={quotaForm.credits}
+                onChange={(e) => setQuotaForm((p) => ({ ...p, credits: e.target.value.replace(/\D/g, '') }))}
+                className="w-full px-3 py-2 lwd-input font-semibold"
+              />
+            </div>
+            <div>
+              <label className="block font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+                Job Postings Needed
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                required
+                placeholder="e.g. 5"
+                value={quotaForm.jobPostings}
+                onChange={(e) => setQuotaForm((p) => ({ ...p, jobPostings: e.target.value.replace(/\D/g, '') }))}
+                className="w-full px-3 py-2 lwd-input font-semibold"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="block font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+              Note for Company Admin (Optional)
+            </label>
+            <textarea
+              rows={2}
+              placeholder="e.g. Urgent hiring for React & Node.js roles"
+              value={quotaForm.note}
+              onChange={(e) => setQuotaForm((p) => ({ ...p, note: e.target.value }))}
+              className="w-full px-3 py-2 lwd-input"
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setQuotaModalOpen(false)}
+              className="px-4 py-2 font-semibold rounded-lg border cursor-pointer"
+              style={{ borderColor: 'var(--lwd-border)' }}
+            >
+              Cancel
+            </button>
+            <button type="submit" disabled={sendingQuota} className="px-4 py-2 font-bold lwd-btn-primary cursor-pointer disabled:opacity-50">
+              {sendingQuota ? 'Sending...' : 'Send Request'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

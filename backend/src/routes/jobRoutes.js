@@ -137,6 +137,17 @@ router.post('/', requireAuth, requirePermission('manageJobs'), async (req, res) 
       return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
     }
 
+    if (req.user.role === 'Recruiter') {
+      const activeCount = await Job.countDocuments({
+        createdBy: req.user._id,
+        status: { $ne: 'Archived' },
+      });
+      if (activeCount >= (req.user.allocatedJobPostings || 0)) {
+        return res.status(403).json({
+          message: `Job posting limit reached (${req.user.allocatedJobPostings || 0} allocated). Ask your Company Admin to increase your quota.`,
+        });
+      }
+    }
     const data = parsed.data;
     const expStr = data.experience !== undefined ? String(data.experience) : undefined;
     const job = await Job.create({

@@ -304,6 +304,8 @@ export default function RecruitersPage() {
         name: trimmedName,
         email: trimmedEmail,
         password,
+        allocatedCredits: Number(createForm.allocatedCredits) || 0,
+        allocatedJobPostings: Number(createForm.allocatedJobPostings) || 0,
         mustChangePassword: false,
       });
 
@@ -953,6 +955,41 @@ export default function RecruitersPage() {
                   </div>
                 </div>
 
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                      Allocated Credits
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="e.g. 25"
+                      value={createForm.allocatedCredits ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, '');
+                        setCreateForm((prev) => ({ ...prev, allocatedCredits: val === '' ? '' : Number(val) }));
+                      }}
+                      className="w-full px-3 py-2 lwd-input font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                      Allocated Job Postings
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="e.g. 5"
+                      value={createForm.allocatedJobPostings ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, '');
+                        setCreateForm((prev) => ({ ...prev, allocatedJobPostings: val === '' ? '' : Number(val) }));
+                      }}
+                      className="w-full px-3 py-2 lwd-input font-semibold"
+                    />
+                  </div>
+                </div>
+
                 <div className="pt-2 flex items-center justify-end gap-2">
                   <button
                     type="button"
@@ -1060,6 +1097,41 @@ export default function RecruitersPage() {
                   />
                 </div>
 
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                      Allocated Credits
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="e.g. 25"
+                      value={createForm.allocatedCredits ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, '');
+                        setCreateForm((prev) => ({ ...prev, allocatedCredits: val === '' ? '' : Number(val) }));
+                      }}
+                      className="w-full px-3 py-2 lwd-input font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                      Allocated Job Postings
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="e.g. 5"
+                      value={createForm.allocatedJobPostings ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, '');
+                        setCreateForm((prev) => ({ ...prev, allocatedJobPostings: val === '' ? '' : Number(val) }));
+                      }}
+                      className="w-full px-3 py-2 lwd-input font-semibold"
+                    />
+                  </div>
+                </div>
+
                 <div className="pt-2 flex items-center justify-end gap-2">
                   <button
                     type="button"
@@ -1135,6 +1207,41 @@ export default function RecruitersPage() {
                     >
                       {showResetPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                      Allocated Credits
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="e.g. 25"
+                      value={createForm.allocatedCredits ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, '');
+                        setCreateForm((prev) => ({ ...prev, allocatedCredits: val === '' ? '' : Number(val) }));
+                      }}
+                      className="w-full px-3 py-2 lwd-input font-semibold"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold mb-1 block" style={{ color: 'var(--lwd-text-secondary)' }}>
+                      Allocated Job Postings
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="e.g. 5"
+                      value={createForm.allocatedJobPostings ?? ''}
+                      onChange={(e) => {
+                        const val = e.target.value.replace(/\D/g, '');
+                        setCreateForm((prev) => ({ ...prev, allocatedJobPostings: val === '' ? '' : Number(val) }));
+                      }}
+                      className="w-full px-3 py-2 lwd-input font-semibold"
+                    />
                   </div>
                 </div>
 

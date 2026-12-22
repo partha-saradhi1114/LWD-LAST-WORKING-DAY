@@ -143,6 +143,8 @@ router.post('/verify-otp', authLimiter, async (req, res) => {
         email: user.email,
         role: user.role,
         companyId: user.companyId,
+        allocatedCredits: user.allocatedCredits ?? 0,
+        allocatedJobPostings: user.allocatedJobPostings ?? 0,
         mustChangePassword: Boolean(user.mustChangePassword),
       },
     });
@@ -180,6 +182,8 @@ router.post('/login', authLimiter, async (req, res) => {
         email: user.email,
         role: user.role,
         companyId: user.companyId,
+        allocatedCredits: user.allocatedCredits ?? 0,
+        allocatedJobPostings: user.allocatedJobPostings ?? 0,
         mustChangePassword: Boolean(user.mustChangePassword),
       },
     });
