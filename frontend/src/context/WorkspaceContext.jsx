@@ -119,6 +119,7 @@ export function WorkspaceProvider({ children }) {
   const [applications, setApplications] = useState(PREVIEW_APPLICATIONS);
   const [contacts, setContacts] = useState(PREVIEW_CONTACTS);
   const [teamUsers, setTeamUsers] = useState(PREVIEW_USERS);
+  const [loginActivity, setLoginActivity] = useState(null);
 
   const [currentPlanId, setCurrentPlanId] = useState('growth');
   const [credits, setCredits] = useState(248);
@@ -210,8 +211,12 @@ export function WorkspaceProvider({ children }) {
             ...u,
             id: u._id || u.id,
             lastLogin: u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleString() : 'Never',
+            loginCount: Number(u.loginCount || (u.lastLoginAt ? 1 : 0)),
           }))
         );
+        if (usersRes.value.data?.loginActivity) {
+          setLoginActivity(usersRes.value.data.loginActivity);
+        }
       }
 
       const rawApps = appsRes.status === 'fulfilled' ? appsRes.value.data?.applications || [] : [];
@@ -736,6 +741,7 @@ export function WorkspaceProvider({ children }) {
         applications,
         contacts,
         teamUsers,
+        loginActivity,
         currentPlanId,
         credits,
         transactions,

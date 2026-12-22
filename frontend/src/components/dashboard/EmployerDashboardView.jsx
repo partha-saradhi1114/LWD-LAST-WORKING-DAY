@@ -5,28 +5,24 @@ import {
   MessageSquare,
   Gem,
   Bell,
-  Settings,
   BadgeCheck,
   MapPin,
   Globe,
   Users,
   Unlock,
   CheckCheck,
-  RefreshCw,
   ArrowRight,
   Briefcase,
   BookmarkCheck,
   Send,
-  ShieldCheck,
   Sparkles,
   Clock,
 } from 'lucide-react';
 import StatSparkCard from '../common/StatSparkCard';
 import { AnimatedCounter, MotionSection } from '../motion/MotionPrimitives';
 import { LWD_EASE } from '../motion/motionTokens';
-import { useAuth } from '../../context/AuthContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { ROLE_PERMISSIONS, SUBSCRIPTION_PLANS } from '../../data/previewData';
+import { SUBSCRIPTION_PLANS } from '../../data/previewData';
 
 function getProfileCompletion(company) {
   const fields = [
@@ -48,7 +44,6 @@ function getProfileCompletion(company) {
 export default function EmployerDashboardView() {
   const navigate = useNavigate();
   const prefersReduced = useReducedMotion();
-  const { user, permissions } = useAuth();
   const {
     company,
     contacts,
@@ -60,8 +55,6 @@ export default function EmployerDashboardView() {
     markAllNotificationsRead,
     teamUsers,
     job360Config,
-    syncLogs,
-    triggerJob360SandboxSync,
     jobs,
     shortlists,
     applications,
@@ -88,19 +81,6 @@ export default function EmployerDashboardView() {
 
   const creditAllowance = Number(currentPlan.creditsIncluded) || 250;
   const creditPercent = Math.min(100, Math.round((Number(credits || 0) / creditAllowance) * 100));
-
-  const roleKey = user?.role || 'Company Admin';
-  const roleCaps = ROLE_PERMISSIONS[roleKey] || permissions || {};
-  const enabledCapsCount = Object.entries(roleCaps).filter(
-    ([key, val]) => key !== 'label' && Boolean(val)
-  ).length;
-  const latestSyncLog = syncLogs[0];
-
-  const roleBreakdown = teamUsers.reduce((acc, member) => {
-    const r = member.role || 'Member';
-    acc[r] = (acc[r] || 0) + 1;
-    return acc;
-  }, {});
 
   return (
     <div className="space-y-6">
@@ -681,139 +661,6 @@ export default function EmployerDashboardView() {
           </div>
         </MotionSection>
       </div>
-
-      {/* 5. Settings, Team RBAC & Job360 Sync Module Card */}
-      <MotionSection delay={0.25} className="lwd-card lwd-card-hover p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div
-              className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
-              style={{
-                backgroundColor: 'color-mix(in srgb, #10b981 12%, var(--lwd-surface))',
-                color: '#059669',
-              }}
-            >
-              <Settings className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-sm font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
-                Settings, Team Access & Job360 Sync
-              </h2>
-              <p className="text-[11px]" style={{ color: 'var(--lwd-text-muted)' }}>
-                Workspace members, role permissions, and Job360 synchronization health
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {permissions?.manageJob360Api && (
-              <button
-                type="button"
-                onClick={triggerJob360SandboxSync}
-                className="px-3 py-1.5 text-xs font-bold lwd-btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-                Run Sync
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => navigate('/settings')}
-              className="px-3 py-1.5 text-xs font-bold lwd-btn-primary inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              Open Settings <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {/* Team & RBAC Subpanel */}
-          <div
-            className="p-4 rounded-xl border space-y-3"
-            style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)' }}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
-                <ShieldCheck className="w-4 h-4" style={{ color: 'var(--lwd-primary)' }} />
-                Team & Role Permissions
-              </span>
-              <span className="text-[11px] font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>
-                {teamUsers.length} Members
-              </span>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5">
-              {Object.entries(roleBreakdown).map(([roleName, count]) => (
-                <span
-                  key={roleName}
-                  className="text-[11px] font-semibold px-2.5 py-1 rounded-full border"
-                  style={{
-                    backgroundColor: 'var(--lwd-surface)',
-                    borderColor: 'var(--lwd-border)',
-                    color: 'var(--lwd-text-secondary)',
-                  }}
-                >
-                  {roleName}: {count}
-                </span>
-              ))}
-            </div>
-
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px]" style={{ color: 'var(--lwd-text-muted)' }}>
-                Signed in as <strong style={{ color: 'var(--lwd-text)' }}>{roleKey}</strong> ({enabledCapsCount} enabled permissions)
-              </p>
-              {permissions?.manageUsers && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/recruiters')}
-                  className="text-[11px] font-bold inline-flex items-center gap-1 shrink-0 cursor-pointer hover:underline"
-                  style={{ color: 'var(--lwd-primary)' }}
-                >
-                  Manage Recruiters <ArrowRight className="w-3 h-3" />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* Job360 Sync Subpanel */}
-          <div
-            className="p-4 rounded-xl border space-y-2.5"
-            style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)' }}
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold" style={{ color: 'var(--lwd-text)' }}>
-                Job360 Integration
-              </span>
-              <span
-                className="text-[10px] font-bold px-2.5 py-0.5 rounded-full"
-                style={{
-                  backgroundColor: job360Config.connected ? 'var(--lwd-success-soft)' : 'var(--lwd-surface)',
-                  color: job360Config.connected ? 'var(--lwd-success)' : 'var(--lwd-text-secondary)',
-                }}
-              >
-                {job360Config.mode}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2 text-[11px]">
-              <div>
-                <span style={{ color: 'var(--lwd-text-muted)' }}>Frequency:</span>{' '}
-                <strong style={{ color: 'var(--lwd-text)' }}>{job360Config.syncFrequency}</strong>
-              </div>
-              <div>
-                <span style={{ color: 'var(--lwd-text-muted)' }}>Consent Filter:</span>{' '}
-                <strong style={{ color: 'var(--lwd-text)' }}>
-                  {job360Config.enforceConsent ? 'Enforced' : 'Off'}
-                </strong>
-              </div>
-            </div>
-
-            <p className="text-[11px] truncate" style={{ color: 'var(--lwd-text-muted)' }}>
-              Last Sync ({job360Config.lastSyncAt}): {latestSyncLog?.message || 'Ready'}
-            </p>
-          </div>
-        </div>
-      </MotionSection>
 
       {/* Compact Cross-Workspace Hiring Totals Strip */}
       <MotionSection delay={0.3} className="lwd-card p-4">

@@ -6,6 +6,7 @@ import Company from '../models/Company.js';
 import CompanyUser from '../models/CompanyUser.js';
 import Subscription from '../models/Subscription.js';
 import Transaction from '../models/Transaction.js';
+import AuditLog from '../models/AuditLog.js';
 import { requireAuth } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/rateLimiter.js';
 import { formatZodError } from '../utils/validation.js';
@@ -13,7 +14,16 @@ import { formatZodError } from '../utils/validation.js';
 const router = express.Router();
 
 const registerSchema = z.object({
-  name: z.string().trim().min(2, 'Name must be at least 2 characters').max(100),
+  name: z
+    .string()
+    .trim()
+    .min(2, 'Name must be at least 2 characters')
+    .max(100)
+    .refine((val) => !/\d/.test(val), 'Name cannot contain numbers')
+    .refine(
+      (val) => /^[A-Z][A-Za-z ]*$/.test(val),
+      'Name must start with a capital letter and contain only letters'
+    ),
   companyName: z
     .string()
     .trim()
@@ -132,7 +142,22 @@ router.post('/verify-otp', authLimiter, async (req, res) => {
     user.otpCode = null;
     user.otpExpiresAt = null;
     user.lastLoginAt = new Date();
+    user.loginCount = (user.loginCount || 0) + 1;
     await user.save();
+
+    await AuditLog.create({
+      companyId: user.companyId,
+      actorUserId: user._id,
+      action: 'USER_LOGIN',
+      targetType: 'CompanyUser',
+      targetId: user._id.toString(),
+      metadata: {
+        role: user.role,
+        name: user.name,
+        email: user.email,
+        method: 'otp-verify',
+      },
+    });
 
     const token = signJwt(user);
     res.json({
@@ -169,7 +194,22 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.status(403).json({ message: 'Account is disabled.' });
     }
     user.lastLoginAt = new Date();
+    user.loginCount = (user.loginCount || 0) + 1;
     await user.save();
+
+    await AuditLog.create({
+      companyId: user.companyId,
+      actorUserId: user._id,
+      action: 'USER_LOGIN',
+      targetType: 'CompanyUser',
+      targetId: user._id.toString(),
+      metadata: {
+        role: user.role,
+        name: user.name,
+        email: user.email,
+        method: 'password',
+      },
+    });
 
     const token = signJwt(user);
     res.json({
