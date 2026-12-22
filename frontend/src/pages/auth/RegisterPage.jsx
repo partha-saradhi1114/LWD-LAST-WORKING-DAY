@@ -1,9 +1,15 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Building2, Mail, Lock, User, KeyRound, ArrowRight } from 'lucide-react';
+import { Building2, Mail, Lock, User, KeyRound, ArrowRight, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import ThemeSwitcher from '../../components/common/ThemeSwitcher';
 import LwdLogo from '../../components/common/LwdLogo';
+
+const sanitizePersonName = (raw) =>
+  String(raw || '')
+    .replace(/[^A-Za-z ]/g, '')
+    .replace(/^\s+/, '')
+    .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
 
 export default function RegisterPage() {
   const { register, verifyOtp } = useAuth();
@@ -11,22 +17,62 @@ export default function RegisterPage() {
 
   const [step, setStep] = useState('form'); // 'form' | 'otp'
   const [form, setForm] = useState({
-    name: '',
+    firstName: '',
+    lastName: '',
     companyName: '',
     email: '',
     password: '',
     role: 'Company Admin',
   });
+  const [nameWarning, setNameWarning] = useState({ first: '', last: '' });
   const [otp, setOtp] = useState('');
   const [devOtpHint, setDevOtpHint] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+
+  const unlockInput = (e) => {
+    if (e.currentTarget.hasAttribute('readonly')) {
+      e.currentTarget.removeAttribute('readonly');
+    }
+  };
+
+  const handleNameChange = (field, raw) => {
+    const hadDisallowed = /[^A-Za-z ]/.test(raw);
+    const cleaned = sanitizePersonName(raw);
+    setForm((prev) => ({
+      ...prev,
+      [field === 'first' ? 'firstName' : 'lastName']: cleaned,
+    }));
+    setNameWarning((prev) => ({
+      ...prev,
+      [field]: hadDisallowed ? 'Numbers and special characters are not allowed.' : '',
+    }));
+  };
 
   const handleRegister = async (e) => {
     e.preventDefault();
     setError('');
-    const trimmedName = form.name.trim();
+    const firstName = form.firstName.trim();
+    const lastName = form.lastName.trim();
     const trimmedCompany = form.companyName.trim();
     const trimmedEmail = form.email.trim();
+    if (!firstName) {
+      setError('First Name is required.');
+      return;
+    }
+    if (!/^[A-Z][A-Za-z ]*$/.test(firstName)) {
+      setError('First Name must start with a capital letter and cannot contain numbers or special characters.');
+      return;
+    }
+    if (!lastName) {
+      setError('Last Name is required.');
+      return;
+    }
+    if (!/^[A-Z][A-Za-z ]*$/.test(lastName)) {
+      setError('Last Name must start with a capital letter and cannot contain numbers or special characters.');
+      return;
+    }
+    const trimmedName = `${firstName} ${lastName}`.replace(/\s+/g, ' ').trim();
     if (trimmedName.length < 2) {
       setError('Full name must be at least 2 characters.');
       return;
@@ -61,6 +107,8 @@ export default function RegisterPage() {
     if (res.ok) {
       setDevOtpHint(res.devOtp || '482910');
       setStep('otp');
+    } else if (res.message) {
+      setError(res.message);
     }
   };
 
@@ -72,7 +120,8 @@ export default function RegisterPage() {
       setError('Please enter the 6-digit numeric OTP code.');
       return;
     }
-    const res = await verifyOtp({ ...form, email: form.email.trim(), otp: cleanOtp });
+    const trimmedName = `${form.firstName.trim()} ${form.lastName.trim()}`.replace(/\s+/g, ' ').trim();
+    const res = await verifyOtp({ ...form, name: trimmedName, email: form.email.trim(), otp: cleanOtp });
     if (res.ok) {
       navigate('/dashboard');
     } else {
@@ -106,42 +155,74 @@ export default function RegisterPage() {
         )}
 
         {step === 'form' ? (
-          <form onSubmit={handleRegister} className="space-y-4">
+          <form onSubmit={handleRegister} autoComplete="off" className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block text-xs font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
-                  Full Name
+                  First Name
                 </label>
                 <div className="relative">
                   <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
                   <input
                     required
-                    value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    name="lwd_reg_firstname"
+                    autoComplete="off"
+                    value={form.firstName}
+                    onChange={(e) => handleNameChange('first', e.target.value)}
                     className="w-full pl-9 pr-3 py-2 text-sm lwd-input"
-                    placeholder="Meera Krishnan"
+                    placeholder="First Name"
                   />
                 </div>
+                {nameWarning.first && (
+                  <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                    {nameWarning.first}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-xs font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
-                  Company Name
+                  Last Name
                 </label>
                 <div className="relative">
-                  <Building2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
+                  <User className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
                   <input
                     required
-                    value={form.companyName}
-                    onChange={(e) => {
-                      const cleaned = e.target.value
-                        .replace(/\d+/g, '')
-                        .replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
-                      setForm({ ...form, companyName: cleaned });
-                    }}
+                    name="lwd_reg_lastname"
+                    autoComplete="off"
+                    value={form.lastName}
+                    onChange={(e) => handleNameChange('last', e.target.value)}
                     className="w-full pl-9 pr-3 py-2 text-sm lwd-input"
-                    placeholder="Acme Talent Labs"
+                    placeholder="Last Name"
                   />
                 </div>
+                {nameWarning.last && (
+                  <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                    {nameWarning.last}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+                Company Name
+              </label>
+              <div className="relative">
+                <Building2 className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
+                <input
+                  required
+                  name="lwd_reg_company"
+                  autoComplete="off"
+                  value={form.companyName}
+                  onChange={(e) => {
+                    const cleaned = e.target.value
+                      .replace(/\d+/g, '')
+                      .replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
+                    setForm({ ...form, companyName: cleaned });
+                  }}
+                  className="w-full pl-9 pr-3 py-2 text-sm lwd-input"
+                  placeholder="Enter company name"
+                />
               </div>
             </div>
 
@@ -154,11 +235,17 @@ export default function RegisterPage() {
                   <Mail className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
                   <input
                     type="email"
+                    name="lwd_reg_email"
                     required
+                    autoComplete="off"
+                    readOnly
+                    onFocus={unlockInput}
+                    onMouseDown={unlockInput}
+                    onTouchStart={unlockInput}
                     value={form.email}
                     onChange={(e) => setForm({ ...form, email: e.target.value })}
                     className="w-full pl-9 pr-3 py-2 text-sm lwd-input"
-                    placeholder="hr@company.com"
+                    placeholder="Enter work email"
                   />
                 </div>
               </div>
@@ -173,7 +260,6 @@ export default function RegisterPage() {
                 >
                   <option value="Company Admin">Company Admin</option>
                   <option value="Recruiter">Recruiter</option>
-                  <option value="HR Manager">HR Manager</option>
                 </select>
               </div>
             </div>
@@ -185,14 +271,29 @@ export default function RegisterPage() {
               <div className="relative">
                 <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style={{ color: 'var(--lwd-text-muted)' }} />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
+                  name="lwd_reg_secret"
                   minLength={8}
                   required
+                  autoComplete="new-password"
+                  readOnly
+                  onFocus={unlockInput}
+                  onMouseDown={unlockInput}
+                  onTouchStart={unlockInput}
                   value={form.password}
                   onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  className="w-full pl-9 pr-3 py-2 text-sm lwd-input"
-                  placeholder="Create strong password"
+                  className="w-full pl-9 pr-10 py-2 text-sm lwd-input"
+                  placeholder="Enter password"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                  style={{ color: 'var(--lwd-text-muted)' }}
+                  aria-label="Toggle password visibility"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 

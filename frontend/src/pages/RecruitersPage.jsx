@@ -745,6 +745,9 @@ export default function RecruitersPage() {
                       <span>
                         Created: {rec.createdAt ? new Date(rec.createdAt).toLocaleDateString() : 'Today'}
                       </span>
+                      <span>
+                        Created by: {rec.createdBy?.name || user?.name || 'Admin'}
+                      </span>
                     </p>
                   </div>
                 </button>
@@ -1368,7 +1371,9 @@ export default function RecruitersPage() {
         title={activityTarget?.name || 'Recruiter Activity'}
         subtitle={
           activityTarget
-            ? `${activityTarget.email} · ${activityTarget.status}`
+            ? `${activityTarget.email} · ${activityTarget.status} · Created by ${
+                activityTarget.createdBy?.name || user?.name || 'Admin'
+              }`
             : ''
         }
         maxWidth="max-w-2xl"

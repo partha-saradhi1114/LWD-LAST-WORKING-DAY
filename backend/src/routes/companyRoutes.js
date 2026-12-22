@@ -9,6 +9,7 @@ import Notification from '../models/Notification.js';
 import Job from '../models/Job.js';
 import Shortlist from '../models/Shortlist.js';
 import CandidateContact from '../models/CandidateContact.js';
+import AuditLog from '../models/AuditLog.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { formatZodError, isValidObjectId } from '../utils/validation.js';
 
@@ -122,6 +123,7 @@ const recruiterPasswordResetSchema = z.object({
 
 async function attachRecruiterActivity(companyId, recruiters) {
   if (!recruiters.length) return [];
+  await CompanyUser.populate(recruiters, { path: 'createdBy', select: 'name email' });
   const ids = recruiters.map((r) => r._id);
 
   const [jobStats, shortlistStats, unlockStats] = await Promise.all([
@@ -233,10 +235,55 @@ router.post('/logo', requireAuth, requirePermission('manageCompany'), (req, res)
 
 router.get('/users', requireAuth, async (req, res) => {
   try {
-    const users = await CompanyUser.find({ companyId: req.user.companyId })
-      .select('-passwordHash -otpCode -resetToken')
-      .sort({ createdAt: -1 });
-    res.json({ users });
+    const [users, loginLogs] = await Promise.all([
+      CompanyUser.find({ companyId: req.user.companyId })
+        .select('-passwordHash -otpCode -resetToken')
+        .sort({ createdAt: -1 }),
+      AuditLog.find({ companyId: req.user.companyId, action: 'USER_LOGIN' })
+        .sort({ createdAt: -1 })
+        .limit(30),
+    ]);
+
+    const employerUsers = users.filter((u) => u.role !== 'Recruiter');
+    const recruiterUsers = users.filter((u) => u.role === 'Recruiter');
+
+    const countLogins = (list) =>
+      list.reduce((sum, u) => sum + Number(u.loginCount || (u.lastLoginAt ? 1 : 0)), 0);
+
+    const recentFromLogs = loginLogs.map((log) => ({
+      id: log._id,
+      userId: log.actorUserId,
+      name: log.metadata?.name || 'Workspace User',
+      email: log.metadata?.email || '',
+      role: log.metadata?.role || 'Recruiter',
+      timestamp: log.createdAt,
+    }));
+
+    const fallbackRecent = users
+      .filter((u) => u.lastLoginAt)
+      .sort((a, b) => new Date(b.lastLoginAt) - new Date(a.lastLoginAt))
+      .slice(0, 15)
+      .map((u) => ({
+        id: `last-${u._id}`,
+        userId: u._id,
+        name: u.name,
+        email: u.email,
+        role: u.role,
+        timestamp: u.lastLoginAt,
+      }));
+
+    res.json({
+      users,
+      loginActivity: {
+        employerAccounts: employerUsers.length,
+        employerSignedIn: employerUsers.filter((u) => Boolean(u.lastLoginAt)).length,
+        employerTotalLogins: countLogins(employerUsers),
+        recruiterAccounts: recruiterUsers.length,
+        recruiterSignedIn: recruiterUsers.filter((u) => Boolean(u.lastLoginAt)).length,
+        recruiterTotalLogins: countLogins(recruiterUsers),
+        recentLogins: recentFromLogs.length > 0 ? recentFromLogs : fallbackRecent,
+      },
+    });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

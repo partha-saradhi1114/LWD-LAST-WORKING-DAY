@@ -24,6 +24,7 @@ const companyUserSchema = new mongoose.Schema(
     resetToken: { type: String, default: null },
     resetTokenExpiresAt: { type: Date, default: null },
     lastLoginAt: { type: Date, default: null },
+    loginCount: { type: Number, default: 0 },
   },
   { timestamps: true, collection: 'companyusers' }
 );

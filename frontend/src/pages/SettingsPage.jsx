@@ -7,7 +7,6 @@ import {
   Lock,
   RefreshCw,
   PlugZap,
-  UserPlus,
   AlertTriangle,
   CheckCircle2,
 } from 'lucide-react';
@@ -17,17 +16,11 @@ import { ROLE_PERMISSIONS } from '../data/previewData';
 import { LWD_SPRING_SNAPPY } from '../components/motion/motionTokens';
 import { authApi } from '../services/api';
 
-const sanitizePersonName = (raw) =>
-  String(raw || '')
-    .replace(/[^A-Za-z ]/g, '')
-    .replace(/^\s+/, '')
-    .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
-
 export default function SettingsPage() {
   const { user, permissions } = useAuth();
   const {
     teamUsers,
-    addTeamMember,
+    loginActivity,
     job360Config,
     setJob360Config,
     saveJob360Config,
@@ -37,14 +30,6 @@ export default function SettingsPage() {
   } = useWorkspace();
 
   const [tab, setTab] = useState('account');
-  const [inviteForm, setInviteForm] = useState({
-    firstName: '',
-    lastName: '',
-    email: '',
-    role: 'Recruiter',
-    department: 'Engineering Hiring',
-  });
-  const [nameWarning, setNameWarning] = useState({ first: '', last: '' });
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '' });
   const [savingPassword, setSavingPassword] = useState(false);
   const [notifPrefs, setNotifPrefs] = useState({
@@ -53,69 +38,6 @@ export default function SettingsPage() {
     syncFailureAlerts: true,
     creditLowWarning: true,
   });
-
-  const handleInviteNameChange = (field, raw) => {
-    const hadDisallowed = /[^A-Za-z ]/.test(raw);
-    const cleaned = sanitizePersonName(raw);
-    setInviteForm((prev) => ({
-      ...prev,
-      [field === 'first' ? 'firstName' : 'lastName']: cleaned,
-    }));
-    setNameWarning((prev) => ({
-      ...prev,
-      [field]: hadDisallowed
-        ? 'Numbers and special characters are not allowed.'
-        : '',
-    }));
-  };
-
-  const handleInvite = async (e) => {
-    e.preventDefault();
-    const firstName = inviteForm.firstName.trim();
-    const lastName = inviteForm.lastName.trim();
-    const trimmedEmail = inviteForm.email.trim();
-    if (!firstName) {
-      notify('First Name is required.', 'error');
-      return;
-    }
-    if (!/^[A-Z][A-Za-z ]*$/.test(firstName)) {
-      notify('First Name must start with a capital letter and cannot contain numbers or special characters.', 'error');
-      return;
-    }
-    if (!lastName) {
-      notify('Last Name is required.', 'error');
-      return;
-    }
-    if (!/^[A-Z][A-Za-z ]*$/.test(lastName)) {
-      notify('Last Name must start with a capital letter and cannot contain numbers or special characters.', 'error');
-      return;
-    }
-    const trimmedName = `${firstName} ${lastName}`.replace(/\s+/g, ' ').trim();
-    if (trimmedName.length < 2) {
-      notify('Team member name must be at least 2 characters.', 'error');
-      return;
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      notify('Please enter a valid work email address.', 'error');
-      return;
-    }
-    const ok = await addTeamMember({
-      name: trimmedName,
-      email: trimmedEmail,
-      role: inviteForm.role,
-      department: inviteForm.department,
-    });
-    if (ok) {
-      setInviteForm({
-        firstName: '',
-        lastName: '',
-        email: '',
-        role: 'Recruiter',
-        department: 'Engineering Hiring',
-      });
-      setNameWarning({ first: '', last: '' });
-    }
-  };
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
@@ -156,6 +78,28 @@ export default function SettingsPage() {
     saveJob360Config(job360Config);
   };
 
+  const employerMembers = teamUsers.filter((m) => m.role !== 'Recruiter');
+  const recruiterMembers = teamUsers.filter((m) => m.role === 'Recruiter');
+  const signInSummary = loginActivity || {
+    employerAccounts: employerMembers.length,
+    employerSignedIn: employerMembers.filter((m) => m.lastLogin && m.lastLogin !== 'Never').length,
+    employerTotalLogins: employerMembers.reduce((s, m) => s + Number(m.loginCount || 0), 0),
+    recruiterAccounts: recruiterMembers.length,
+    recruiterSignedIn: recruiterMembers.filter((m) => m.lastLogin && m.lastLogin !== 'Never').length,
+    recruiterTotalLogins: recruiterMembers.reduce((s, m) => s + Number(m.loginCount || 0), 0),
+    recentLogins: teamUsers
+      .filter((m) => m.lastLoginAt || (m.lastLogin && m.lastLogin !== 'Never'))
+      .sort((a, b) => new Date(b.lastLoginAt || 0) - new Date(a.lastLoginAt || 0))
+      .map((m) => ({
+        id: `last-${m.id}`,
+        name: m.name,
+        email: m.email,
+        role: m.role,
+        timestamp: m.lastLoginAt || null,
+        displayTime: m.lastLogin,
+      })),
+  };
+
   return (
     <div className="space-y-5">
       <div>
@@ -176,7 +120,29 @@ export default function SettingsPage() {
         ].map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
-          return (
+          const employerMembers = teamUsers.filter((m) => m.role !== 'Recruiter');
+  const recruiterMembers = teamUsers.filter((m) => m.role === 'Recruiter');
+  const signInSummary = loginActivity || {
+    employerAccounts: employerMembers.length,
+    employerSignedIn: employerMembers.filter((m) => m.lastLogin && m.lastLogin !== 'Never').length,
+    employerTotalLogins: employerMembers.reduce((s, m) => s + Number(m.loginCount || 0), 0),
+    recruiterAccounts: recruiterMembers.length,
+    recruiterSignedIn: recruiterMembers.filter((m) => m.lastLogin && m.lastLogin !== 'Never').length,
+    recruiterTotalLogins: recruiterMembers.reduce((s, m) => s + Number(m.loginCount || 0), 0),
+    recentLogins: teamUsers
+      .filter((m) => m.lastLoginAt || (m.lastLogin && m.lastLogin !== 'Never'))
+      .sort((a, b) => new Date(b.lastLoginAt || 0) - new Date(a.lastLoginAt || 0))
+      .map((m) => ({
+        id: `last-${m.id}`,
+        name: m.name,
+        email: m.email,
+        role: m.role,
+        timestamp: m.lastLoginAt || null,
+        displayTime: m.lastLogin,
+      })),
+  };
+
+  return (
             <motion.button
               key={t.id}
               type="button"
@@ -254,68 +220,42 @@ export default function SettingsPage() {
 
       {tab === 'team' && (
         <div className="space-y-5">
-          {permissions.manageUsers && (
-            <form onSubmit={handleInvite} className="lwd-card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-start text-xs">
-              <div>
-                <label className="block font-bold mb-1">First Name</label>
-                <input
-                  required
-                  value={inviteForm.firstName}
-                  onChange={(e) => handleInviteNameChange('first', e.target.value)}
-                  className="w-full px-3 py-2 lwd-input"
-                  placeholder="First Name"
-                />
-                {nameWarning.first && (
-                  <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
-                    {nameWarning.first}
-                  </p>
-                )}
-              </div>
-              <div>
-                <label className="block font-bold mb-1">Last Name</label>
-                <input
-                  required
-                  value={inviteForm.lastName}
-                  onChange={(e) => handleInviteNameChange('last', e.target.value)}
-                  className="w-full px-3 py-2 lwd-input"
-                  placeholder="Last Name"
-                />
-                {nameWarning.last && (
-                  <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
-                    {nameWarning.last}
-                  </p>
-                )}
-              </div>
-              <div>
-                <label className="block font-bold mb-1">Work Email</label>
-                <input
-                  type="email"
-                  required
-                  value={inviteForm.email}
-                  onChange={(e) => setInviteForm({ ...inviteForm, email: e.target.value })}
-                  className="w-full px-3 py-2 lwd-input"
-                  placeholder="priya@company.com"
-                />
-              </div>
-              <div>
-                <label className="block font-bold mb-1">Role</label>
-                <select
-                  value={inviteForm.role}
-                  onChange={(e) => setInviteForm({ ...inviteForm, role: e.target.value })}
-                  className="w-full px-3 py-2 lwd-input"
-                >
-                  {Object.keys(ROLE_PERMISSIONS).map((r) => (
-                    <option key={r} value={r}>{r}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="lg:pt-[21px]">
-                <button type="submit" className="w-full py-2 px-4 font-bold lwd-btn-primary flex items-center justify-center gap-1.5 cursor-pointer">
-                  <UserPlus className="w-4 h-4" /> Invite Member
-                </button>
-              </div>
-            </form>
-          )}
+          {/* Employer vs Recruiter Sign-In Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+            <div className="lwd-card p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--lwd-text-muted)' }}>
+                Employer Sign-Ins
+              </p>
+              <p className="text-xl font-extrabold font-display mt-1" style={{ color: 'var(--lwd-text)' }}>
+                {signInSummary.employerSignedIn} / {signInSummary.employerAccounts}
+              </p>
+              <p className="text-[11px] mt-0.5" style={{ color: 'var(--lwd-primary)' }}>
+                {signInSummary.employerTotalLogins} total Employer logins
+              </p>
+            </div>
+            <div className="lwd-card p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--lwd-text-muted)' }}>
+                Recruiter Sign-Ins
+              </p>
+              <p className="text-xl font-extrabold font-display mt-1" style={{ color: 'var(--lwd-text)' }}>
+                {signInSummary.recruiterSignedIn} / {signInSummary.recruiterAccounts}
+              </p>
+              <p className="text-[11px] mt-0.5" style={{ color: 'var(--lwd-secondary)' }}>
+                {signInSummary.recruiterTotalLogins} total Recruiter logins
+              </p>
+            </div>
+            <div className="lwd-card p-4">
+              <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--lwd-text-muted)' }}>
+                Total Workspace Sign-Ins
+              </p>
+              <p className="text-xl font-extrabold font-display mt-1" style={{ color: 'var(--lwd-text)' }}>
+                {signInSummary.employerSignedIn + signInSummary.recruiterSignedIn} / {teamUsers.length}
+              </p>
+              <p className="text-[11px] mt-0.5" style={{ color: 'var(--lwd-text-muted)' }}>
+                Users who have signed in at least once
+              </p>
+            </div>
+          </div>
 
           <div className="lwd-card p-5 overflow-x-auto">
             <h2 className="text-base font-bold font-display mb-3" style={{ color: 'var(--lwd-text)' }}>
@@ -327,7 +267,9 @@ export default function SettingsPage() {
                   <th className="py-2 pr-4">Name</th>
                   <th className="py-2 pr-4">Email</th>
                   <th className="py-2 pr-4">Role</th>
-                  <th className="py-2">Status</th>
+                  <th className="py-2 pr-4">Status</th>
+                  <th className="py-2 pr-4">Sign-Ins</th>
+                  <th className="py-2">Last Login</th>
                 </tr>
               </thead>
               <tbody>
@@ -340,11 +282,62 @@ export default function SettingsPage() {
                         {u.role}
                       </span>
                     </td>
-                    <td className="py-2.5">{u.status}</td>
+                    <td className="py-2.5 pr-4">{u.status}</td>
+                    <td className="py-2.5 pr-4 font-mono-code font-semibold">{u.loginCount ?? 0}</td>
+                    <td className="py-2.5 text-[11px]" style={{ color: 'var(--lwd-text-muted)' }}>
+                      {u.lastLogin || 'Never'}
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
+          </div>
+
+          {/* Recent Sign-In Activity */}
+          <div className="lwd-card p-5 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
+                Recent Sign-In Activity
+              </h3>
+              <span className="text-[11px]" style={{ color: 'var(--lwd-text-muted)' }}>
+                Employer & Recruiter portal logins
+              </span>
+            </div>
+            {(signInSummary.recentLogins || []).length === 0 ? (
+              <p className="text-xs" style={{ color: 'var(--lwd-text-muted)' }}>
+                No sign-ins recorded yet.
+              </p>
+            ) : (
+              <div className="divide-y" style={{ borderColor: 'var(--lwd-border)' }}>
+                {signInSummary.recentLogins.slice(0, 10).map((entry) => {
+                  const isRec = entry.role === 'Recruiter';
+                  return (
+                    <div key={entry.id} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-bold truncate" style={{ color: 'var(--lwd-text)' }}>
+                          {entry.name}
+                        </span>
+                        <span className="text-[11px] font-mono-code truncate" style={{ color: 'var(--lwd-text-muted)' }}>
+                          {entry.email}
+                        </span>
+                        <span
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                          style={{
+                            backgroundColor: isRec ? 'var(--lwd-accent-soft)' : 'var(--lwd-success-soft)',
+                            color: isRec ? 'var(--lwd-accent-text)' : 'var(--lwd-success)',
+                          }}
+                        >
+                          {isRec ? 'Recruiter' : `Employer (${entry.role})`}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono-code" style={{ color: 'var(--lwd-text-muted)' }}>
+                        {entry.timestamp ? new Date(entry.timestamp).toLocaleString() : entry.displayTime || '—'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {/* Role Permission Matrix */}
@@ -365,7 +358,9 @@ export default function SettingsPage() {
                 </tr>
               </thead>
               <tbody>
-                {Object.values(ROLE_PERMISSIONS).map((rp) => (
+                {Object.values(ROLE_PERMISSIONS)
+                  .filter((rp) => rp.label === 'Company Admin' || rp.label === 'Recruiter')
+                  .map((rp) => (
                   <tr key={rp.label} className="lwd-table-row border-b last:border-b-0" style={{ borderColor: 'var(--lwd-border)' }}>
                     <td className="py-2.5 pr-4 font-bold">{rp.label}</td>
                     {[
