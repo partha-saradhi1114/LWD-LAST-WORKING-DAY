@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
@@ -10,6 +10,8 @@ import {
   PlugZap,
   AlertTriangle,
   CheckCircle2,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useWorkspace } from '../context/WorkspaceContext';
@@ -30,19 +32,41 @@ export default function SettingsPage() {
     notify,
   } = useWorkspace();
 
-  const [searchParams] = useSearchParams();
-  const initialTab = searchParams.get('tab');
-  const [tab, setTab] = useState(
-    ['account', 'team', 'notifications'].includes(initialTab) ? initialTab : 'account'
-  );
+  const [searchParams, setSearchParams] = useSearchParams();
+  const validTabs = ['account', 'team', 'notifications', 'job360'];
+  const requestedTab = searchParams.get('tab');
+  const [tab, setTab] = useState(() => (validTabs.includes(requestedTab) ? requestedTab : 'account'));
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '' });
+  const [showPwd, setShowPwd] = useState({ current: false, next: false });
   const [savingPassword, setSavingPassword] = useState(false);
-  const [notifPrefs, setNotifPrefs] = useState({
-    newApplications: true,
-    immediateLwdAlerts: true,
-    syncFailureAlerts: true,
-    creditLowWarning: true,
+
+  const notifStorageKey = `lwd_notif_prefs_${user?.id || 'default'}`;
+  const [notifPrefs, setNotifPrefs] = useState(() => {
+    try {
+      const saved = localStorage.getItem(notifStorageKey);
+      if (saved) return JSON.parse(saved);
+    } catch {
+      // Ignore invalid localStorage value
+    }
+    return {
+      newApplications: true,
+      immediateLwdAlerts: true,
+      syncFailureAlerts: true,
+      creditLowWarning: true,
+    };
   });
+
+  useEffect(() => {
+    const t = searchParams.get('tab');
+    if (t && validTabs.includes(t) && t !== tab) {
+      setTab(t);
+    }
+  }, [searchParams]);
+
+  const handleSelectTab = (nextTab) => {
+    setTab(nextTab);
+    setSearchParams(nextTab === 'account' ? {} : { tab: nextTab }, { replace: true });
+  };
 
   const handleChangePassword = async (e) => {
     e.preventDefault();
@@ -122,38 +146,18 @@ export default function SettingsPage() {
           { id: 'account', label: 'Account & Security', icon: Lock },
           { id: 'team', label: 'Users & RBAC Roles', icon: Users },
           { id: 'notifications', label: 'Notifications', icon: Bell },
+          { id: 'job360', label: 'Job360 Integration', icon: PlugZap },
         ].map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
-          const employerMembers = teamUsers.filter((m) => m.role !== 'Recruiter');
-  const recruiterMembers = teamUsers.filter((m) => m.role === 'Recruiter');
-  const signInSummary = loginActivity || {
-    employerAccounts: employerMembers.length,
-    employerSignedIn: employerMembers.filter((m) => m.lastLogin && m.lastLogin !== 'Never').length,
-    employerTotalLogins: employerMembers.reduce((s, m) => s + Number(m.loginCount || 0), 0),
-    recruiterAccounts: recruiterMembers.length,
-    recruiterSignedIn: recruiterMembers.filter((m) => m.lastLogin && m.lastLogin !== 'Never').length,
-    recruiterTotalLogins: recruiterMembers.reduce((s, m) => s + Number(m.loginCount || 0), 0),
-    recentLogins: teamUsers
-      .filter((m) => m.lastLoginAt || (m.lastLogin && m.lastLogin !== 'Never'))
-      .sort((a, b) => new Date(b.lastLoginAt || 0) - new Date(a.lastLoginAt || 0))
-      .map((m) => ({
-        id: `last-${m.id}`,
-        name: m.name,
-        email: m.email,
-        role: m.role,
-        timestamp: m.lastLoginAt || null,
-        displayTime: m.lastLogin,
-      })),
-  };
 
-  return (
+          return (
             <motion.button
               key={t.id}
               type="button"
               whileHover={{ y: -1 }}
               whileTap={{ scale: 0.97 }}
-              onClick={() => setTab(t.id)}
+              onClick={() => handleSelectTab(t.id)}
               className="relative px-4 py-2 text-xs font-bold rounded-xl border flex items-center gap-2 cursor-pointer overflow-hidden"
               style={{
                 backgroundColor: active ? 'transparent' : 'var(--lwd-surface)',
@@ -195,23 +199,45 @@ export default function SettingsPage() {
             <h2 className="text-base font-bold font-display" style={{ color: 'var(--lwd-text)' }}>
               Password & Session Security
             </h2>
-            <input
-              type="password"
-              required
-              value={passwordForm.currentPassword}
-              onChange={(e) => setPasswordForm((p) => ({ ...p, currentPassword: e.target.value }))}
-              placeholder="Current Password"
-              className="w-full px-3 py-2 lwd-input"
-            />
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={passwordForm.newPassword}
-              onChange={(e) => setPasswordForm((p) => ({ ...p, newPassword: e.target.value }))}
-              placeholder="New Password (min 8 chars)"
-              className="w-full px-3 py-2 lwd-input"
-            />
+            <div className="relative">
+              <input
+                type={showPwd.current ? 'text' : 'password'}
+                required
+                value={passwordForm.currentPassword}
+                onChange={(e) => setPasswordForm((p) => ({ ...p, currentPassword: e.target.value }))}
+                placeholder="Current Password"
+                className="w-full px-3 pr-10 py-2 lwd-input"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd((s) => ({ ...s, current: !s.current }))}
+                className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                style={{ color: 'var(--lwd-text-muted)' }}
+                aria-label="Toggle current password visibility"
+              >
+                {showPwd.current ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+            <div className="relative">
+              <input
+                type={showPwd.next ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={passwordForm.newPassword}
+                onChange={(e) => setPasswordForm((p) => ({ ...p, newPassword: e.target.value }))}
+                placeholder="New Password (min 8 chars)"
+                className="w-full px-3 pr-10 py-2 lwd-input"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd((s) => ({ ...s, next: !s.next }))}
+                className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                style={{ color: 'var(--lwd-text-muted)' }}
+                aria-label="Toggle new password visibility"
+              >
+                {showPwd.next ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
             <button
               type="submit"
               disabled={savingPassword}
@@ -405,7 +431,15 @@ export default function SettingsPage() {
                 type="checkbox"
                 checked={notifPrefs[key]}
                 onChange={() => {
-                  setNotifPrefs((p) => ({ ...p, [key]: !p[key] }));
+                  setNotifPrefs((prev) => {
+                    const next = { ...prev, [key]: !prev[key] };
+                    try {
+                      localStorage.setItem(notifStorageKey, JSON.stringify(next));
+                    } catch {
+                      // Ignore storage quota errors
+                    }
+                    return next;
+                  });
                   notify('Notification preference saved.');
                 }}
               />

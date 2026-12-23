@@ -8,6 +8,7 @@ import Company from '../models/Company.js';
 import CompanyUser from '../models/CompanyUser.js';
 import Subscription from '../models/Subscription.js';
 import Transaction from '../models/Transaction.js';
+import Notification from '../models/Notification.js';
 import AuditLog from '../models/AuditLog.js';
 import { requireAuth } from '../middleware/auth.js';
 import { authLimiter } from '../middleware/rateLimiter.js';
@@ -55,8 +56,7 @@ const registerSchema = z.object({
     .trim()
     .min(2, 'Company name must be at least 2 characters')
     .max(120)
-    .refine((val) => !/\d/.test(val), 'Company name cannot contain numbers')
-    .refine((val) => /^[A-Z]/.test(val), 'Company name must start with a capital letter'),
+    .refine((val) => !/^[a-z]/.test(val), 'Company name cannot start with a lowercase letter'),
   email: z.string().trim().email('Valid work email is required').toLowerCase(),
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
   role: z.enum(['Company Admin', 'HR Manager', 'Recruiter', 'Hiring Manager']).optional(),
@@ -167,7 +167,7 @@ router.post(
       name,
       email: email.toLowerCase(),
       passwordHash,
-      role: role || 'Company Admin',
+      role: 'Company Admin',
       otpVerified: false,
       otpCode,
       otpExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
@@ -203,6 +203,12 @@ router.post(
         </div>
       `,
     }).catch((err) => console.error('[LWD Email Error]', err.message));
+    await Notification.create({
+      companyId: company._id,
+      title: `Welcome to ${companyName}`,
+      detail: 'Growth Pro workspace (250 credits) and Job360 Sandbox talent sync are ready.',
+      unread: true,
+    });
 
     res.status(201).json({
       message: 'Registration initiated. Please verify OTP.',

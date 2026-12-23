@@ -6,62 +6,17 @@ import { LWD_EASE, LWD_SPRING_SNAPPY } from '../components/motion/motionTokens';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
 import { SUBSCRIPTION_PLANS } from '../data/previewData';
-import { plansApi } from '../services/api';
-
-function loadRazorpayScript() {
-  return new Promise((resolve) => {
-    if (window.Razorpay) return resolve(true);
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
 
 export default function PlansCreditsPage() {
-  const { credits, currentPlanId, transactions, contacts, topUpCredits, notify, company } = useWorkspace();
-  const { permissions, user } = useAuth();
+  const { credits, currentPlanId, transactions, contacts, upgradePlan, topUpCredits } = useWorkspace();
+  const { permissions } = useAuth();
   const [processingPlan, setProcessingPlan] = useState(null);
 
-  const handleRazorpayUpgrade = async (plan) => {
-    setProcessingPlan(plan.id);
+  const handlePlanSwitch = async (planId) => {
+    if (processingPlan) return;
+    setProcessingPlan(planId);
     try {
-      const loaded = await loadRazorpayScript();
-      if (!loaded) {
-        notify('Failed to load Razorpay Checkout SDK.', 'error');
-        return;
-      }
-      const { data } = await plansApi.checkout({ plan_slug: plan.id });
-      const rzp = new window.Razorpay({
-        key: data.keyId,
-        amount: data.amount,
-        currency: data.currency || 'INR',
-        name: 'LWD Employer Portal',
-        description: `${plan.name} Subscription`,
-        order_id: data.orderId,
-        prefill: {
-          name: user?.name || company?.name || '',
-          email: user?.email || '',
-        },
-        handler: async (response) => {
-          try {
-            await plansApi.verify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-              plan_slug: plan.id,
-            });
-            notify(`Upgraded to ${plan.name}! Credits added.`);
-            window.location.reload();
-          } catch (err) {
-            notify(err.response?.data?.message || 'Payment verification failed.', 'error');
-          }
-        },
-      });
-      rzp.open();
-    } catch (err) {
-      notify(err.response?.data?.message || 'Unable to start Razorpay checkout.', 'error');
+      await upgradePlan(planId);
     } finally {
       setProcessingPlan(null);
     }
@@ -229,8 +184,8 @@ export default function PlansCreditsPage() {
                 whileHover={permissions.manageBilling ? { y: -2, scale: 1.02 } : undefined}
                 whileTap={permissions.manageBilling ? { scale: 0.97 } : undefined}
                 transition={LWD_SPRING_SNAPPY}
-                disabled={!permissions.manageBilling || processingPlan === plan.id}
-                onClick={() => handleRazorpayUpgrade(plan)}
+                disabled={isCurrent || !permissions.manageBilling || processingPlan === plan.id}
+                onClick={() => handlePlanSwitch(plan.id)}
                 className={`mt-6 w-full py-2.5 px-4 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
                   isCurrent ? 'rounded-xl border' : 'lwd-btn-gradient'
                 }`}

@@ -35,8 +35,6 @@ import { LWD_EASE, LWD_SPRING_SNAPPY, staggerContainer, staggerItem } from '../c
 import EmployerDashboardView from '../components/dashboard/EmployerDashboardView';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
-import { companyApi } from '../services/api';
-import { DASHBOARD_ANALYTICS } from '../data/previewData';
 
 const PIE_COLORS = ['#155EEF', '#0EA5E9', '#38BDF8', '#10B981'];
 const PIE_DEPTH_COLORS = ['#0B3B9E', '#0369A1', '#0284C7', '#047857'];
@@ -481,7 +479,7 @@ function RecruiterDashboardView() {
 
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={DASHBOARD_ANALYTICS.hiringVelocity} barGap={8} margin={{ top: 16, right: 12, left: 0, bottom: 4 }}>
+              <BarChart data={hiringVelocity} barGap={8} margin={{ top: 16, right: 12, left: 0, bottom: 4 }}>
                 <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="var(--lwd-border)" />
                 <XAxis dataKey="week" axisLine={false} tickLine={false} stroke="var(--lwd-text-muted)" fontSize={11} />
                 <YAxis yAxisId="left" axisLine={false} tickLine={false} stroke="var(--lwd-text-muted)" fontSize={11} />
@@ -631,7 +629,7 @@ function RecruiterDashboardView() {
                   {DONUT_DEPTH_OFFSETS.map((cyOffset) => (
                     <Pie
                       key={cyOffset}
-                      data={DASHBOARD_ANALYTICS.discoveryBreakdown}
+                      data={discoveryBreakdown}
                       dataKey="value"
                       nameKey="name"
                       cx="50%"
@@ -656,7 +654,7 @@ function RecruiterDashboardView() {
 
                   {/* Bright 3D top face */}
                   <Pie
-                    data={DASHBOARD_ANALYTICS.discoveryBreakdown}
+                    data={discoveryBreakdown}
                     dataKey="value"
                     nameKey="name"
                     cx="50%"

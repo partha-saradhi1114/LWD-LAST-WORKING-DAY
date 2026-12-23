@@ -85,11 +85,7 @@ export default function RegisterPage() {
       setError('Company name must be at least 2 characters.');
       return;
     }
-    if (/\d/.test(trimmedCompany)) {
-      setError('Company name cannot contain numbers.');
-      return;
-    }
-    if (!/^[A-Z]/.test(trimmedCompany)) {
+    if (/^[a-z]/.test(trimmedCompany)) {
       setError('Company name must start with a capital letter.');
       return;
     }
@@ -237,9 +233,7 @@ export default function RegisterPage() {
                   autoComplete="off"
                   value={form.companyName}
                   onChange={(e) => {
-                    const cleaned = e.target.value
-                      .replace(/\d+/g, '')
-                      .replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
+                    const cleaned = e.target.value.replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
                     setForm({ ...form, companyName: cleaned });
                   }}
                   className="w-full pl-9 pr-3 py-2 text-sm lwd-input"
@@ -275,14 +269,13 @@ export default function RegisterPage() {
                 <label className="block text-xs font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
                   Role
                 </label>
-                <select
-                  value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  disabled
-                  className="w-full px-3 py-2 text-sm lwd-input opacity-80"
-                >
-                  <option value="Company Admin">Company Admin</option>
-                </select>
+                <input
+                  type="text"
+                  readOnly
+                  value="Company Admin"
+                  className="w-full px-3 py-2 text-sm lwd-input font-semibold cursor-default focus:outline-none"
+                  style={{ backgroundColor: 'var(--lwd-surface-muted)', color: 'var(--lwd-text)' }}
+                />
               </div>
             </div>
 

@@ -1,6 +1,8 @@
 import express from 'express';
 import { z } from 'zod';
 import Application from '../models/Application.js';
+import Job from '../models/Job.js';
+import CandidateProfile from '../models/CandidateProfile.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { formatZodError, isValidObjectId } from '../utils/validation.js';
 
@@ -15,6 +17,14 @@ const APPLICATION_STAGES = [
   'Hired',
   'Rejected',
 ];
+
+const createApplicationSchema = z.object({
+  jobId: z.string().refine(isValidObjectId, 'Valid jobId is required'),
+  candidateId: z.string().refine(isValidObjectId, 'Valid candidateId is required'),
+  stage: z.enum(APPLICATION_STAGES).optional().default('Applied'),
+  source: z.string().trim().min(2).max(80).optional().default('Recruiter Sourced'),
+  recruiterNote: z.string().trim().max(2000, 'Recruiter note cannot exceed 2000 characters').optional().default(''),
+});
 
 const updateStageSchema = z
   .object({
@@ -47,6 +57,54 @@ router.get('/', requireAuth, async (req, res) => {
     res.json({ applications });
   } catch (err) {
     res.status(500).json({ message: err.message });
+  }
+});
+
+router.post('/', requireAuth, requirePermission('manageApplications'), async (req, res) => {
+  try {
+    const parsed = createApplicationSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { jobId, candidateId, stage, source, recruiterNote } = parsed.data;
+
+    const [job, candidate, existing] = await Promise.all([
+      Job.findOne({ _id: jobId, companyId: req.user.companyId }),
+      CandidateProfile.findById(candidateId),
+      Application.findOne({ companyId: req.user.companyId, jobId, candidateId }),
+    ]);
+
+    if (!job) {
+      return res.status(404).json({ message: 'Job posting not found.' });
+    }
+    if (!candidate || !candidate.consent?.discoverableInLwd) {
+      return res.status(404).json({ message: 'Candidate not found or not discoverable.' });
+    }
+    if (existing) {
+      return res.status(409).json({ message: `${candidate.name} is already in the pipeline for "${job.title}".` });
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const created = await Application.create({
+      companyId: req.user.companyId,
+      jobId: job._id,
+      candidateId: candidate._id,
+      stage,
+      source,
+      recruiterNote,
+      timeline: [{ label: `Added to ${stage} (${source})`, date: today }],
+    });
+
+    const populated = await Application.findById(created._id)
+      .populate('candidateId', '-contactEmail -contactPhone')
+      .populate('jobId', 'title department location');
+
+    res.status(201).json({ application: populated });
+  } catch (err) {
+    if (err?.code === 11000) {
+      return res.status(409).json({ message: 'This candidate is already in the pipeline for this job.' });
+    }
+    res.status(400).json({ message: err.message });
   }
 });
 

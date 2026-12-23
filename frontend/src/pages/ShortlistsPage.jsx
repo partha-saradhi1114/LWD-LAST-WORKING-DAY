@@ -23,6 +23,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import EmptyState from '../components/common/EmptyState';
 import Modal from '../components/common/Modal';
 import UnlockContactModal from '../components/candidates/UnlockContactModal';
+import AssignToJobModal from '../components/candidates/AssignToJobModal';
 
 const SHORTLIST_STATUSES = ['Saved', 'Contacted', 'Interviewing', 'Finalist', 'On Hold'];
 
@@ -34,9 +35,7 @@ export default function ShortlistsPage() {
     shortlistFolders,
     createShortlistFolder,
     renameShortlistFolder,
-    deleteShortlistFolder,
     updateShortlistEntry,
-    toggleShortlist,
     bulkUpdateShortlists,
     isContactUnlocked,
     notify,
@@ -54,11 +53,11 @@ export default function ShortlistsPage() {
 
   const [renamingFolderId, setRenamingFolderId] = useState(null);
   const [renameFolderDraft, setRenameFolderDraft] = useState('');
-  const [confirmDeleteFolderId, setConfirmDeleteFolderId] = useState(null);
 
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [noteDraft, setNoteDraft] = useState('');
   const [unlockCandidate, setUnlockCandidate] = useState(null);
+  const [assignCandidate, setAssignCandidate] = useState(null);
 
   const folderEntries = useMemo(() => {
     return shortlists.filter((s) =>
@@ -147,14 +146,6 @@ export default function ShortlistsPage() {
     if (updated) {
       setRenamingFolderId(null);
       setRenameFolderDraft('');
-    }
-  };
-
-  const handleConfirmDeleteFolder = async (folderId) => {
-    const fallbackId = await deleteShortlistFolder(folderId);
-    setConfirmDeleteFolderId(null);
-    if (selectedFolder === folderId) {
-      setSelectedFolder(fallbackId || 'ALL');
     }
   };
 
@@ -328,7 +319,6 @@ export default function ShortlistsPage() {
             const count = shortlists.filter((s) => s.folderId === f.id).length;
             const active = selectedFolder === f.id;
             const isRenaming = renamingFolderId === f.id;
-            const isConfirmingDelete = confirmDeleteFolderId === f.id;
 
             if (isRenaming) {
               return (
@@ -396,53 +386,20 @@ export default function ShortlistsPage() {
                   <span className="font-mono-code shrink-0">{count}</span>
                 </button>
 
-                {isConfirmingDelete ? (
-                  <div className="flex items-center gap-1 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleConfirmDeleteFolder(f.id)}
-                      className="px-1.5 py-0.5 text-[10px] font-bold rounded text-white cursor-pointer"
-                      style={{ backgroundColor: 'var(--lwd-danger)' }}
-                    >
-                      Del
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDeleteFolderId(null)}
-                      className="px-1 py-0.5 text-[10px] rounded border cursor-pointer"
-                      style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-muted)' }}
-                    >
-                      No
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRenamingFolderId(f.id);
-                        setRenameFolderDraft(f.name);
-                        setConfirmDeleteFolderId(null);
-                      }}
-                      className="p-1 rounded hover:bg-black/5 cursor-pointer"
-                      style={{ color: 'var(--lwd-text-muted)' }}
-                      title="Rename Folder"
-                    >
-                      <Pencil className="w-3 h-3" />
-                    </button>
-                    {shortlistFolders.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => setConfirmDeleteFolderId(f.id)}
-                        className="p-1 rounded hover:bg-black/5 cursor-pointer"
-                        style={{ color: 'var(--lwd-danger)' }}
-                        title="Delete Folder"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    )}
-                  </div>
-                )}
+                <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRenamingFolderId(f.id);
+                      setRenameFolderDraft(f.name);
+                    }}
+                    className="p-1 rounded hover:bg-black/5 cursor-pointer"
+                    style={{ color: 'var(--lwd-text-muted)' }}
+                    title="Rename Folder"
+                  >
+                    <Pencil className="w-3 h-3" />
+                  </button>
+                </div>
               </div>
             );
           })}
@@ -815,22 +772,22 @@ export default function ShortlistsPage() {
 
                       <button
                         type="button"
+                        onClick={() => setAssignCandidate(cand)}
+                        className="p-2 rounded-lg border cursor-pointer"
+                        style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-secondary)' }}
+                        title="Assign to Job Pipeline"
+                      >
+                        <Briefcase className="w-4 h-4" />
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => navigate(`/candidates/${cand.id}`)}
                         className="p-2 rounded-lg border cursor-pointer"
                         style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-primary)' }}
                         title="View Full Profile"
                       >
                         <Eye className="w-4 h-4" />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => toggleShortlist(cand.id)}
-                        className="p-2 rounded-lg border cursor-pointer"
-                        style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-danger)' }}
-                        title="Remove from Shortlist"
-                      >
-                        <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -948,6 +905,12 @@ export default function ShortlistsPage() {
         open={Boolean(unlockCandidate)}
         onClose={() => setUnlockCandidate(null)}
         candidate={unlockCandidate}
+      />
+      <AssignToJobModal
+        open={Boolean(assignCandidate)}
+        onClose={() => setAssignCandidate(null)}
+        preselectedCandidate={assignCandidate}
+        source="Shortlist Pipeline"
       />
     </div>
   );

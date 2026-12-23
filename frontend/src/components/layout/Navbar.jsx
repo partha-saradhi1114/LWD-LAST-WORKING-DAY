@@ -13,12 +13,16 @@ import {
   UserCheck,
   Building2,
   Settings,
+  KeyRound,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import ThemeSwitcher from '../common/ThemeSwitcher';
+import Modal from '../common/Modal';
 import { dropdownVariants, LWD_SPRING_SNAPPY } from '../motion/motionTokens';
 import { useAuth } from '../../context/AuthContext';
 import { useWorkspace } from '../../context/WorkspaceContext';
-import { ROLE_PERMISSIONS } from '../../data/previewData';
+import { authApi } from '../../services/api';
 
 const ROUTE_LABELS = {
   '/dashboard': 'Dashboard',
@@ -38,12 +42,45 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
   const location = useLocation();
   const navigate = useNavigate();
   const { user, isRecruiter, logout } = useAuth();
-  const { notifications, job360Config } = useWorkspace();
+  const { notifications, job360Config, notify } = useWorkspace();
 
   const [globalQuery, setGlobalQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
   const [searchWarning, setSearchWarning] = useState('');
   const [profileOpen, setProfileOpen] = useState(false);
+  const [passwordModalOpen, setPasswordModalOpen] = useState(false);
+  const [pwdForm, setPwdForm] = useState({ currentPassword: '', newPassword: '' });
+  const [showPwd, setShowPwd] = useState({ current: false, next: false });
+  const [pwdError, setPwdError] = useState('');
+  const [savingPwd, setSavingPwd] = useState(false);
+
+  const handleRecruiterPasswordSubmit = async (e) => {
+    e.preventDefault();
+    setPwdError('');
+    if (!pwdForm.currentPassword) {
+      setPwdError('Current password is required.');
+      return;
+    }
+    if (pwdForm.newPassword.length < 8) {
+      setPwdError('New password must be at least 8 characters.');
+      return;
+    }
+    if (pwdForm.currentPassword === pwdForm.newPassword) {
+      setPwdError('New password must be different from your current password.');
+      return;
+    }
+    setSavingPwd(true);
+    try {
+      await authApi.changePassword(pwdForm);
+      setPwdForm({ currentPassword: '', newPassword: '' });
+      setPasswordModalOpen(false);
+      notify('Password updated successfully.');
+    } catch (err) {
+      setPwdError(err.response?.data?.message || 'Failed to update password.');
+    } finally {
+      setSavingPwd(false);
+    }
+  };
 
   const profileRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -206,7 +243,7 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
       <div className="flex items-center gap-2 sm:gap-3">
         <button
           type="button"
-          onClick={() => navigate(isRecruiter ? '/candidates' : '/settings')}
+          onClick={() => navigate(isRecruiter ? '/candidates' : '/settings?tab=job360')}
           className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-semibold border cursor-pointer transition hover:opacity-85"
           style={{
             backgroundColor: job360Config.connected ? 'var(--lwd-success-soft)' : 'var(--lwd-warning-soft)',
@@ -307,7 +344,24 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
                   </p>
                 </div>
 
-                {!isRecruiter && (
+                {isRecruiter ? (
+                  <div className="space-y-1 mb-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPwdForm({ currentPassword: '', newPassword: '' });
+                        setPwdError('');
+                        setShowPwd({ current: false, next: false });
+                        setPasswordModalOpen(true);
+                        setProfileOpen(false);
+                      }}
+                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-2 hover:bg-[var(--lwd-surface-muted)] cursor-pointer"
+                      style={{ color: 'var(--lwd-text-secondary)' }}
+                    >
+                      <KeyRound className="w-3.5 h-3.5" /> Change Password
+                    </button>
+                  </div>
+                ) : (
                   <div className="space-y-1 mb-2">
                     <button
                       type="button"
@@ -350,6 +404,90 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
           </AnimatePresence>
         </div>
       </div>
+
+      {/* Recruiter Self-Service Change Password Modal */}
+      <Modal
+        open={passwordModalOpen}
+        onClose={() => setPasswordModalOpen(false)}
+        title="Change Password"
+        subtitle="Update your recruiter account password"
+        maxWidth="max-w-md"
+      >
+        <form onSubmit={handleRecruiterPasswordSubmit} className="space-y-3.5 text-xs">
+          {pwdError && (
+            <div
+              className="p-2.5 rounded-lg font-semibold"
+              style={{ backgroundColor: 'var(--lwd-danger-soft)', color: 'var(--lwd-danger)' }}
+            >
+              {pwdError}
+            </div>
+          )}
+          <div>
+            <label className="block font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+              Current Password
+            </label>
+            <div className="relative">
+              <input
+                type={showPwd.current ? 'text' : 'password'}
+                required
+                value={pwdForm.currentPassword}
+                onChange={(e) => setPwdForm((p) => ({ ...p, currentPassword: e.target.value }))}
+                placeholder="Enter current password"
+                className="w-full px-3 pr-10 py-2 lwd-input"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd((s) => ({ ...s, current: !s.current }))}
+                className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                style={{ color: 'var(--lwd-text-muted)' }}
+              >
+                {showPwd.current ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+          <div>
+            <label className="block font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+              New Password (min 8 chars)
+            </label>
+            <div className="relative">
+              <input
+                type={showPwd.next ? 'text' : 'password'}
+                required
+                minLength={8}
+                value={pwdForm.newPassword}
+                onChange={(e) => setPwdForm((p) => ({ ...p, newPassword: e.target.value }))}
+                placeholder="Enter new password"
+                className="w-full px-3 pr-10 py-2 lwd-input"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPwd((s) => ({ ...s, next: !s.next }))}
+                className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer"
+                style={{ color: 'var(--lwd-text-muted)' }}
+              >
+                {showPwd.next ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </button>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setPasswordModalOpen(false)}
+              className="px-4 py-2 font-semibold rounded-lg border cursor-pointer"
+              style={{ borderColor: 'var(--lwd-border)' }}
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingPwd}
+              className="px-4 py-2 font-bold lwd-btn-primary cursor-pointer disabled:opacity-60"
+            >
+              {savingPwd ? 'Updating...' : 'Update Password'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </header>
   );
 }

@@ -230,7 +230,7 @@ export default function EmployerDashboardView() {
           trend={job360Config.connected ? 'Live Sync' : 'Sandbox'}
           accentColor="#10b981"
           sparkData={[1, 2, 2, 3, teamUsers.length, teamUsers.length]}
-          onClick={() => navigate('/settings')}
+          onClick={() => navigate('/settings?tab=team')}
         />
       </div>
 
