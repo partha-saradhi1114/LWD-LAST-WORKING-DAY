@@ -278,4 +278,50 @@ router.post('/:id/unlock-contact', requireAuth, requirePermission('unlockContact
   }
 });
 
+router.post('/charge-download', requireAuth, requirePermission('viewCandidates'), async (req, res) => {
+  try {
+    const count = Math.max(0, Math.floor(Number(req.body?.count) || 0));
+    if (count === 0) return res.json({ charged: 0 });
+    const cost = count * 2;
+
+    if (req.user.role === 'Recruiter') {
+      const updatedRecruiter = await CompanyUser.findOneAndUpdate(
+        { _id: req.user._id, allocatedCredits: { $gte: cost } },
+        { $inc: { allocatedCredits: -cost } },
+        { new: true }
+      );
+      if (!updatedRecruiter) {
+        return res.status(402).json({
+          message: `Insufficient recruiter credits. Need ${cost} credits to download ${count} locked candidate(s).`,
+        });
+      }
+    }
+
+    const updatedSub = await Subscription.findOneAndUpdate(
+      { companyId: req.user.companyId, creditsBalance: { $gte: cost } },
+      { $inc: { creditsBalance: -cost } },
+      { new: true }
+    );
+    if (!updatedSub) {
+      return res.status(402).json({
+        message: `Insufficient company credits. Need ${cost} credits to download ${count} locked candidate(s).`,
+      });
+    }
+
+    await Transaction.create({
+      companyId: req.user.companyId,
+      userId: req.user._id,
+      type: 'Debit',
+      credits: -cost,
+      description: `Candidate Export: ${count} locked candidate(s) (2 credits each)`,
+      amountDisplay: `-${cost} Credits`,
+      status: 'Completed',
+    });
+
+    res.json({ charged: cost, creditsBalance: updatedSub.creditsBalance });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
 export default router;

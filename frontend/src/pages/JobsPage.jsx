@@ -1200,15 +1200,29 @@ export default function JobsPage() {
                     Applicants
                   </button>
                   {permissions.manageJobs && (
-                    <button
-                      type="button"
-                      onClick={() => openEdit(job)}
-                      className="p-1.5 rounded-lg border cursor-pointer"
-                      style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-secondary)' }}
-                      title="Edit Job"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => saveJob({ id: job.id, status: job.status === 'Active' ? 'Paused' : 'Active' })}
+                        className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border cursor-pointer"
+                        style={{
+                          borderColor: job.status === 'Active' ? 'var(--lwd-warning)' : 'var(--lwd-success)',
+                          color: job.status === 'Active' ? 'var(--lwd-warning)' : 'var(--lwd-success)',
+                        }}
+                        title={job.status === 'Active' ? 'Set Inactive (Pause)' : 'Set Active'}
+                      >
+                        {job.status === 'Active' ? 'Set Inactive' : 'Set Active'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(job)}
+                        className="p-1.5 rounded-lg border cursor-pointer"
+                        style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-secondary)' }}
+                        title="Edit Job"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                    </>
                   )}
                 </div>
               </div>

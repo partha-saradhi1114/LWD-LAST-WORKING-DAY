@@ -11,10 +11,16 @@ const companySchema = new mongoose.Schema(
     description: { type: String, default: '' },
     logoUrl: { type: String, default: '' },
     logoPublicId: { type: String, default: '' },
+    panNumber: { type: String, default: '', uppercase: true, trim: true },
+    gstNumber: { type: String, default: '', uppercase: true, trim: true },
+    panDocumentUrl: { type: String, default: '' },
+    gstDocumentUrl: { type: String, default: '' },
+    verificationDocumentUrl: { type: String, default: '' },
+    verificationDocumentPublicId: { type: String, default: '' },
     verificationStatus: {
       type: String,
       enum: ['Pending', 'Verified Employer', 'Suspended'],
-      default: 'Verified Employer',
+      default: 'Pending',
     },
   },
   { timestamps: true, collection: 'companies' }

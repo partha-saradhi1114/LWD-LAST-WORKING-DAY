@@ -23,7 +23,11 @@ export default function RegisterPage() {
     email: '',
     password: '',
     role: 'Company Admin',
+    panNumber: '',
+    gstNumber: '',
   });
+  const [panDoc, setPanDoc] = useState(null);
+  const [gstDoc, setGstDoc] = useState(null);
   const [nameWarning, setNameWarning] = useState({ first: '', last: '' });
   const [otp, setOtp] = useState('');
   const [devOtpHint, setDevOtpHint] = useState('');
@@ -97,15 +101,33 @@ export default function RegisterPage() {
       setError('Password must be at least 8 characters.');
       return;
     }
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]$/.test(form.panNumber.trim().toUpperCase())) {
+      setError('Please enter a valid 10-character PAN (e.g. ABCDE1234F).');
+      return;
+    }
+    if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(form.gstNumber.trim().toUpperCase())) {
+      setError('Please enter a valid 15-character GSTIN (e.g. 22ABCDE1234F1Z5).');
+      return;
+    }
+    if (!panDoc || !gstDoc) {
+      setError('Please upload both your PAN document and GST certificate.');
+      return;
+    }
 
-    const res = await register({
-      ...form,
-      name: trimmedName,
-      companyName: trimmedCompany,
-      email: trimmedEmail,
-    });
+    const fd = new FormData();
+    fd.append('name', trimmedName);
+    fd.append('companyName', trimmedCompany);
+    fd.append('email', trimmedEmail);
+    fd.append('password', form.password);
+    fd.append('role', form.role);
+    fd.append('panNumber', form.panNumber.trim().toUpperCase());
+    fd.append('gstNumber', form.gstNumber.trim().toUpperCase());
+    fd.append('panDocument', panDoc);
+    fd.append('gstDocument', gstDoc);
+
+    const res = await register(fd);
     if (res.ok) {
-      setDevOtpHint(res.devOtp || '482910');
+      setDevOtpHint(res.devOtp || '');
       setStep('otp');
     } else if (res.message) {
       setError(res.message);
@@ -294,6 +316,64 @@ export default function RegisterPage() {
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+                  Company PAN Number
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={10}
+                  value={form.panNumber}
+                  onChange={(e) => setForm({ ...form, panNumber: e.target.value.toUpperCase() })}
+                  className="w-full px-3 py-2 text-sm lwd-input uppercase"
+                  placeholder="ABCDE1234F"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+                  GSTIN Number
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={15}
+                  value={form.gstNumber}
+                  onChange={(e) => setForm({ ...form, gstNumber: e.target.value.toUpperCase() })}
+                  className="w-full px-3 py-2 text-sm lwd-input uppercase"
+                  placeholder="22ABCDE1234F1Z5"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+                  PAN Document (PDF, JPG, PNG)
+                </label>
+                <input
+                  type="file"
+                  required
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  onChange={(e) => setPanDoc(e.target.files?.[0] || null)}
+                  className="w-full px-3 py-2 text-xs lwd-input"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
+                  GST Certificate (PDF, JPG, PNG)
+                </label>
+                <input
+                  type="file"
+                  required
+                  accept=".pdf,.jpg,.jpeg,.png"
+                  onChange={(e) => setGstDoc(e.target.files?.[0] || null)}
+                  className="w-full px-3 py-2 text-xs lwd-input"
+                />
               </div>
             </div>
 

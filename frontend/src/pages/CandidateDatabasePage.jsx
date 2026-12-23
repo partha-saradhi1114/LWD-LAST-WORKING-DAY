@@ -26,6 +26,7 @@ import ResumePreviewModal from '../components/candidates/ResumePreviewModal';
 import UnlockContactModal from '../components/candidates/UnlockContactModal';
 import ShortlistModal from '../components/candidates/ShortlistModal';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { candidateApi } from '../services/api';
 
 const INITIAL_FILTERS = {
   query: '',
@@ -451,10 +452,24 @@ export default function CandidateDatabasePage() {
     }
   };
 
-  const handleDownloadCandidates = () => {
+  const handleDownloadCandidates = async () => {
     if (filteredCandidates.length === 0) {
       notify('No candidates to download for the current filters.', 'info');
       return;
+    }
+    const lockedCount = filteredCandidates.filter((c) => !isContactUnlocked(c.id)).length;
+    if (lockedCount > 0) {
+      const cost = lockedCount * 2;
+      const ok = window.confirm(
+        `Downloading ${lockedCount} locked candidate(s) will deduct ${cost} credits (2 credits per locked candidate). Continue?`
+      );
+      if (!ok) return;
+      try {
+        await candidateApi.chargeDownload(lockedCount);
+      } catch (err) {
+        notify(err.response?.data?.message || 'Insufficient credits to download locked candidates.', 'error');
+        return;
+      }
     }
 
     const csvEscape = (val) => {

@@ -310,7 +310,7 @@ export function WorkspaceProvider({ children }) {
         if (res.data?.shortlisted) {
           const normalized = normalizeShortlist(res.data.shortlist, shortlistFolders);
           setShortlists((prev) => [normalized, ...prev]);
-          notify(`Shortlisted ${candidate?.name || 'candidate'} in MongoDB.`);
+          notify(`Shortlisted ${candidate?.name || 'candidate'}.`);
           return true;
         }
         setShortlists((prev) => prev.filter((s) => s.candidateId !== candidateId));
@@ -348,7 +348,7 @@ export function WorkspaceProvider({ children }) {
         const res = await shortlistApi.updateNote(shortlistId, updates);
         const normalized = normalizeShortlist(res.data.shortlist, shortlistFolders);
         setShortlists((prev) => prev.map((s) => (s.id === shortlistId ? { ...s, ...normalized } : s)));
-        notify('Shortlist details saved to MongoDB.');
+        notify('Shortlist details saved.');
         return;
       } catch (err) {
         notify(err.response?.data?.message || 'Failed to update shortlist.', 'error');
@@ -596,7 +596,7 @@ export function WorkspaceProvider({ children }) {
         const res = await contactApi.update(contactId, updates);
         const norm = normalizeContact(res.data.contact);
         setContacts((prev) => prev.map((c) => (c.id === contactId ? { ...c, ...norm } : c)));
-        notify('Contact follow-up saved to MongoDB.');
+        notify('Contact follow-up saved.');
         return;
       } catch (err) {
         notify(err.response?.data?.message || 'Failed to update contact record.', 'error');
@@ -623,12 +623,12 @@ export function WorkspaceProvider({ children }) {
           const res = await jobApi.update(jobPayload.id, jobPayload);
           const norm = normalizeJob(res.data.job, applications);
           setJobs((prev) => prev.map((j) => (j.id === jobPayload.id ? norm : j)));
-          notify(`Updated job "${norm.title}" in MongoDB.`);
+          notify(`Updated job "${norm.title}".`);
         } else {
           const res = await jobApi.create(jobPayload);
           const norm = normalizeJob(res.data.job, applications);
           setJobs((prev) => [norm, ...prev]);
-          notify(`Published new job "${norm.title}" to MongoDB.`);
+          notify(`Published new job "${norm.title}".`);
         }
         return { ok: true };
       } catch (err) {
@@ -671,11 +671,11 @@ export function WorkspaceProvider({ children }) {
           const res = await jobApi.update(jobId, { status: 'Archived' });
           const norm = normalizeJob(res.data.job, applications);
           setJobs((prev) => prev.map((j) => (j.id === jobId ? norm : j)));
-          notify('Job posting archived in MongoDB.');
+          notify('Job posting archived.');
         } else {
           await jobApi.remove(jobId);
           setJobs((prev) => prev.filter((j) => j.id !== jobId));
-          notify('Job posting deleted from MongoDB.', 'info');
+          notify('Job posting deleted.', 'info');
         }
         return;
       } catch (err) {
@@ -702,7 +702,7 @@ export function WorkspaceProvider({ children }) {
         const res = await applicationApi.updateStage(applicationId, { stage, recruiterNote });
         const norm = normalizeApplication(res.data.application);
         setApplications((prev) => prev.map((a) => (a.id === applicationId ? norm : a)));
-        notify(`Application moved to "${stage}" in MongoDB.`);
+        notify(`Application moved to "${stage}".`);
         return;
       } catch (err) {
         notify(err.response?.data?.message || 'Failed to update stage.', 'error');
@@ -737,7 +737,7 @@ export function WorkspaceProvider({ children }) {
         const res = await companyApi.update(updates);
         const comp = res.data.company;
         setCompany({ ...comp, id: comp._id || comp.id });
-        notify('Company profile saved to MongoDB.');
+        notify('Company profile saved.');
         return;
       } catch (err) {
         notify(err.response?.data?.message || 'Failed to save company.', 'error');
@@ -763,7 +763,7 @@ export function WorkspaceProvider({ children }) {
         setCredits(sub.creditsBalance);
         const overview = await plansApi.overview();
         if (overview.data?.transactions) setTransactions(overview.data.transactions.map(normalizeTransaction));
-        notify(`Upgraded to ${plan.name} and persisted credits in MongoDB.`);
+        notify(`Upgraded to ${plan.name}.`);
         return;
       } catch (err) {
         notify(err.response?.data?.message || 'Upgrade failed.', 'error');
@@ -786,7 +786,7 @@ export function WorkspaceProvider({ children }) {
         setCredits(res.data.subscription.creditsBalance);
         const overview = await plansApi.overview();
         if (overview.data?.transactions) setTransactions(overview.data.transactions.map(normalizeTransaction));
-        notify(`Added ${packCredits} credits to MongoDB.`);
+        notify(`Added ${packCredits} credits.`);
         return;
       } catch (err) {
         notify(err.response?.data?.message || 'Top-up failed.', 'error');
@@ -810,7 +810,7 @@ export function WorkspaceProvider({ children }) {
         setJob360Config((prev) => ({ ...prev, lastSyncAt: log.timestamp }));
         const candRes = await candidateApi.list({ limit: 100 });
         setCandidates((candRes.data?.candidates || []).map(normalizeCandidate));
-        notify('Job360 sync completed & persisted to MongoDB.');
+        notify('Job360 sync completed.');
         return;
       } catch (err) {
         notify(err.response?.data?.message || 'Job360 sync failed.', 'error');
@@ -830,7 +830,7 @@ export function WorkspaceProvider({ children }) {
     if (backendConnected) {
       try {
         await job360Api.updateConfig(configUpdates);
-        notify('Job360 integration configuration saved to MongoDB.');
+        notify('Job360 integration configuration saved.');
         return;
       } catch (err) {
         notify(err.response?.data?.message || 'Failed to save Job360 config.', 'error');

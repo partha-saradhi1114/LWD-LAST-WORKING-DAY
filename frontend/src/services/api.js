@@ -20,7 +20,8 @@ api.interceptors.request.use((config) => {
 
 export const authApi = {
   login: (payload) => api.post('/auth/login', payload),
-  register: (payload) => api.post('/auth/register', payload),
+  register: (payload) =>
+    api.post('/auth/register', payload, payload instanceof FormData ? { headers: { 'Content-Type': 'multipart/form-data' } } : undefined),
   verifyOtp: (payload) => api.post('/auth/verify-otp', payload),
   forgotPassword: (payload) => api.post('/auth/forgot-password', payload),
   resetPassword: (payload) => api.post('/auth/reset-password', payload),
@@ -34,6 +35,7 @@ export const candidateApi = {
   getById: (id) => api.get(`/candidates/${id}`),
   unlockContact: (id) => api.post(`/candidates/${id}/unlock-contact`),
   viewResume: (id) => api.get(`/candidates/${id}/resume`),
+  chargeDownload: (count) => api.post('/candidates/charge-download', { count }),
 };
 
 export const shortlistApi = {

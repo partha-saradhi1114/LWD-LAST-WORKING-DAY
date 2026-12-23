@@ -66,15 +66,15 @@ export default function ContactActivityPage() {
       {contacts.length === 0 ? (
         <EmptyState
           icon={MessageSquare}
-          title="No candidate contacts unlocked yet"
-          description="Unlock a candidate's verified phone & email from the Candidate Database to start outreach."
+          title="No candidate contacts unlocked by your team yet"
+          description="Contacts unlocked by your recruiters will appear here for outreach tracking and follow-up."
           action={
             <button
               type="button"
-              onClick={() => navigate('/candidates')}
+              onClick={() => navigate('/recruiters')}
               className="px-4 py-2 text-xs font-bold lwd-btn-primary cursor-pointer"
             >
-              Discover Candidates
+              Manage Recruiters
             </button>
           }
         />

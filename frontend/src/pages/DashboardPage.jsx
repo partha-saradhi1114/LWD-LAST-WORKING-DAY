@@ -79,6 +79,7 @@ function RecruiterDashboardView() {
     applications,
     contacts,
     credits,
+    company,
     profileViewsCount,
     syncLogs,
     notify,
@@ -255,7 +256,7 @@ function RecruiterDashboardView() {
               }}
             >
               <Sparkles className="w-3 h-3" style={{ color: 'var(--aqua)' }} />
-              Recruiter Command Center
+              Recruiter Command Center{company?.name ? ` • ${company.name}` : ''}
             </div>
 
             <h1 className="text-xl sm:text-2xl lg:text-3xl font-semibold font-display tracking-tight leading-snug text-white">
