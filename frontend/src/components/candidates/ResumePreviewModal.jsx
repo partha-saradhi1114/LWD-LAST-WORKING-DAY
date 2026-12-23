@@ -19,20 +19,21 @@ import { useWorkspace } from '../../context/WorkspaceContext';
 
 export default function ResumePreviewModal({ open, onClose, candidate }) {
   const { permissions } = useAuth();
-  const { isContactUnlocked } = useWorkspace();
+  const { candidates, isContactUnlocked } = useWorkspace();
   if (!candidate) return null;
 
+  const liveCandidate = candidates?.find((c) => String(c.id) === String(candidate.id)) || candidate;
   const allowedByRole = permissions.viewResumes;
-  const allowedByConsent = candidate.consent?.allowResumeView;
-  const hasResume = candidate.resumeAvailable;
-  const contactUnlocked = isContactUnlocked?.(candidate.id);
+  const allowedByConsent = liveCandidate.consent?.allowResumeView;
+  const hasResume = liveCandidate.resumeAvailable;
+  const contactUnlocked = isContactUnlocked?.(liveCandidate.id);
 
   const displayEmail = contactUnlocked
-    ? candidate.contactEmail || candidate.maskedEmail
-    : candidate.maskedEmail || 'Locked (Unlock Contact to View)';
+    ? liveCandidate.unlockedEmail || liveCandidate.contactEmail || liveCandidate.maskedEmail
+    : liveCandidate.maskedEmail || 'Locked (Unlock Contact to View)';
   const displayPhone = contactUnlocked
-    ? candidate.contactPhone || candidate.maskedPhone
-    : candidate.maskedPhone || 'Locked (Unlock Contact to View)';
+    ? liveCandidate.unlockedPhone || liveCandidate.contactPhone || liveCandidate.maskedPhone
+    : liveCandidate.maskedPhone || 'Locked (Unlock Contact to View)';
 
   const handleDownloadResume = () => {
     const lines = [

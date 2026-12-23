@@ -148,7 +148,7 @@ const jobFieldsSchema = z.object({
         .string()
         .trim()
         .max(160)
-        .refine((val) => !val || !/\d/.test(val), 'Company name cannot contain numbers')
+        .refine((val) => !val || /^[A-Z]/.test(val), 'Company name must start with a capital letter')
         .optional()
         .default(''),
       contactFirstName: z.string().trim().max(80).optional().default(''),
@@ -157,12 +157,8 @@ const jobFieldsSchema = z.object({
       phoneNumber: z
         .string()
         .trim()
-        .max(30)
-        .refine((val) => {
-          if (!val) return true;
-          const digits = val.replace(/\D/g, '');
-          return digits.length === 10 || (digits.length === 12 && digits.startsWith('91'));
-        }, 'Enter a valid 10-digit phone number')
+        .max(10, 'Phone number must be exactly 10 digits')
+        .refine((val) => !val || /^\d{10}$/.test(val), 'Phone number must be exactly 10 digits')
         .optional()
         .default(''),
       emailId: z
@@ -176,7 +172,13 @@ const jobFieldsSchema = z.object({
       organizationSize: z.string().trim().max(40).optional().default('11 - 50'),
       hiringUrgency: z.string().trim().max(60).optional().default('Immediately (1-2 weeks)'),
       hiringFrequency: z.string().trim().max(60).optional().default('Not sure'),
-      jobAddress: z.string().trim().max(400).optional().default(''),
+      jobAddress: z
+        .string()
+        .trim()
+        .max(400)
+        .refine((val) => !val || /^[A-Z]/.test(val), 'Job address must start with a capital letter')
+        .optional()
+        .default(''),
     })
     .optional(),
   status: z.enum(['Active', 'Paused', 'Archived']).default('Active'),

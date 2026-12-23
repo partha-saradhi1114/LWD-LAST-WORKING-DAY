@@ -23,6 +23,7 @@ import { useWorkspace } from '../context/WorkspaceContext';
 import ResumePreviewModal from '../components/candidates/ResumePreviewModal';
 import UnlockContactModal from '../components/candidates/UnlockContactModal';
 import ShortlistModal from '../components/candidates/ShortlistModal';
+import AssignToJobModal from '../components/candidates/AssignToJobModal';
 
 export default function CandidateProfilePage() {
   const { id } = useParams();
@@ -37,6 +38,7 @@ export default function CandidateProfilePage() {
   const [resumeOpen, setResumeOpen] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [shortlistOpen, setShortlistOpen] = useState(false);
+  const [assignOpen, setAssignOpen] = useState(false);
 
   const candidate = candidates.find((c) => c.id === id);
 
@@ -146,6 +148,18 @@ export default function CandidateProfilePage() {
           >
             {shortlisted ? <BookmarkCheck className="w-4 h-4" /> : <Bookmark className="w-4 h-4" />}
             {shortlisted ? 'Shortlisted' : 'Shortlist'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setAssignOpen(true)}
+            className="px-4 py-2.5 text-xs font-bold rounded-xl border flex items-center gap-1.5 cursor-pointer"
+            style={{
+              backgroundColor: 'var(--lwd-surface)',
+              borderColor: 'var(--lwd-border-strong)',
+              color: 'var(--lwd-text)',
+            }}
+          >
+            <Briefcase className="w-4 h-4" /> Assign to Job
           </button>
           <button
             type="button"
@@ -352,6 +366,12 @@ export default function CandidateProfilePage() {
       <ResumePreviewModal open={resumeOpen} onClose={() => setResumeOpen(false)} candidate={candidate} />
       <UnlockContactModal open={unlockOpen} onClose={() => setUnlockOpen(false)} candidate={candidate} />
       <ShortlistModal open={shortlistOpen} onClose={() => setShortlistOpen(false)} candidate={candidate} />
+      <AssignToJobModal
+        open={assignOpen}
+        onClose={() => setAssignOpen(false)}
+        preselectedCandidate={candidate}
+        source="Candidate Profile"
+      />
     </div>
   );
 }

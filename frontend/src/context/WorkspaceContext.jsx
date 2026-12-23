@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   PREVIEW_APPLICATIONS,
   PREVIEW_CANDIDATES,
@@ -692,39 +692,108 @@ export function WorkspaceProvider({ children }) {
     }
   };
 
+  const createApplication = async ({
+    jobId,
+    candidateId,
+    stage = 'Applied',
+    source = 'Recruiter Sourced',
+    recruiterNote = '',
+  }) => {
+    if (!permissions.manageApplications) {
+      const message = 'Your role cannot add candidates to job applications.';
+      notify(message, 'error');
+      return { ok: false, message };
+    }
+    if (!jobId || !candidateId) {
+      const message = 'Please select both a job posting and a candidate.';
+      notify(message, 'error');
+      return { ok: false, message };
+    }
+
+    const duplicate = applications.find(
+      (a) => String(a.jobId) === String(jobId) && String(a.candidateId) === String(candidateId)
+    );
+    if (duplicate) {
+      const cand = candidates.find((c) => String(c.id) === String(candidateId));
+      const job = jobs.find((j) => String(j.id) === String(jobId));
+      const message = `${cand?.name || 'Candidate'} is already in the pipeline for "${job?.title || 'this job'}".`;
+      notify(message, 'info');
+      return { ok: false, message };
+    }
+
+    if (backendConnected) {
+      try {
+        const res = await applicationApi.create({ jobId, candidateId, stage, source, recruiterNote });
+        const norm = normalizeApplication(res.data.application);
+        setApplications((prev) => [norm, ...prev]);
+        notify('Candidate added to job pipeline in MongoDB.');
+        return { ok: true, application: norm };
+      } catch (err) {
+        const message = err.response?.data?.message || 'Failed to add candidate to pipeline.';
+        notify(message, 'error');
+        return { ok: false, message };
+      }
+    }
+
+    const today = new Date().toISOString().slice(0, 10);
+    const created = {
+      id: `app-${Date.now()}`,
+      jobId,
+      candidateId,
+      stage,
+      source,
+      recruiterNote,
+      appliedAt: today,
+      timeline: [{ label: `Added to ${stage} (${source})`, date: today }],
+    };
+    setApplications((prev) => [created, ...prev]);
+    setJobs((prev) =>
+      prev.map((j) =>
+        String(j.id) === String(jobId)
+          ? { ...j, applicantsCount: (j.applicantsCount || 0) + 1 }
+          : j
+      )
+    );
+    notify('Candidate added to job pipeline.');
+    return { ok: true, application: created };
+  };
+
   const updateApplicationStage = async (applicationId, stage, recruiterNote) => {
     if (!permissions.manageApplications) {
       notify('Your role cannot update application stages.', 'error');
       return;
     }
+    const payload = {
+      ...(stage ? { stage } : {}),
+      ...(recruiterNote !== undefined ? { recruiterNote } : {}),
+    };
     if (backendConnected) {
       try {
-        const res = await applicationApi.updateStage(applicationId, { stage, recruiterNote });
+        const res = await applicationApi.updateStage(applicationId, payload);
         const norm = normalizeApplication(res.data.application);
         setApplications((prev) => prev.map((a) => (a.id === applicationId ? norm : a)));
-        notify(`Application moved to "${stage}" in MongoDB.`);
+        notify(stage ? `Application moved to "${stage}" in MongoDB.` : 'Recruiter note saved to MongoDB.');
         return;
       } catch (err) {
-        notify(err.response?.data?.message || 'Failed to update stage.', 'error');
+        notify(err.response?.data?.message || 'Failed to update application.', 'error');
         return;
       }
     }
     setApplications((prev) =>
       prev.map((app) => {
         if (app.id !== applicationId) return app;
-        const nextTimeline = [
-          ...app.timeline,
-          { label: `Moved to ${stage}`, date: new Date().toISOString().slice(0, 10) },
-        ];
+        const nextTimeline = stage
+          ? [...app.timeline, { label: `Moved to ${stage}`, date: new Date().toISOString().slice(0, 10) }]
+          : app.timeline;
         return {
           ...app,
-          stage,
+          stage: stage || app.stage,
           recruiterNote: recruiterNote !== undefined ? recruiterNote : app.recruiterNote,
           timeline: nextTimeline,
         };
       })
     );
-    notify(`Application moved to "${stage}".`);
+    notify(stage ? `Application moved to "${stage}".` : 'Recruiter note updated.');
   };
 
   const updateCompany = async (updates) => {
@@ -873,13 +942,26 @@ export function WorkspaceProvider({ children }) {
     notify(`Invited ${member.name} as ${member.role}.`);
   };
 
+  const jobsWithLiveCounts = useMemo(() => {
+    if (!backendConnected) return jobs;
+    const countByJob = new Map();
+    for (const app of applications) {
+      const key = String(app.jobId || '');
+      countByJob.set(key, (countByJob.get(key) || 0) + 1);
+    }
+    return jobs.map((j) => ({
+      ...j,
+      applicantsCount: countByJob.get(String(j.id)) || 0,
+    }));
+  }, [jobs, applications, backendConnected]);
+
   return (
     <WorkspaceContext.Provider
       value={{
         backendConnected,
         candidates,
         company,
-        jobs,
+        jobs: jobsWithLiveCounts,
         shortlistFolders,
         shortlists,
         applications,
@@ -909,6 +991,7 @@ export function WorkspaceProvider({ children }) {
         recordProfileView,
         saveJob,
         deleteOrArchiveJob,
+        createApplication,
         updateApplicationStage,
         updateCompany,
         upgradePlan,

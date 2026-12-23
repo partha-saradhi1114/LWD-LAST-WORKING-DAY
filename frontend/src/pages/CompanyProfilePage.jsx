@@ -18,13 +18,9 @@ export default function CompanyProfilePage() {
     String(val || '').replace(/^(\s*)([a-z])/, (_, ws, ch) => ws + ch.toUpperCase());
 
   const handleCompanyNameChange = (raw) => {
-    const hadDigits = /\d/.test(raw);
-    const cleaned = capitalizeFirstLetter(raw.replace(/\d+/g, ''));
+    const cleaned = capitalizeFirstLetter(raw);
     setForm((prev) => ({ ...prev, name: cleaned }));
-    setFieldErrors((prev) => ({
-      ...prev,
-      name: hadDigits ? 'Company name does not allow numbers.' : '',
-    }));
+    setFieldErrors((prev) => ({ ...prev, name: '' }));
   };
 
   const handleDescriptionChange = (raw) => {
@@ -75,9 +71,7 @@ export default function CompanyProfilePage() {
 
     if (trimmedName.length < 2) {
       nextErrors.name = 'Company name must be at least 2 characters.';
-    } else if (/\d/.test(trimmedName)) {
-      nextErrors.name = 'Company name does not allow numbers.';
-    } else if (!/^[A-Z]/.test(trimmedName)) {
+    } else if (/^[a-z]/.test(trimmedName)) {
       nextErrors.name = 'Company name must start with a capital letter.';
     }
 
@@ -118,10 +112,21 @@ export default function CompanyProfilePage() {
       <div className="lwd-card p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
           <div
-            className="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-extrabold text-white shadow-md"
+            className="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-extrabold text-white shadow-md overflow-hidden shrink-0"
             style={{ background: 'var(--lwd-sidebar-active-bg)' }}
           >
-            {form.shortCode}
+            {form.logoUrl ? (
+              <img
+                src={form.logoUrl}
+                alt={form.name || 'Company logo'}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              form.shortCode ||
+              String(form.name || 'LW')
+                .slice(0, 2)
+                .toUpperCase()
+            )}
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">

@@ -56,6 +56,7 @@ export const jobApi = {
 
 export const applicationApi = {
   list: (params) => api.get('/applications', { params }),
+  create: (payload) => api.post('/applications', payload),
   updateStage: (id, payload) => api.patch(`/applications/${id}/stage`, payload),
 };
 

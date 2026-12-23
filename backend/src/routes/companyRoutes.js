@@ -41,8 +41,7 @@ const companyUpdateSchema = z.object({
     .trim()
     .min(2, 'Company name must be at least 2 characters')
     .max(120)
-    .refine((val) => !/\d/.test(val), 'Company name cannot contain numbers')
-    .refine((val) => /^[A-Z]/.test(val), 'Company name must start with a capital letter')
+    .refine((val) => !/^[a-z]/.test(val), 'Company name cannot start with a lowercase letter')
     .optional(),
   industry: z.string().trim().max(100).optional(),
   size: z

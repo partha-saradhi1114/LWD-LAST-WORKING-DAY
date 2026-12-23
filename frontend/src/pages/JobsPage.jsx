@@ -357,6 +357,7 @@ export default function JobsPage() {
   const [skillWarning, setSkillWarning] = useState('');
   const [specializationWarning, setSpecializationWarning] = useState('');
   const [companyNameWarning, setCompanyNameWarning] = useState('');
+  const [phoneWarning, setPhoneWarning] = useState('');
   const [deptWarning, setDeptWarning] = useState('');
   const [contactNameWarning, setContactNameWarning] = useState({ first: '', last: '' });
   const [formError, setFormError] = useState('');
@@ -399,6 +400,7 @@ export default function JobsPage() {
     setSkillWarning('');
     setSpecializationWarning('');
     setCompanyNameWarning('');
+    setPhoneWarning('');
     setPreviewMode(false);
     setDeptMenuOpen(false);
     setLangMenuOpen(false);
@@ -429,6 +431,7 @@ export default function JobsPage() {
     setSkillWarning('');
     setSpecializationWarning('');
     setCompanyNameWarning('');
+    setPhoneWarning('');
     setPreviewMode(false);
     setDeptMenuOpen(false);
     setLangMenuOpen(false);
@@ -621,7 +624,12 @@ export default function JobsPage() {
 
   const fillFromCompanyProfile = () => {
     const split = splitFullName(user?.name || '');
-    const cleanedCompanyName = String(company?.name || '').replace(/\d+/g, '').trim();
+    const cleanedCompanyName = String(company?.name || '')
+      .trim()
+      .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
+    const cleanedLocation = String(company?.location || '')
+      .trim()
+      .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
     setCompanyNameWarning('');
     setContactNameWarning({ first: '', last: '' });
     setEditingJob((prev) => ({
@@ -633,7 +641,7 @@ export default function JobsPage() {
         contactLastName: split.lastName || prev.aboutCompany?.contactLastName || '',
         contactPersonName: [split.firstName, split.lastName].filter(Boolean).join(' '),
         emailId: user?.email || prev.aboutCompany?.emailId || '',
-        jobAddress: company?.location || prev.aboutCompany?.jobAddress || '',
+        jobAddress: cleanedLocation || prev.aboutCompany?.jobAddress || '',
       },
     }));
   };
@@ -878,9 +886,18 @@ export default function JobsPage() {
       derivedExpMax = parseExperienceYears(maxExpLabel);
     }
 
-    const companyNameVal = String(editingJob.aboutCompany?.companyName || '').trim();
-    if (/\d/.test(companyNameVal)) {
-      setFormError('Company Name cannot contain numbers.');
+    const companyNameVal = String(editingJob.aboutCompany?.companyName || '')
+      .trim()
+      .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
+    if (companyNameVal && !/^[A-Z]/.test(companyNameVal)) {
+      setFormError('Company Name must start with a capital letter.');
+      return;
+    }
+    const jobAddressVal = String(editingJob.aboutCompany?.jobAddress || '')
+      .trim()
+      .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
+    if (jobAddressVal && !/^[A-Z]/.test(jobAddressVal)) {
+      setFormError('Job Address must start with a capital letter.');
       return;
     }
     const contactFirst = String(editingJob.aboutCompany?.contactFirstName || '').trim();
@@ -896,9 +913,8 @@ export default function JobsPage() {
     const phoneVal = String(editingJob.aboutCompany?.phoneNumber || '').trim();
     if (phoneVal) {
       const digits = phoneVal.replace(/\D/g, '');
-      const validPhone = digits.length === 10 || (digits.length === 12 && digits.startsWith('91'));
-      if (!validPhone) {
-        setFormError('Contact Phone Number must be a valid 10-digit number.');
+      if (digits.length !== 10) {
+        setFormError('Contact Phone Number must be exactly 10 digits.');
         return;
       }
     }
@@ -959,6 +975,8 @@ export default function JobsPage() {
         status: safeStatus,
         aboutCompany: {
           ...(editingJob.aboutCompany || {}),
+          companyName: companyNameVal,
+          jobAddress: jobAddressVal,
           contactFirstName: contactFirst,
           contactLastName: contactLast,
           contactPersonName: [contactFirst, contactLast].filter(Boolean).join(' '),
@@ -2671,14 +2689,21 @@ export default function JobsPage() {
                   value={editingJob.aboutCompany?.companyName || ''}
                   onChange={(e) => {
                     const raw = e.target.value;
-                    const hadDigits = /\d/.test(raw);
-                    const cleaned = raw.replace(/\d+/g, '');
+                    const hadLeadingNonLetter = /^[^A-Za-z]+/.test(raw);
+                    const cleaned = raw
+                      .replace(/^[^A-Za-z]+/, '')
+                      .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
                     setEditingJob((prev) => ({
                       ...prev,
                       aboutCompany: { ...(prev.aboutCompany || {}), companyName: cleaned },
                     }));
-                    setCompanyNameWarning(hadDigits ? 'Company Name cannot contain numbers.' : '');
+                    setCompanyNameWarning(
+                      hadLeadingNonLetter
+                        ? 'Company Name must start with a capital letter (numbers are allowed after).'
+                        : ''
+                    );
                   }}
+                  onBlur={() => setCompanyNameWarning('')}
                   placeholder="e.g. Acme Solutions Pvt Ltd"
                   className="w-full px-3 py-2 lwd-input"
                 />
@@ -2771,21 +2796,50 @@ export default function JobsPage() {
                   </span>
                   <input
                     type="tel"
-                    maxLength={15}
+                    inputMode="numeric"
+                    minLength={10}
+                    maxLength={10}
+                    pattern="\d{10}"
+                    title="Enter exactly 10 digits"
                     value={editingJob.aboutCompany?.phoneNumber || ''}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const raw = e.target.value;
+                      const digitsOnly = raw.replace(/\D/g, '');
+                      const trimmed = digitsOnly.slice(0, 10);
                       setEditingJob((prev) => ({
                         ...prev,
                         aboutCompany: {
                           ...(prev.aboutCompany || {}),
-                          phoneNumber: e.target.value.replace(/[^\d+\s-]/g, ''),
+                          phoneNumber: trimmed,
                         },
-                      }))
-                    }
+                      }));
+                      if (digitsOnly.length > 10) {
+                        setPhoneWarning('Phone Number cannot exceed 10 digits.');
+                      } else if (/\D/.test(raw)) {
+                        setPhoneWarning('Phone Number allows digits only.');
+                      } else if (trimmed.length > 0 && trimmed.length < 10) {
+                        setPhoneWarning(`Phone Number must be exactly 10 digits (${trimmed.length}/10).`);
+                      } else {
+                        setPhoneWarning('');
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const len = String(e.target.value || '').replace(/\D/g, '').length;
+                      setPhoneWarning(
+                        len > 0 && len < 10
+                          ? `Phone Number must be exactly 10 digits (${len}/10).`
+                          : ''
+                      );
+                    }}
                     placeholder="9876543210"
                     className="w-full px-3 py-2 bg-transparent focus:outline-none"
                   />
                 </div>
+                {phoneWarning && (
+                  <p className="text-[11px] font-semibold mt-1" style={{ color: 'var(--lwd-danger)' }}>
+                    {phoneWarning}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block font-bold mb-1">Email Id</label>
@@ -2927,12 +2981,15 @@ export default function JobsPage() {
               <textarea
                 rows={2}
                 value={editingJob.aboutCompany?.jobAddress || ''}
-                onChange={(e) =>
+                onChange={(e) => {
+                  const cleaned = e.target.value
+                    .replace(/^[^A-Za-z]+/, '')
+                    .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
                   setEditingJob((prev) => ({
                     ...prev,
-                    aboutCompany: { ...(prev.aboutCompany || {}), jobAddress: e.target.value },
-                  }))
-                }
+                    aboutCompany: { ...(prev.aboutCompany || {}), jobAddress: cleaned },
+                  }));
+                }}
                 placeholder="e.g. Madhapur, Hyderabad"
                 className="w-full px-3 py-2 lwd-input"
               />
