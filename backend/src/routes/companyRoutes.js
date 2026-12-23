@@ -8,6 +8,7 @@ import CompanyUser from '../models/CompanyUser.js';
 import Job from '../models/Job.js';
 import Shortlist from '../models/Shortlist.js';
 import CandidateContact from '../models/CandidateContact.js';
+import Subscription from '../models/Subscription.js';
 import AuditLog from '../models/AuditLog.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { formatZodError, isValidObjectId } from '../utils/validation.js';
@@ -116,6 +117,25 @@ const recruiterPasswordResetSchema = z.object({
   mustChangePassword: z.boolean().optional().default(true),
 });
 
+async function getCompanyCreditsSummary(companyId) {
+  const [sub, usedAgg] = await Promise.all([
+    Subscription.findOne({ companyId }),
+    CandidateContact.aggregate([
+      { $match: { companyId } },
+      { $group: { _id: null, totalUsed: { $sum: { $ifNull: ['$creditsCharged', 1] } } } },
+    ]),
+  ]);
+  const creditsRemaining = Number(sub?.creditsBalance ?? 0);
+  const companyCreditsUsed = Number(usedAgg[0]?.totalUsed ?? 0);
+  const totalCredits = creditsRemaining + companyCreditsUsed;
+  return {
+    totalCredits,
+    creditsRemaining,
+    companyCreditsUsed,
+    planName: sub?.planName || 'Growth Pro',
+  };
+}
+
 async function attachRecruiterActivity(companyId, recruiters) {
   if (!recruiters.length) return [];
   await CompanyUser.populate(recruiters, { path: 'createdBy', select: 'name email' });
@@ -132,14 +152,21 @@ async function attachRecruiterActivity(companyId, recruiters) {
     ]),
     CandidateContact.aggregate([
       { $match: { companyId, unlockedBy: { $in: ids } } },
-      { $group: { _id: '$unlockedBy', count: { $sum: 1 } } },
+      {
+        $group: {
+          _id: '$unlockedBy',
+          count: { $sum: 1 },
+          creditsUsed: { $sum: { $ifNull: ['$creditsCharged', 1] } },
+        },
+      },
     ]),
   ]);
 
-  const toMap = (rows) => new Map(rows.map((row) => [String(row._id), row.count]));
+  const toMap = (rows, field = 'count') => new Map(rows.map((row) => [String(row._id), row[field] || 0]));
   const jobMap = toMap(jobStats);
   const shortlistMap = toMap(shortlistStats);
   const unlockMap = toMap(unlockStats);
+  const creditsUsedMap = toMap(unlockStats, 'creditsUsed');
 
   return recruiters.map((rec) => {
     const plain = typeof rec.toObject === 'function' ? rec.toObject() : { ...rec };
@@ -153,6 +180,7 @@ async function attachRecruiterActivity(companyId, recruiters) {
         jobsCount: jobMap.get(key) || 0,
         shortlistsCount: shortlistMap.get(key) || 0,
         unlocksCount: unlockMap.get(key) || 0,
+        creditsUsed: creditsUsedMap.get(key) || 0,
       },
     };
   });
@@ -349,8 +377,11 @@ router.get('/recruiters', requireAuth, requirePermission('manageUsers'), async (
       .select('-passwordHash -otpCode -resetToken')
       .sort({ createdAt: -1 });
 
-    const recruiters = await attachRecruiterActivity(req.user.companyId, list);
-    res.json({ recruiters });
+    const [recruiters, creditsSummary] = await Promise.all([
+      attachRecruiterActivity(req.user.companyId, list),
+      getCompanyCreditsSummary(req.user.companyId),
+    ]);
+    res.json({ recruiters, creditsSummary });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -519,10 +550,13 @@ router.get('/recruiters/:id/activity', requireAuth, requirePermission('manageUse
     const filterShortlists = { companyId: req.user.companyId, addedBy: target._id };
     const filterUnlocks = { companyId: req.user.companyId, unlockedBy: target._id };
 
-    const [jobsCount, shortlistsCount, unlocksCount, jobs, shortlists, unlocks] = await Promise.all([
+    const [jobsCount, shortlistsCount, unlockAgg, jobs, shortlists, unlocks, creditsSummary] = await Promise.all([
       Job.countDocuments(filterJobs),
       Shortlist.countDocuments(filterShortlists),
-      CandidateContact.countDocuments(filterUnlocks),
+      CandidateContact.aggregate([
+        { $match: filterUnlocks },
+        { $group: { _id: null, count: { $sum: 1 }, creditsUsed: { $sum: { $ifNull: ['$creditsCharged', 1] } } } },
+      ]),
       Job.find(filterJobs)
         .select('title department location workMode employmentType status openingsCount applicantsCount createdAt')
         .sort({ createdAt: -1 })
@@ -537,10 +571,15 @@ router.get('/recruiters/:id/activity', requireAuth, requirePermission('manageUse
         .select('candidateId channel followUpStatus creditsCharged createdAt')
         .sort({ createdAt: -1 })
         .limit(50),
+      getCompanyCreditsSummary(req.user.companyId),
     ]);
 
+    const unlocksCount = Number(unlockAgg[0]?.count ?? 0);
+    const creditsUsed = Number(unlockAgg[0]?.creditsUsed ?? 0);
+
     res.json({
-      counts: { jobsCount, shortlistsCount, unlocksCount },
+      counts: { jobsCount, shortlistsCount, unlocksCount, creditsUsed },
+      creditsSummary,
       jobs,
       shortlists,
       unlocks,
