@@ -15,6 +15,16 @@ const folderSchema = z.object({
   description: z.string().trim().max(300).optional().default(''),
 });
 
+const bulkShortlistSchema = z.object({
+  ids: z.array(z.string().refine(isValidObjectId, 'Invalid shortlist ID')).min(1).max(200),
+  action: z.enum(['status', 'move', 'remove']),
+  status: z.enum(SHORTLIST_STATUSES).optional(),
+  folderId: z
+    .string()
+    .optional()
+    .refine((v) => !v || isValidObjectId(v), 'Invalid folderId'),
+});
+
 const toggleSchema = z.object({
   candidateId: z.string().refine(isValidObjectId, 'Valid candidateId is required'),
   folderId: z
@@ -87,6 +97,111 @@ router.post('/folders', requireAuth, requirePermission('manageShortlists'), asyn
     res.status(201).json({ folder });
   } catch (err) {
     res.status(400).json({ message: err.message });
+  }
+});
+
+router.patch('/folders/:id', requireAuth, requirePermission('manageShortlists'), async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid folder ID.' });
+    }
+    const parsed = folderSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { name, description } = parsed.data;
+
+    const conflict = await ShortlistFolder.findOne({
+      companyId: req.user.companyId,
+      name,
+      _id: { $ne: req.params.id },
+    });
+    if (conflict) {
+      return res.status(409).json({ message: 'A shortlist folder with this name already exists.' });
+    }
+
+    const folder = await ShortlistFolder.findOneAndUpdate(
+      { _id: req.params.id, companyId: req.user.companyId },
+      { $set: { name, ...(description !== undefined ? { description } : {}) } },
+      { new: true, runValidators: true }
+    );
+    if (!folder) return res.status(404).json({ message: 'Folder not found.' });
+
+    await Shortlist.updateMany(
+      { companyId: req.user.companyId, folderId: folder._id },
+      { $set: { folderName: folder.name } }
+    );
+
+    res.json({ folder });
+  } catch (err) {
+    res.status(400).json({ message: err.message });
+  }
+});
+
+router.delete('/folders/:id', requireAuth, requirePermission('manageShortlists'), async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid folder ID.' });
+    }
+    const allFolders = await ShortlistFolder.find({ companyId: req.user.companyId }).sort({ createdAt: 1 });
+    const target = allFolders.find((f) => String(f._id) === String(req.params.id));
+    if (!target) return res.status(404).json({ message: 'Folder not found.' });
+    if (allFolders.length <= 1) {
+      return res.status(400).json({ message: 'At least one shortlist folder must remain.' });
+    }
+
+    const fallbackFolder = allFolders.find((f) => String(f._id) !== String(req.params.id));
+    await Shortlist.updateMany(
+      { companyId: req.user.companyId, folderId: target._id },
+      { $set: { folderId: fallbackFolder._id, folderName: fallbackFolder.name } }
+    );
+    await target.deleteOne();
+
+    res.json({ deleted: true, fallbackFolderId: fallbackFolder._id, fallbackFolderName: fallbackFolder.name });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
+  }
+});
+
+router.post('/bulk', requireAuth, requirePermission('manageShortlists'), async (req, res) => {
+  try {
+    const parsed = bulkShortlistSchema.safeParse(req.body);
+    if (!parsed.success) {
+      return res.status(400).json({ message: formatZodError(parsed.error), issues: parsed.error.issues });
+    }
+    const { ids, action, status, folderId } = parsed.data;
+
+    if (action === 'remove') {
+      const result = await Shortlist.deleteMany({
+        _id: { $in: ids },
+        companyId: req.user.companyId,
+      });
+      return res.json({ deletedCount: result.deletedCount });
+    }
+
+    if (action === 'status') {
+      if (!status) return res.status(400).json({ message: 'Status is required for bulk status update.' });
+      await Shortlist.updateMany(
+        { _id: { $in: ids }, companyId: req.user.companyId },
+        { $set: { status } }
+      );
+      return res.json({ updated: true, status });
+    }
+
+    if (action === 'move') {
+      if (!folderId) return res.status(400).json({ message: 'Target folderId is required.' });
+      const folder = await ShortlistFolder.findOne({ _id: folderId, companyId: req.user.companyId });
+      if (!folder) return res.status(404).json({ message: 'Target folder not found.' });
+      await Shortlist.updateMany(
+        { _id: { $in: ids }, companyId: req.user.companyId },
+        { $set: { folderId: folder._id, folderName: folder.name } }
+      );
+      return res.json({ updated: true, folderId: folder._id, folderName: folder.name });
+    }
+
+    res.status(400).json({ message: 'Unsupported bulk action.' });
+  } catch (err) {
+    res.status(500).json({ message: err.message });
   }
 });
 

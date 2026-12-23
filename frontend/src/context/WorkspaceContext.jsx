@@ -302,7 +302,7 @@ export function WorkspaceProvider({ children }) {
     }
     const candidate = candidates.find((c) => c.id === candidateId);
     const defaultNote =
-      note || `Shortlisted from LWD Candidate Database (${candidate?.availability || 'Job360'}).`;
+      note || `Shortlisted from LWD Candidate Database — ${candidate?.availability || 'Job360'}.`;
 
     if (backendConnected) {
       try {
@@ -377,6 +377,129 @@ export function WorkspaceProvider({ children }) {
     setShortlistFolders((prev) => [...prev, newFolder]);
     notify(`Created shortlist folder "${newFolder.name}".`);
     return newFolder;
+  };
+
+  const renameShortlistFolder = async (folderId, name) => {
+    const trimmed = String(name || '').trim();
+    if (trimmed.length < 2) {
+      notify('Folder name must be at least 2 characters.', 'error');
+      return null;
+    }
+    if (backendConnected) {
+      try {
+        const res = await shortlistApi.renameFolder(folderId, { name: trimmed });
+        const folder = normalizeFolder(res.data.folder);
+        setShortlistFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, ...folder } : f)));
+        setShortlists((prev) =>
+          prev.map((s) => (s.folderId === folderId ? { ...s, folderName: folder.name } : s))
+        );
+        notify(`Renamed folder to "${folder.name}".`);
+        return folder;
+      } catch (err) {
+        notify(err.response?.data?.message || 'Failed to rename folder.', 'error');
+        return null;
+      }
+    }
+    setShortlistFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, name: trimmed } : f)));
+    setShortlists((prev) =>
+      prev.map((s) => (s.folderId === folderId ? { ...s, folderName: trimmed } : s))
+    );
+    notify(`Renamed folder to "${trimmed}".`);
+    return { id: folderId, name: trimmed };
+  };
+
+  const deleteShortlistFolder = async (folderId) => {
+    if (shortlistFolders.length <= 1) {
+      notify('At least one shortlist folder must remain.', 'error');
+      return null;
+    }
+    if (backendConnected) {
+      try {
+        const res = await shortlistApi.deleteFolder(folderId);
+        const { fallbackFolderId, fallbackFolderName } = res.data || {};
+        setShortlistFolders((prev) => prev.filter((f) => f.id !== folderId));
+        setShortlists((prev) =>
+          prev.map((s) =>
+            s.folderId === folderId
+              ? { ...s, folderId: fallbackFolderId, folderName: fallbackFolderName }
+              : s
+          )
+        );
+        notify('Folder deleted; saved candidates moved to another folder.', 'info');
+        return fallbackFolderId || null;
+      } catch (err) {
+        notify(err.response?.data?.message || 'Failed to delete folder.', 'error');
+        return null;
+      }
+    }
+    const fallback = shortlistFolders.find((f) => f.id !== folderId);
+    setShortlistFolders((prev) => prev.filter((f) => f.id !== folderId));
+    if (fallback) {
+      setShortlists((prev) =>
+        prev.map((s) =>
+          s.folderId === folderId ? { ...s, folderId: fallback.id, folderName: fallback.name } : s
+        )
+      );
+    }
+    notify('Folder deleted.', 'info');
+    return fallback?.id || null;
+  };
+
+  const bulkUpdateShortlists = async (ids, action, payload = {}) => {
+    if (!Array.isArray(ids) || ids.length === 0) return false;
+    if (!permissions.manageShortlists) {
+      notify('Your current role does not have permission to modify shortlists.', 'error');
+      return false;
+    }
+    const idSet = new Set(ids);
+
+    if (backendConnected) {
+      try {
+        const res = await shortlistApi.bulkAction({ ids, action, ...payload });
+        if (action === 'remove') {
+          setShortlists((prev) => prev.filter((s) => !idSet.has(s.id)));
+          notify(`Removed ${ids.length} candidate(s) from shortlists.`, 'info');
+        } else if (action === 'status') {
+          setShortlists((prev) =>
+            prev.map((s) => (idSet.has(s.id) ? { ...s, status: payload.status } : s))
+          );
+          notify(`Updated status to "${payload.status}" for ${ids.length} candidate(s).`);
+        } else if (action === 'move') {
+          const targetName = res.data?.folderName || payload.folderName || '';
+          setShortlists((prev) =>
+            prev.map((s) =>
+              idSet.has(s.id) ? { ...s, folderId: payload.folderId, folderName: targetName } : s
+            )
+          );
+          notify(`Moved ${ids.length} candidate(s) to "${targetName || 'selected folder'}".`);
+        }
+        return true;
+      } catch (err) {
+        notify(err.response?.data?.message || 'Bulk shortlist update failed.', 'error');
+        return false;
+      }
+    }
+
+    if (action === 'remove') {
+      setShortlists((prev) => prev.filter((s) => !idSet.has(s.id)));
+      notify(`Removed ${ids.length} candidate(s) from shortlists.`, 'info');
+    } else if (action === 'status') {
+      setShortlists((prev) =>
+        prev.map((s) => (idSet.has(s.id) ? { ...s, status: payload.status } : s))
+      );
+      notify(`Updated status to "${payload.status}" for ${ids.length} candidate(s).`);
+    } else if (action === 'move') {
+      const targetFolder = shortlistFolders.find((f) => f.id === payload.folderId);
+      setShortlists((prev) =>
+        prev.map((s) =>
+          idSet.has(s.id)
+            ? { ...s, folderId: payload.folderId, folderName: targetFolder?.name || s.folderName }
+            : s
+        )
+      );
+      notify(`Moved ${ids.length} candidate(s) to "${targetFolder?.name || 'folder'}".`);
+    }
+    return true;
   };
 
   const unlockCandidateContact = async (candidateId) => {
@@ -514,6 +637,27 @@ export function WorkspaceProvider({ children }) {
         return { ok: false, message };
       }
     }
+
+    if (jobPayload.id) {
+      const updated = normalizeJob({ ...jobPayload }, applications);
+      setJobs((prev) => prev.map((j) => (j.id === jobPayload.id ? { ...j, ...updated } : j)));
+      notify(`Updated job "${updated.title}" in preview mode.`);
+    } else {
+      const created = normalizeJob(
+        {
+          ...jobPayload,
+          id: `job-${Date.now()}`,
+          applicantsCount: 0,
+          shortlistedCount: 0,
+          viewsCount: 0,
+          postedAt: new Date().toISOString().slice(0, 10),
+        },
+        applications
+      );
+      setJobs((prev) => [created, ...prev]);
+      notify(`Published new job "${created.title}" in preview mode.`);
+    }
+    return { ok: true };
   };
 
   const deleteOrArchiveJob = async (jobId, archiveOnly = true) => {
@@ -757,6 +901,9 @@ export function WorkspaceProvider({ children }) {
         toggleShortlist,
         updateShortlistEntry,
         createShortlistFolder,
+        renameShortlistFolder,
+        deleteShortlistFolder,
+        bulkUpdateShortlists,
         unlockCandidateContact,
         updateContactFollowUp,
         recordProfileView,

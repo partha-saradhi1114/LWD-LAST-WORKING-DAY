@@ -40,8 +40,11 @@ export const shortlistApi = {
   list: () => api.get('/shortlists'),
   folders: () => api.get('/shortlists/folders'),
   createFolder: (payload) => api.post('/shortlists/folders', payload),
+  renameFolder: (id, payload) => api.patch(`/shortlists/folders/${id}`, payload),
+  deleteFolder: (id) => api.delete(`/shortlists/folders/${id}`),
   toggle: (payload) => api.post('/shortlists/toggle', payload),
   updateNote: (id, payload) => api.patch(`/shortlists/${id}`, payload),
+  bulkAction: (payload) => api.post('/shortlists/bulk', payload),
 };
 
 export const jobApi = {

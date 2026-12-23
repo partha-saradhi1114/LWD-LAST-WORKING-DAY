@@ -27,6 +27,7 @@ import {
   MapPin,
   Mail,
   Phone,
+  Coins,
 } from 'lucide-react';
 import StatSparkCard from '../components/common/StatSparkCard';
 import EmptyState from '../components/common/EmptyState';
@@ -118,9 +119,10 @@ function validateRecruiterIdentity(rawFirst, rawLast, rawEmail) {
 export default function RecruitersPage() {
   const prefersReduced = useReducedMotion();
   const { user, permissions, authReady } = useAuth();
-  const { notify } = useWorkspace();
+  const { notify, credits: workspaceCredits } = useWorkspace();
 
   const [recruiters, setRecruiters] = useState([]);
+  const [creditsSummary, setCreditsSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -151,10 +153,17 @@ export default function RecruitersPage() {
   const [activityTab, setActivityTab] = useState('jobs');
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityDetail, setActivityDetail] = useState({
-    counts: { jobsCount: 0, shortlistsCount: 0, unlocksCount: 0 },
+    counts: { jobsCount: 0, shortlistsCount: 0, unlocksCount: 0, creditsUsed: 0 },
     jobs: [],
     shortlists: [],
     unlocks: [],
+  });
+  const [creditsTarget, setCreditsTarget] = useState(null);
+  const [creditsLoading, setCreditsLoading] = useState(false);
+  const [creditsDetail, setCreditsDetail] = useState({
+    creditsUsed: 0,
+    unlocks: [],
+    summary: null,
   });
 
   const [credentialsModal, setCredentialsModal] = useState(null);
@@ -197,6 +206,9 @@ export default function RecruitersPage() {
     try {
       const res = await companyApi.recruiters();
       setRecruiters(res.data?.recruiters || []);
+      if (res.data?.creditsSummary) {
+        setCreditsSummary(res.data.creditsSummary);
+      }
     } catch (err) {
       if (err.response?.status !== 403) {
         const msg =
@@ -421,6 +433,36 @@ export default function RecruitersPage() {
     setResetTarget(rec);
     setResetPasswordVal('');
     setShowResetPwd(false);
+  };
+
+  const openCreditsModal = async (rec) => {
+    const id = rec._id || rec.id;
+    const baseUsed = Number(rec.activity?.creditsUsed ?? rec.activity?.unlocksCount ?? 0);
+    setCreditsTarget(rec);
+    setCreditsDetail({
+      creditsUsed: baseUsed,
+      unlocks: [],
+      summary: creditsSummary,
+    });
+
+    if (!localStorage.getItem('lwd_token')) return;
+    setCreditsLoading(true);
+    try {
+      const res = await companyApi.recruiterActivity(id);
+      const data = res.data || {};
+      if (data.creditsSummary) {
+        setCreditsSummary(data.creditsSummary);
+      }
+      setCreditsDetail({
+        creditsUsed: Number(data.counts?.creditsUsed ?? data.counts?.unlocksCount ?? baseUsed),
+        unlocks: data.unlocks || [],
+        summary: data.creditsSummary || creditsSummary,
+      });
+    } catch {
+      // Keep base summary when detailed fetch fails
+    } finally {
+      setCreditsLoading(false);
+    }
   };
 
   const openActivityModal = async (rec) => {
@@ -676,6 +718,14 @@ export default function RecruitersPage() {
           {filteredRecruiters.map((rec) => {
             const id = rec._id || rec.id;
             const isActive = rec.status === 'Active';
+            const recCreditsUsed = Number(rec.activity?.creditsUsed ?? rec.activity?.unlocksCount ?? 0);
+            const fallbackTotalCredits =
+              Number(workspaceCredits || 0) +
+              recruiters.reduce(
+                (sum, r) => sum + Number(r.activity?.creditsUsed ?? r.activity?.unlocksCount ?? 0),
+                0
+              );
+            const totalCreditsPool = Number(creditsSummary?.totalCredits ?? fallbackTotalCredits);
             const initials = String(rec.name || 'RC')
               .split(' ')
               .map((p) => p[0])
@@ -754,6 +804,19 @@ export default function RecruitersPage() {
 
                 {/* Creator Actions */}
                 <div className="flex items-center justify-end gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => openCreditsModal(rec)}
+                    className="px-3 py-1.5 text-xs font-bold lwd-btn-secondary inline-flex items-center gap-1.5 cursor-pointer"
+                    title={`${recCreditsUsed} credits used out of ${totalCreditsPool} total company credits`}
+                  >
+                    <Coins className="w-3.5 h-3.5" style={{ color: '#8b5cf6' }} />
+                    <span>Credits:</span>
+                    <span className="tabular-nums" style={{ color: 'var(--lwd-primary)' }}>
+                      {recCreditsUsed} / {totalCreditsPool}
+                    </span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => openActivityModal(rec)}
@@ -1585,6 +1648,142 @@ export default function RecruitersPage() {
             </div>
           </div>
         )}
+      </Modal>
+
+      {/* Recruiter Credits Breakdown Modal */}
+      <Modal
+        open={Boolean(creditsTarget)}
+        onClose={() => setCreditsTarget(null)}
+        title={`${creditsTarget?.name || 'Recruiter'} — Credits Usage`}
+        subtitle={
+          creditsTarget
+            ? `${creditsTarget.email} · ${creditsDetail.summary?.planName || 'Company Plan'} Credits Pool`
+            : ''
+        }
+        maxWidth="max-w-xl"
+        footer={
+          <button
+            type="button"
+            onClick={() => setCreditsTarget(null)}
+            className="px-4 py-2 text-xs font-semibold lwd-btn-secondary cursor-pointer"
+          >
+            Close
+          </button>
+        }
+      >
+        {creditsTarget && (() => {
+          const totalPool = Number(
+            creditsDetail.summary?.totalCredits ?? creditsSummary?.totalCredits ?? workspaceCredits ?? 0
+          );
+          const remainingPool = Number(
+            creditsDetail.summary?.creditsRemaining ?? creditsSummary?.creditsRemaining ?? workspaceCredits ?? 0
+          );
+          const companyUsed = Number(
+            creditsDetail.summary?.companyCreditsUsed ?? creditsSummary?.companyCreditsUsed ?? 0
+          );
+          const recUsed = Number(creditsDetail.creditsUsed || 0);
+          const usagePct = totalPool > 0 ? Math.min(100, Math.round((recUsed / totalPool) * 100)) : 0;
+
+          return (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-3">
+                <div
+                  className="p-3.5 rounded-xl border"
+                  style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)' }}
+                >
+                  <span className="text-[11px] font-bold" style={{ color: 'var(--lwd-text-muted)' }}>
+                    Used by {creditsTarget.name.split(' ')[0]}
+                  </span>
+                  <p className="text-xl font-extrabold font-display mt-1 tabular-nums" style={{ color: 'var(--lwd-primary)' }}>
+                    {recUsed} <span className="text-xs font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>/ {totalPool}</span>
+                  </p>
+                </div>
+                <div
+                  className="p-3.5 rounded-xl border"
+                  style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)' }}
+                >
+                  <span className="text-[11px] font-bold" style={{ color: 'var(--lwd-text-muted)' }}>
+                    All Team Used
+                  </span>
+                  <p className="text-xl font-extrabold font-display mt-1 tabular-nums" style={{ color: 'var(--lwd-text)' }}>
+                    {companyUsed} <span className="text-xs font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>/ {totalPool}</span>
+                  </p>
+                </div>
+                <div
+                  className="p-3.5 rounded-xl border"
+                  style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)' }}
+                >
+                  <span className="text-[11px] font-bold" style={{ color: 'var(--lwd-text-muted)' }}>
+                    Remaining Credits
+                  </span>
+                  <p className="text-xl font-extrabold font-display mt-1 tabular-nums" style={{ color: 'var(--lwd-success)' }}>
+                    {remainingPool}
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold" style={{ color: 'var(--lwd-text-secondary)' }}>
+                  <span>Recruiter Share of Total Credits</span>
+                  <span className="tabular-nums">{recUsed} of {totalPool} ({usagePct}%)</span>
+                </div>
+                <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--lwd-surface-muted)' }}>
+                  <div
+                    className="h-full rounded-full transition-all"
+                    style={{ width: `${usagePct}%`, backgroundColor: 'var(--lwd-primary)' }}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <h4 className="text-xs font-bold" style={{ color: 'var(--lwd-text)' }}>
+                  Credit Deductions (Contact Unlocks)
+                </h4>
+                {creditsLoading ? (
+                  <div
+                    className="p-5 rounded-xl border text-center text-xs font-semibold"
+                    style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-muted)' }}
+                  >
+                    Loading credit usage details...
+                  </div>
+                ) : creditsDetail.unlocks.length === 0 ? (
+                  <div
+                    className="p-5 rounded-xl border text-center text-xs"
+                    style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-muted)' }}
+                  >
+                    No credits used by {creditsTarget.name} yet.
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {creditsDetail.unlocks.map((unlock) => (
+                      <div
+                        key={unlock._id}
+                        className="p-3 rounded-xl border flex items-center justify-between gap-2 text-xs"
+                        style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)' }}
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold truncate" style={{ color: 'var(--lwd-text)' }}>
+                            {unlock.candidateId?.name || 'Candidate Contact Unlock'}
+                          </p>
+                          <p className="text-[11px] truncate" style={{ color: 'var(--lwd-text-muted)' }}>
+                            {unlock.candidateId?.designation || 'Candidate Profile'}
+                            {unlock.createdAt ? ` · ${new Date(unlock.createdAt).toLocaleString()}` : ''}
+                          </p>
+                        </div>
+                        <span
+                          className="text-[10px] font-bold px-2.5 py-0.5 rounded-full shrink-0 tabular-nums"
+                          style={{ backgroundColor: 'var(--lwd-danger-soft)', color: 'var(--lwd-danger)' }}
+                        >
+                          -{Number(unlock.creditsCharged ?? 1)} Credit
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        })()}
       </Modal>
     </div>
   );

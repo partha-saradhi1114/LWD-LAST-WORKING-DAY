@@ -27,6 +27,8 @@ const jobFieldsSchema = z.object({
     .refine((val) => !/\d/.test(val), 'Department cannot contain numbers')
     .refine((val) => /^[A-Z]/.test(val), 'Department must start with a capital letter')
     .default('Engineering'),
+  roleCategory: z.string().trim().max(120).optional().default(''),
+  industry: z.string().trim().max(120).optional().default(''),
   location: z
     .string()
     .trim()
@@ -58,6 +60,7 @@ const jobFieldsSchema = z.object({
     .default('Up to 30 Days'),
   negotiation: z.string().trim().max(80).default('Negotiable'),
   salaryRange: z.string().trim().max(80).default('Competitive'),
+  hideSalary: z.boolean().optional().default(false),
   candidateRequirement: z
     .object({
       experienceType: z.enum(['Any', 'Fresher Only', 'Experienced Only']).default('Any'),
@@ -78,7 +81,20 @@ const jobFieldsSchema = z.object({
           .filter(Boolean)
       ),
     ])
-    .refine((arr) => arr.length > 0, 'At least one required skill must be provided'),
+    .refine((arr) => arr.length > 0, 'At least one required skill must be provided')
+    .refine(
+      (arr) => arr.every((s) => /^[A-Z][A-Za-z ]*$/.test(s)),
+      'Required skills must start with a capital letter and cannot contain numbers or special characters'
+    ),
+  mustHaveSkills: z
+    .array(z.string().trim().min(1))
+    .max(10)
+    .refine(
+      (arr) => arr.every((s) => /^[A-Z][A-Za-z ]*$/.test(s)),
+      'Must-have skills must start with a capital letter and cannot contain numbers or special characters'
+    )
+    .optional()
+    .default([]),
   preferredLanguages: z
     .union([
       z.array(z.string().trim().min(1)).max(20),
@@ -91,17 +107,71 @@ const jobFieldsSchema = z.object({
     ])
     .optional()
     .default([]),
-  description: z.string().trim().min(10, 'Job description must be at least 10 characters').max(5000),
+  education: z
+    .object({
+      ug: z.string().trim().max(120).optional().default(''),
+      pg: z.string().trim().max(120).optional().default(''),
+      specialization: z
+        .string()
+        .trim()
+        .max(120)
+        .refine((val) => !val || !/\d/.test(val), 'Specialization cannot contain numbers')
+        .optional()
+        .default(''),
+    })
+    .optional()
+    .default({ ug: '', pg: '', specialization: '' }),
+  perks: z.array(z.string().trim().min(1).max(80)).max(15).optional().default([]),
+  screeningQuestions: z
+    .array(
+      z.object({
+        question: z.string().trim().min(5, 'Screening question must be at least 5 characters').max(250),
+        required: z.boolean().optional().default(true),
+      })
+    )
+    .max(5, 'Maximum 5 screening questions allowed')
+    .optional()
+    .default([]),
+  description: z
+    .string()
+    .trim()
+    .min(10, 'Job description must be at least 10 characters')
+    .max(5000)
+    .refine((val) => /^[A-Z]/.test(val), 'Job description must start with a capital letter'),
   jobTimings: z.string().trim().max(250).optional().default(''),
+  interviewMode: z.enum(['Scheduled / Online', 'Walk-in Interview', '']).optional().default(''),
   interviewDetails: z.string().trim().max(250).optional().default(''),
+  applicationDeadline: z.string().trim().max(40).optional().default(''),
   aboutCompany: z
     .object({
-      companyName: z.string().trim().max(160).optional().default(''),
+      companyName: z
+        .string()
+        .trim()
+        .max(160)
+        .refine((val) => !val || !/\d/.test(val), 'Company name cannot contain numbers')
+        .optional()
+        .default(''),
       contactFirstName: z.string().trim().max(80).optional().default(''),
       contactLastName: z.string().trim().max(80).optional().default(''),
       contactPersonName: z.string().trim().max(120).optional().default(''),
-      phoneNumber: z.string().trim().max(30).optional().default(''),
-      emailId: z.string().trim().max(140).optional().default(''),
+      phoneNumber: z
+        .string()
+        .trim()
+        .max(30)
+        .refine((val) => {
+          if (!val) return true;
+          const digits = val.replace(/\D/g, '');
+          return digits.length === 10 || (digits.length === 12 && digits.startsWith('91'));
+        }, 'Enter a valid 10-digit phone number')
+        .optional()
+        .default(''),
+      emailId: z
+        .string()
+        .trim()
+        .max(140)
+        .refine((val) => !val || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val), 'Enter a valid contact email address')
+        .optional()
+        .default(''),
       contactPersonProfile: z.string().trim().max(80).optional().default('HR/Recruiter'),
       organizationSize: z.string().trim().max(40).optional().default('11 - 50'),
       hiringUrgency: z.string().trim().max(60).optional().default('Immediately (1-2 weeks)'),
@@ -153,6 +223,8 @@ router.post('/', requireAuth, requirePermission('manageJobs'), async (req, res) 
     const job = await Job.create({
       title: data.title,
       department: data.department,
+      roleCategory: data.roleCategory,
+      industry: data.industry,
       location: data.location,
       workMode: data.workMode,
       employmentType: data.employmentType,
@@ -165,11 +237,18 @@ router.post('/', requireAuth, requirePermission('manageJobs'), async (req, res) 
       noticePeriod: data.noticePeriod,
       negotiation: data.negotiation,
       salaryRange: data.salaryRange,
+      hideSalary: data.hideSalary,
       skills: data.skills,
+      mustHaveSkills: data.mustHaveSkills,
       preferredLanguages: data.preferredLanguages,
+      education: data.education,
+      perks: data.perks,
+      screeningQuestions: data.screeningQuestions,
       description: data.description,
       jobTimings: data.jobTimings,
+      interviewMode: data.interviewMode,
       interviewDetails: data.interviewDetails,
+      applicationDeadline: data.applicationDeadline,
       aboutCompany: data.aboutCompany,
       status: data.status,
       companyId: req.user.companyId,
