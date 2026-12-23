@@ -97,27 +97,10 @@ export function AuthProvider({ children }) {
       if (err.response) {
         return { ok: false, message: err.response.data?.message || 'Invalid email or password.' };
       }
-      // Offline preview fallback when backend server is unreachable
-      const cleanEmail = String(email || '').trim().toLowerCase();
-      const matchedPreview = PREVIEW_USERS.find((u) => u.email.toLowerCase() === cleanEmail);
-      const inferredRole =
-        matchedPreview?.role ||
-        (cleanEmail.includes('recruiter') ? 'Recruiter' : DEFAULT_USER.role);
-      const previewUser = {
-        ...DEFAULT_USER,
-        id: matchedPreview?.id || DEFAULT_USER.id,
-        email: email || DEFAULT_USER.email,
-        name:
-          matchedPreview?.name ||
-          (email ? email.split('@')[0].replace('.', ' ') : DEFAULT_USER.name),
-        role: inferredRole,
-        mode: 'preview',
+      return {
+        ok: false,
+        message: 'Unable to reach the server. Please check your connection and try again.',
       };
-      setUser(previewUser);
-      localStorage.setItem('lwd_user', JSON.stringify(previewUser));
-      localStorage.setItem('lwd_authenticated', 'true');
-      setIsAuthenticated(true);
-      return { ok: true, mode: 'preview', user: previewUser };
     }
   };
 

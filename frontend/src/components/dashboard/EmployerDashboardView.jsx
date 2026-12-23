@@ -492,7 +492,7 @@ export default function EmployerDashboardView() {
                   Available Contact Credits
                 </span>
                 <span className="font-extrabold font-mono-code tabular-nums" style={{ color: 'var(--lwd-text)' }}>
-                  {credits} / {creditAllowance}
+                  {credits > creditAllowance ? `${credits} Available` : `${credits} / ${creditAllowance}`}
                 </span>
               </div>
               <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--lwd-surface)' }}>

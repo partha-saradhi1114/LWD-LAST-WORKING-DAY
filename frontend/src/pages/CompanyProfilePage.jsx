@@ -121,7 +121,11 @@ export default function CompanyProfilePage() {
             className="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-extrabold text-white shadow-md"
             style={{ background: 'var(--lwd-sidebar-active-bg)' }}
           >
-            {form.shortCode}
+            {company?.logoUrl ? (
+              <img src={company.logoUrl} alt={form.name} className="w-full h-full object-cover rounded-xl" />
+            ) : (
+              form.shortCode
+            )}
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">

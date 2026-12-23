@@ -34,7 +34,7 @@ export default function NotificationsPage() {
           )}
           <button
             type="button"
-            onClick={() => navigate('/settings')}
+            onClick={() => navigate('/settings?tab=notifications')}
             className="px-3.5 py-2 text-xs font-semibold lwd-btn-secondary flex items-center gap-1.5 cursor-pointer"
           >
             <Settings className="w-4 h-4" /> Preferences

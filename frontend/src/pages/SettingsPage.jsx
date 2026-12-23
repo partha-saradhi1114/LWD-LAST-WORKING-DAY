@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion } from 'motion/react';
 import {
   ShieldCheck,
@@ -29,7 +30,11 @@ export default function SettingsPage() {
     notify,
   } = useWorkspace();
 
-  const [tab, setTab] = useState('account');
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab');
+  const [tab, setTab] = useState(
+    ['account', 'team', 'notifications'].includes(initialTab) ? initialTab : 'account'
+  );
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '' });
   const [savingPassword, setSavingPassword] = useState(false);
   const [notifPrefs, setNotifPrefs] = useState({

@@ -256,10 +256,10 @@ export default function RegisterPage() {
                 <select
                   value={form.role}
                   onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  className="w-full px-3 py-2 text-sm lwd-input"
+                  disabled
+                  className="w-full px-3 py-2 text-sm lwd-input opacity-80"
                 >
                   <option value="Company Admin">Company Admin</option>
-                  <option value="Recruiter">Recruiter</option>
                 </select>
               </div>
             </div>

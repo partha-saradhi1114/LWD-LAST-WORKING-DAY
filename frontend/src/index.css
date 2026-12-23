@@ -720,6 +720,65 @@
   animation: skeletonShimmer 1.5s ease-in-out infinite;
 }
 
+/* Refined 3D Liquid-Glass Primary CTAs */
+.lwd-btn-gradient,
+.lwd-btn-liquid {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #4f46e5 0%, #4338ca 55%, #3730a3 100%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.42),
+    inset 0 -2px 4px rgba(15, 23, 42, 0.25),
+    0 8px 20px -4px rgba(67, 56, 202, 0.5);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.lwd-btn-gradient:hover,
+.lwd-btn-liquid:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -2px 4px rgba(15, 23, 42, 0.2),
+    0 14px 28px -4px rgba(67, 56, 202, 0.6);
+}
+
+.lwd-btn-gradient:active,
+.lwd-btn-liquid:active {
+  transform: translateY(1px) scale(0.98);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    0 4px 10px -2px rgba(67, 56, 202, 0.4);
+}
+
+.lwd-btn-gradient::after,
+.lwd-btn-liquid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.28) 48%,
+    rgba(255, 255, 255, 0.05) 60%,
+    transparent 80%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.lwd-btn-gradient:hover::after,
+.lwd-btn-liquid:hover::after {
+  transform: translateX(120%);
+}
+
+.lwd-btn-gradient:active,
+.lwd-btn-liquid:active {
+  transform: scale(0.97);
+}
+
 @media (prefers-reduced-motion: reduce) {
 
   *,

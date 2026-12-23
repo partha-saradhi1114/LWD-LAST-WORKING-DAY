@@ -240,12 +240,19 @@ router.post('/forgot-password', authLimiter, async (req, res) => {
     }
     const { email } = parsed.data;
     const user = await CompanyUser.findOne({ email });
+    let devResetToken;
     if (user) {
       user.resetToken = crypto.randomBytes(16).toString('hex');
       user.resetTokenExpiresAt = new Date(Date.now() + 30 * 60 * 1000);
       await user.save();
+      if (process.env.NODE_ENV !== 'production') {
+        devResetToken = user.resetToken;
+      }
     }
-    res.json({ message: 'If that account exists, a password reset token has been generated.' });
+    res.json({
+      message: 'If that account exists, a password reset token has been generated.',
+      ...(devResetToken ? { devResetToken } : {}),
+    });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
