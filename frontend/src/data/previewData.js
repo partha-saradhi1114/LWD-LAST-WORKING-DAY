@@ -661,6 +661,7 @@ export const PREVIEW_CANDIDATES = [
 export const PREVIEW_JOBS = [
   {
     id: 'job-101',
+    jobCode: 'LWD-JOB-1001',
     title: 'Senior React & UI Architecture Engineer',
     department: 'Engineering',
     location: 'Hyderabad',
@@ -680,6 +681,7 @@ export const PREVIEW_JOBS = [
   },
   {
     id: 'job-102',
+    jobCode: 'LWD-JOB-1002',
     title: 'Backend Node.js & MongoDB Engineer',
     department: 'Engineering',
     location: 'Pune',
@@ -699,6 +701,7 @@ export const PREVIEW_JOBS = [
   },
   {
     id: 'job-103',
+    jobCode: 'LWD-JOB-1003',
     title: 'People Operations & Talent Partner',
     department: 'Human Resources',
     location: 'Hyderabad',
@@ -718,6 +721,7 @@ export const PREVIEW_JOBS = [
   },
   {
     id: 'job-104',
+    jobCode: 'LWD-JOB-1004',
     title: 'Lead Product Designer — Design Systems',
     department: 'Design',
     location: 'Bengaluru',

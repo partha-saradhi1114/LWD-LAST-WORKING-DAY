@@ -403,9 +403,22 @@ export default function ApplicationsPage() {
                         >
                           {app.source}
                         </span>
+                        {app.applicationCode && (
+                          <span
+                            className="text-[10px] font-bold font-mono-code px-2 py-0.5 rounded-full border"
+                            style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-secondary)' }}
+                          >
+                            {app.applicationCode}
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs font-semibold mt-0.5" style={{ color: 'var(--lwd-text-secondary)' }}>
                         Applied for: <strong>{job.title}</strong>
+                        {job.jobCode && (
+                          <span className="ml-1.5 font-mono-code text-[10px]" style={{ color: 'var(--lwd-text-muted)' }}>
+                            ({job.jobCode})
+                          </span>
+                        )}
                       </p>
                       <p className="text-[11px]" style={{ color: 'var(--lwd-text-muted)' }}>
                         Applied {app.appliedAt} • {cand.availability} • {cand.salaryDisplay}

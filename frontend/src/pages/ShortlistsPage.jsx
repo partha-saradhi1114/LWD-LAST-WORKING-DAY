@@ -46,7 +46,6 @@ export default function ShortlistsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIds, setSelectedIds] = useState([]);
 
-  const [newFolder, setNewFolder] = useState('');
   const [folderModalOpen, setFolderModalOpen] = useState(false);
   const [modalFolderName, setModalFolderName] = useState('');
   const [modalFolderDesc, setModalFolderDesc] = useState('');
@@ -111,19 +110,10 @@ export default function ShortlistsPage() {
     }
   };
 
-  const handleAddFolder = async (e) => {
-    e.preventDefault();
-    if (!newFolder.trim()) {
-      setModalFolderName('');
-      setModalFolderDesc('');
-      setFolderModalOpen(true);
-      return;
-    }
-    const created = await createShortlistFolder(newFolder.trim(), 'Custom shortlist folder');
-    if (created?.id) {
-      setSelectedFolder(created.id);
-    }
-    setNewFolder('');
+  const openCreateFolderModal = () => {
+    setModalFolderName('');
+    setModalFolderDesc('');
+    setFolderModalOpen(true);
   };
 
   const handleModalCreateFolder = async (e) => {
@@ -281,21 +271,13 @@ export default function ShortlistsPage() {
             Export CSV ({visibleEntries.length})
           </button>
 
-          <form onSubmit={handleAddFolder} className="flex items-center gap-2">
-            <input
-              type="text"
-              value={newFolder}
-              onChange={(e) => setNewFolder(e.target.value)}
-              placeholder="New shortlist folder name..."
-              className="px-3 py-2 text-xs lwd-input"
-            />
-            <button
-              type="submit"
-              className="px-3.5 py-2 text-xs font-bold lwd-btn-primary flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
-            >
-              <FolderPlus className="w-4 h-4" /> Create Folder
-            </button>
-          </form>
+          <button
+            type="button"
+            onClick={openCreateFolderModal}
+            className="px-3.5 py-2 text-xs font-bold lwd-btn-primary flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <FolderPlus className="w-4 h-4" /> Create Folder
+          </button>
         </div>
       </div>
 

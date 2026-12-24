@@ -1,8 +1,10 @@
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
+import { attachUniqueCodeHook } from '../utils/idGenerator.js';
 
 const companyUserSchema = new mongoose.Schema(
   {
+    memberCode: { type: String, unique: true, sparse: true, index: true, trim: true },
     companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
     name: { type: String, required: true, trim: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
@@ -34,5 +36,11 @@ companyUserSchema.methods.verifyPassword = function (plain) {
 companyUserSchema.statics.hashPassword = function (plain) {
   return bcrypt.hash(plain, 12);
 };
+
+attachUniqueCodeHook(companyUserSchema, {
+  field: 'memberCode',
+  counterKey: 'member_code',
+  prefix: 'LWD-USR',
+});
 
 export default mongoose.model('CompanyUser', companyUserSchema);

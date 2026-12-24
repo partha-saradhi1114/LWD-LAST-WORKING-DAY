@@ -125,7 +125,7 @@ export default function AssignToJobModal({
               <option value="">Select Job Posting</option>
               {jobChoices.map((j) => (
                 <option key={j.id} value={j.id}>
-                  {j.title} ({j.location})
+                  {j.jobCode ? `[${j.jobCode}] ` : ''}{j.title} ({j.location})
                 </option>
               ))}
             </select>

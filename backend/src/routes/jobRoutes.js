@@ -2,7 +2,8 @@ import express from 'express';
 import { z } from 'zod';
 import Job from '../models/Job.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
-import { formatZodError, isValidObjectId } from '../utils/validation.js';
+import { escapeRegex, formatZodError, isValidObjectId } from '../utils/validation.js';
+import { backfillMissingCodes } from '../utils/idGenerator.js';
 import { syncJobToJob360 } from '../integrations/job360/job360Client.js';
 
 const router = express.Router();
@@ -186,6 +187,22 @@ const jobFieldsSchema = z.object({
 
 const jobUpdateSchema = jobFieldsSchema.partial();
 
+async function findDuplicateOpenJob({ companyId, title, department, location, workMode, employmentType, excludeId }) {
+  const query = {
+    companyId,
+    status: { $in: ['Active', 'Paused'] },
+    title: { $regex: new RegExp(`^${escapeRegex(title)}$`, 'i') },
+    department: { $regex: new RegExp(`^${escapeRegex(department)}$`, 'i') },
+    location: { $regex: new RegExp(`^${escapeRegex(location)}$`, 'i') },
+    workMode,
+    employmentType,
+  };
+  if (excludeId) {
+    query._id = { $ne: excludeId };
+  }
+  return Job.findOne(query).select('jobCode title location status').lean();
+}
+
 router.get('/', requireAuth, async (req, res) => {
   try {
     const filter = { companyId: req.user.companyId };
@@ -196,6 +213,9 @@ router.get('/', requireAuth, async (req, res) => {
       filter.status = req.query.status;
     }
     const jobs = await Job.find(filter).sort({ createdAt: -1 });
+    if (jobs.some((j) => !j.jobCode)) {
+      await backfillMissingCodes(jobs, Job, 'jobCode', 'job_code', 'LWD-JOB', 1000);
+    }
     res.json({ jobs });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -210,6 +230,21 @@ router.post('/', requireAuth, requirePermission('manageJobs'), async (req, res) 
     }
 
     const data = parsed.data;
+    if (data.status !== 'Archived') {
+      const duplicate = await findDuplicateOpenJob({
+        companyId: req.user.companyId,
+        title: data.title,
+        department: data.department,
+        location: data.location,
+        workMode: data.workMode,
+        employmentType: data.employmentType,
+      });
+      if (duplicate) {
+        return res.status(409).json({
+          message: `Duplicate job prevented: "${duplicate.title}" in ${duplicate.location} already exists (${duplicate.jobCode || duplicate._id}).`,
+        });
+      }
+    }
     const expStr = data.experience !== undefined ? String(data.experience) : undefined;
     const job = await Job.create({
       title: data.title,
@@ -266,12 +301,32 @@ router.put('/:id', requireAuth, requirePermission('manageJobs'), async (req, res
       updates.experience = String(updates.experience);
     }
 
+    const existingJob = await Job.findOne({ _id: req.params.id, companyId: req.user.companyId });
+    if (!existingJob) return res.status(404).json({ message: 'Job not found.' });
+
+    const targetStatus = updates.status ?? existingJob.status;
+    if (targetStatus !== 'Archived') {
+      const duplicate = await findDuplicateOpenJob({
+        companyId: req.user.companyId,
+        title: updates.title ?? existingJob.title,
+        department: updates.department ?? existingJob.department,
+        location: updates.location ?? existingJob.location,
+        workMode: updates.workMode ?? existingJob.workMode,
+        employmentType: updates.employmentType ?? existingJob.employmentType,
+        excludeId: req.params.id,
+      });
+      if (duplicate) {
+        return res.status(409).json({
+          message: `Duplicate job prevented: "${duplicate.title}" in ${duplicate.location} already exists (${duplicate.jobCode || duplicate._id}).`,
+        });
+      }
+    }
+
     const job = await Job.findOneAndUpdate(
       { _id: req.params.id, companyId: req.user.companyId },
       { $set: updates },
       { new: true, runValidators: true }
     );
-    if (!job) return res.status(404).json({ message: 'Job not found.' });
     syncJobToJob360(job, 'upsert').catch((err) => console.error('[Job360 Job Sync]', err.message));
     res.json({ job });
   } catch (err) {
