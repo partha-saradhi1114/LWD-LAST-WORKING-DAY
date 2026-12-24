@@ -23,21 +23,15 @@ export default function ShortlistModal({ open, onClose, candidate }) {
   if (!candidate) return null;
 
   const handleSave = async () => {
-    if (saving) return;
-    setSaving(true);
-    try {
-      let targetFolder = folderId;
-      if (newFolderName.trim()) {
-        const created = await createShortlistFolder(newFolderName.trim());
-        if (created?.id) targetFolder = created.id;
-      }
-      await toggleShortlist(candidate.id, targetFolder, note);
-      setNote('');
-      setNewFolderName('');
-      onClose();
-    } finally {
-      setSaving(false);
+    let targetFolder = folderId;
+    if (newFolderName.trim()) {
+      const created = await createShortlistFolder(newFolderName.trim());
+      if (created) targetFolder = created.id;
     }
+    await toggleShortlist(candidate.id, targetFolder, note, candidate);
+    setNote('');
+    setNewFolderName('');
+    onClose();
   };
 
   return (

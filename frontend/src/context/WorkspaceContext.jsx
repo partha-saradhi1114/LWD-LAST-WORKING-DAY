@@ -52,7 +52,8 @@ function normalizeFolder(f) {
 }
 
 function normalizeShortlist(s, folders = []) {
-  const candidateId = typeof s.candidateId === 'object' ? s.candidateId?._id || s.candidateId?.id : s.candidateId;
+  const isPopulated = typeof s.candidateId === 'object' && s.candidateId !== null;
+  const candidateId = isPopulated ? s.candidateId?._id || s.candidateId?.id : s.candidateId;
   let folderId = s.folderId;
   if (!folderId && s.folderName && folders.length > 0) {
     const matched = folders.find((f) => f.name === s.folderName);
@@ -62,6 +63,7 @@ function normalizeShortlist(s, folders = []) {
     ...s,
     id: s._id || s.id,
     candidateId,
+    candidateSnapshot: isPopulated ? normalizeCandidate(s.candidateId) : null,
     folderId: folderId || folders[0]?.id || '',
     addedBy: typeof s.addedBy === 'object' ? s.addedBy?.name || 'Recruiter' : s.addedBy || 'Recruiter',
     addedAt: s.addedAt || (s.createdAt ? String(s.createdAt).slice(0, 10) : ''),
@@ -69,20 +71,30 @@ function normalizeShortlist(s, folders = []) {
 }
 
 function normalizeApplication(a) {
+  const isPopulated = typeof a.candidateId === 'object' && a.candidateId !== null;
   return {
     ...a,
     id: a._id || a.id,
-    candidateId: typeof a.candidateId === 'object' ? a.candidateId?._id || a.candidateId?.id : a.candidateId,
+    candidateId: isPopulated ? a.candidateId?._id || a.candidateId?.id : a.candidateId,
+    candidateSnapshot: isPopulated ? normalizeCandidate(a.candidateId) : null,
     jobId: typeof a.jobId === 'object' ? a.jobId?._id || a.jobId?.id : a.jobId,
     appliedAt: a.appliedAt || (a.createdAt ? String(a.createdAt).slice(0, 10) : ''),
   };
 }
 
 function normalizeContact(c) {
+  const isPopulated = typeof c.candidateId === 'object' && c.candidateId !== null;
   return {
     ...c,
     id: c._id || c.id,
-    candidateId: typeof c.candidateId === 'object' ? c.candidateId?._id || c.candidateId?.id : c.candidateId,
+    candidateId: isPopulated ? c.candidateId?._id || c.candidateId?.id : c.candidateId,
+    candidateSnapshot: isPopulated
+      ? {
+          ...normalizeCandidate(c.candidateId),
+          unlockedEmail: c.candidateId.contactEmail,
+          unlockedPhone: c.candidateId.contactPhone,
+        }
+      : null,
     unlockedBy: typeof c.unlockedBy === 'object' ? c.unlockedBy?.name || 'Recruiter' : c.unlockedBy || 'Recruiter',
     unlockedAt:
       c.unlockedAt || (c.createdAt ? String(c.createdAt).replace('T', ' ').slice(0, 16) : ''),
@@ -112,6 +124,7 @@ export function WorkspaceProvider({ children }) {
 
   const [backendConnected, setBackendConnected] = useState(false);
   const [candidates, setCandidates] = useState(PREVIEW_CANDIDATES);
+  const [totalCandidatesCount, setTotalCandidatesCount] = useState(PREVIEW_CANDIDATES.length);
   const [company, setCompany] = useState(PREVIEW_COMPANY);
   const [jobs, setJobs] = useState(PREVIEW_JOBS);
   const [shortlistFolders, setShortlistFolders] = useState(PREVIEW_SHORTLIST_FOLDERS);
@@ -148,7 +161,43 @@ export function WorkspaceProvider({ children }) {
   ]);
 
   const [toast, setToast] = useState(null);
-  const unlockingIdsRef = useRef(new Set());
+  const [currentCandidateFilters, setCurrentCandidateFilters] = useState(null);
+  const [aiSearch, setAiSearch] = useState({
+    requestId: 0,
+    loading: false,
+    prompt: '',
+    filters: null,
+  });
+
+  const startAiCandidateSearch = useCallback((prompt = '') => {
+    setAiSearch((prev) => ({
+      ...prev,
+      loading: true,
+      prompt: String(prompt || ''),
+    }));
+  }, []);
+
+  const applyAiCandidateSearch = useCallback((filters, prompt = '') => {
+    setAiSearch((prev) => ({
+      requestId: prev.requestId + 1,
+      loading: false,
+      prompt: prompt || prev.prompt,
+      filters: filters || {},
+    }));
+  }, []);
+
+  const finishAiCandidateSearch = useCallback(() => {
+    setAiSearch((prev) => ({ ...prev, loading: false }));
+  }, []);
+
+  const clearAiCandidateSearch = useCallback(() => {
+    setAiSearch((prev) => ({
+      requestId: prev.requestId,
+      loading: false,
+      prompt: '',
+      filters: null,
+    }));
+  }, []);
 
   const notify = useCallback((message, type = 'success') => {
     setToast({ id: Date.now(), message, type });
@@ -195,7 +244,9 @@ export function WorkspaceProvider({ children }) {
 
       if (candRes.status === 'fulfilled') {
         setBackendConnected(true);
-        setCandidates((candRes.value.data?.candidates || []).map(normalizeCandidate));
+        const fetchedCands = (candRes.value.data?.candidates || []).map(normalizeCandidate);
+        setCandidates(fetchedCands);
+        setTotalCandidatesCount(candRes.value.data?.total ?? fetchedCands.length);
       } else {
         setBackendConnected(false);
         return;
@@ -295,12 +346,12 @@ export function WorkspaceProvider({ children }) {
           (Boolean(c.unlockedEmail) || Boolean(c.unlockedPhone))
       ));
 
-  const toggleShortlist = async (candidateId, folderId = shortlistFolders[0]?.id || '', note = '') => {
+  const toggleShortlist = async (candidateId, folderId = shortlistFolders[0]?.id || '', note = '', candidateObj = null) => {
     if (!permissions.manageShortlists) {
       notify('Your current role does not have permission to modify shortlists.', 'error');
       return false;
     }
-    const candidate = candidates.find((c) => c.id === candidateId);
+    const candidate = candidateObj || candidates.find((c) => c.id === candidateId);
     const defaultNote =
       note || `Shortlisted from LWD Candidate Database — ${candidate?.availability || 'Job360'}.`;
 
@@ -309,6 +360,9 @@ export function WorkspaceProvider({ children }) {
         const res = await shortlistApi.toggle({ candidateId, folderId, note: defaultNote });
         if (res.data?.shortlisted) {
           const normalized = normalizeShortlist(res.data.shortlist, shortlistFolders);
+          if (!normalized.candidateSnapshot && candidate) {
+            normalized.candidateSnapshot = candidate;
+          }
           setShortlists((prev) => [normalized, ...prev]);
           notify(`Shortlisted ${candidate?.name || 'candidate'}.`);
           return true;
@@ -331,6 +385,7 @@ export function WorkspaceProvider({ children }) {
     const entry = {
       id: `sl-${Date.now()}`,
       candidateId,
+      candidateSnapshot: candidate || null,
       folderId: folderId || shortlistFolders[0]?.id || 'fld-1',
       status: 'Saved',
       note: defaultNote,
@@ -379,135 +434,12 @@ export function WorkspaceProvider({ children }) {
     return newFolder;
   };
 
-  const renameShortlistFolder = async (folderId, name) => {
-    const trimmed = String(name || '').trim();
-    if (trimmed.length < 2) {
-      notify('Folder name must be at least 2 characters.', 'error');
-      return null;
-    }
-    if (backendConnected) {
-      try {
-        const res = await shortlistApi.renameFolder(folderId, { name: trimmed });
-        const folder = normalizeFolder(res.data.folder);
-        setShortlistFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, ...folder } : f)));
-        setShortlists((prev) =>
-          prev.map((s) => (s.folderId === folderId ? { ...s, folderName: folder.name } : s))
-        );
-        notify(`Renamed folder to "${folder.name}".`);
-        return folder;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to rename folder.', 'error');
-        return null;
-      }
-    }
-    setShortlistFolders((prev) => prev.map((f) => (f.id === folderId ? { ...f, name: trimmed } : f)));
-    setShortlists((prev) =>
-      prev.map((s) => (s.folderId === folderId ? { ...s, folderName: trimmed } : s))
-    );
-    notify(`Renamed folder to "${trimmed}".`);
-    return { id: folderId, name: trimmed };
-  };
-
-  const deleteShortlistFolder = async (folderId) => {
-    if (shortlistFolders.length <= 1) {
-      notify('At least one shortlist folder must remain.', 'error');
-      return null;
-    }
-    if (backendConnected) {
-      try {
-        const res = await shortlistApi.deleteFolder(folderId);
-        const { fallbackFolderId, fallbackFolderName } = res.data || {};
-        setShortlistFolders((prev) => prev.filter((f) => f.id !== folderId));
-        setShortlists((prev) =>
-          prev.map((s) =>
-            s.folderId === folderId
-              ? { ...s, folderId: fallbackFolderId, folderName: fallbackFolderName }
-              : s
-          )
-        );
-        notify('Folder deleted; saved candidates moved to another folder.', 'info');
-        return fallbackFolderId || null;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Failed to delete folder.', 'error');
-        return null;
-      }
-    }
-    const fallback = shortlistFolders.find((f) => f.id !== folderId);
-    setShortlistFolders((prev) => prev.filter((f) => f.id !== folderId));
-    if (fallback) {
-      setShortlists((prev) =>
-        prev.map((s) =>
-          s.folderId === folderId ? { ...s, folderId: fallback.id, folderName: fallback.name } : s
-        )
-      );
-    }
-    notify('Folder deleted.', 'info');
-    return fallback?.id || null;
-  };
-
-  const bulkUpdateShortlists = async (ids, action, payload = {}) => {
-    if (!Array.isArray(ids) || ids.length === 0) return false;
-    if (!permissions.manageShortlists) {
-      notify('Your current role does not have permission to modify shortlists.', 'error');
-      return false;
-    }
-    const idSet = new Set(ids);
-
-    if (backendConnected) {
-      try {
-        const res = await shortlistApi.bulkAction({ ids, action, ...payload });
-        if (action === 'remove') {
-          setShortlists((prev) => prev.filter((s) => !idSet.has(s.id)));
-          notify(`Removed ${ids.length} candidate(s) from shortlists.`, 'info');
-        } else if (action === 'status') {
-          setShortlists((prev) =>
-            prev.map((s) => (idSet.has(s.id) ? { ...s, status: payload.status } : s))
-          );
-          notify(`Updated status to "${payload.status}" for ${ids.length} candidate(s).`);
-        } else if (action === 'move') {
-          const targetName = res.data?.folderName || payload.folderName || '';
-          setShortlists((prev) =>
-            prev.map((s) =>
-              idSet.has(s.id) ? { ...s, folderId: payload.folderId, folderName: targetName } : s
-            )
-          );
-          notify(`Moved ${ids.length} candidate(s) to "${targetName || 'selected folder'}".`);
-        }
-        return true;
-      } catch (err) {
-        notify(err.response?.data?.message || 'Bulk shortlist update failed.', 'error');
-        return false;
-      }
-    }
-
-    if (action === 'remove') {
-      setShortlists((prev) => prev.filter((s) => !idSet.has(s.id)));
-      notify(`Removed ${ids.length} candidate(s) from shortlists.`, 'info');
-    } else if (action === 'status') {
-      setShortlists((prev) =>
-        prev.map((s) => (idSet.has(s.id) ? { ...s, status: payload.status } : s))
-      );
-      notify(`Updated status to "${payload.status}" for ${ids.length} candidate(s).`);
-    } else if (action === 'move') {
-      const targetFolder = shortlistFolders.find((f) => f.id === payload.folderId);
-      setShortlists((prev) =>
-        prev.map((s) =>
-          idSet.has(s.id)
-            ? { ...s, folderId: payload.folderId, folderName: targetFolder?.name || s.folderName }
-            : s
-        )
-      );
-      notify(`Moved ${ids.length} candidate(s) to "${targetFolder?.name || 'folder'}".`);
-    }
-    return true;
-  };
-
-  const unlockCandidateContact = async (candidateId) => {
+  const unlockCandidateContact = async (candidateId, candidateObj = null) => {
     if (!permissions.unlockContacts) {
       notify('Permission denied: Your role cannot unlock candidate contact details.', 'error');
       return { ok: false, reason: 'forbidden' };
     }
-    const candidate = candidates.find((c) => String(c.id) === String(candidateId));
+    const candidate = candidateObj || candidates.find((c) => c.id === candidateId);
     if (!candidate) return { ok: false, reason: 'not_found' };
     if (!candidate.consent?.allowContactUnlock) {
       notify('Candidate consent settings restrict direct contact unlocking.', 'error');
@@ -530,11 +462,13 @@ export function WorkspaceProvider({ children }) {
       try {
         const res = await candidateApi.unlockContact(candidateId);
         const { alreadyUnlocked, creditsRemaining, contact, unlockedEmail, unlockedPhone } = res.data;
-        setCandidates((prev) =>
-          prev.map((c) =>
-            String(c.id) === lockKey ? { ...c, unlockedEmail, unlockedPhone } : c
-          )
-        );
+        setCandidates((prev) => {
+          const exists = prev.some((c) => c.id === candidateId);
+          if (exists) {
+            return prev.map((c) => (c.id === candidateId ? { ...c, unlockedEmail, unlockedPhone } : c));
+          }
+          return [{ ...candidate, unlockedEmail, unlockedPhone }, ...prev];
+        });
         if (creditsRemaining !== undefined) setCredits(creditsRemaining);
 
         const normContact = normalizeContact(contact);
@@ -555,7 +489,7 @@ export function WorkspaceProvider({ children }) {
         } else {
           notify(`Contact unlocked for ${candidate.name}. 1 credit deducted.`);
         }
-        return { ok: true, alreadyUnlocked, contact: normContact };
+        return { ok: true, alreadyUnlocked, contact: normContact, unlockedEmail, unlockedPhone };
       } catch (err) {
         notify(err.response?.data?.message || 'Failed to unlock contact.', 'error');
         return { ok: false, reason: 'api_error' };
@@ -567,7 +501,13 @@ export function WorkspaceProvider({ children }) {
     const existing = contacts.find((c) => String(c.candidateId) === lockKey);
     if (existing) {
       notify(`${candidate.name}'s contact is already unlocked. No extra credit charged.`, 'info');
-      return { ok: true, alreadyUnlocked: true, contact: existing };
+      return {
+        ok: true,
+        alreadyUnlocked: true,
+        contact: existing,
+        unlockedEmail: candidate.unlockedEmail,
+        unlockedPhone: candidate.unlockedPhone,
+      };
     }
     if (credits < 1) {
       notify('Insufficient credits. Please upgrade your plan or top up credits.', 'error');
@@ -587,7 +527,13 @@ export function WorkspaceProvider({ children }) {
     setCredits((c) => Math.max(0, c - 1));
     setContacts((prev) => [newRecord, ...prev]);
     notify(`Contact unlocked for ${candidate.name}. 1 credit deducted.`);
-    return { ok: true, alreadyUnlocked: false, contact: newRecord };
+    return {
+      ok: true,
+      alreadyUnlocked: false,
+      contact: newRecord,
+      unlockedEmail: candidate.unlockedEmail,
+      unlockedPhone: candidate.unlockedPhone,
+    };
   };
 
   const updateContactFollowUp = async (contactId, updates) => {
@@ -985,6 +931,7 @@ export function WorkspaceProvider({ children }) {
       value={{
         backendConnected,
         candidates,
+        totalCandidatesCount,
         company,
         jobs: jobsWithLiveCounts,
         shortlistFolders,
@@ -1025,6 +972,13 @@ export function WorkspaceProvider({ children }) {
         markAllNotificationsRead,
         addTeamMember,
         notify,
+        aiSearch,
+        currentCandidateFilters,
+        setCurrentCandidateFilters,
+        startAiCandidateSearch,
+        applyAiCandidateSearch,
+        finishAiCandidateSearch,
+        clearAiCandidateSearch,
       }}
     >
       {children}

@@ -1,13 +1,15 @@
 // Isolated fictional sandbox payloads representing eligible Job360 candidate records.
 // Used ONLY in sandbox/preview mode when live Job360 REST API credentials are not configured.
+import { buildAvatarDataUri, generateAdditionalCandidates } from './sandboxCandidateGenerator.js';
 
-export const SANDBOX_JOB360_PAYLOAD = [
+const CORE_SANDBOX_CANDIDATES = [
   {
     job360CandidateId: 'J360-IND-88412',
     isPreviewData: true,
     name: 'Ananya Rao',
     initials: 'AR',
     avatarColor: '#7c3aed',
+    profileImage: buildAvatarDataUri(1, true),
     designation: 'Senior HR Executive & Talent Partner',
     experienceYears: 3.5,
     currentCompany: 'CloudBridge Systems',
@@ -75,6 +77,7 @@ export const SANDBOX_JOB360_PAYLOAD = [
     name: 'Rahul Sharma',
     initials: 'RS',
     avatarColor: '#e11d8d',
+    profileImage: buildAvatarDataUri(2, false),
     designation: 'Senior React & Frontend Architect',
     experienceYears: 4.5,
     currentCompany: 'FinPulse Technologies',
@@ -139,6 +142,7 @@ export const SANDBOX_JOB360_PAYLOAD = [
     name: 'Priya Menon',
     initials: 'PM',
     avatarColor: '#1f7a55',
+    profileImage: buildAvatarDataUri(3, true),
     designation: 'Lead Product Designer (UI/UX)',
     experienceYears: 6.0,
     currentCompany: 'ZestCommerce',
@@ -197,6 +201,7 @@ export const SANDBOX_JOB360_PAYLOAD = [
     name: 'Arjun Verma',
     initials: 'AV',
     avatarColor: '#a67c52',
+    profileImage: buildAvatarDataUri(4, false),
     designation: 'Backend Node.js & Cloud Engineer',
     experienceYears: 5.2,
     currentCompany: 'ScaleGrid Logistics',
@@ -255,6 +260,7 @@ export const SANDBOX_JOB360_PAYLOAD = [
     name: 'Sneha Kulkarni',
     initials: 'SK',
     avatarColor: '#8b5cf6',
+    profileImage: buildAvatarDataUri(5, true),
     designation: 'Data Analyst & BI Specialist',
     experienceYears: 2.5,
     currentCompany: 'RetailIQ Analytics',
@@ -313,6 +319,7 @@ export const SANDBOX_JOB360_PAYLOAD = [
     name: 'Vikramaditya Joshi',
     initials: 'VJ',
     avatarColor: '#0f766e',
+    profileImage: buildAvatarDataUri(6, false),
     designation: 'DevOps & Kubernetes Platform Lead',
     experienceYears: 7.0,
     currentCompany: 'Stratos Cloud',
@@ -371,6 +378,7 @@ export const SANDBOX_JOB360_PAYLOAD = [
     name: 'Neha Kapoor',
     initials: 'NK',
     avatarColor: '#c026d3',
+    profileImage: buildAvatarDataUri(7, true),
     designation: 'Enterprise B2B Sales & Growth Manager',
     experienceYears: 4.0,
     currentCompany: 'SaasVelocity India',
@@ -429,6 +437,7 @@ export const SANDBOX_JOB360_PAYLOAD = [
     name: 'Karthikeya Reddy',
     initials: 'KR',
     avatarColor: '#2563eb',
+    profileImage: buildAvatarDataUri(8, false),
     designation: 'Junior Full-Stack Developer (MERN)',
     experienceYears: 0.8,
     currentCompany: 'LaunchPad Labs',
@@ -495,4 +504,10 @@ export const SANDBOX_JOB360_PAYLOAD = [
       allowContactUnlock: false,
     },
   },
+];
+
+export const SANDBOX_JOB360_PAYLOAD = [
+  ...CORE_SANDBOX_CANDIDATES.slice(0, -1),
+  ...generateAdditionalCandidates(9),
+  CORE_SANDBOX_CANDIDATES[CORE_SANDBOX_CANDIDATES.length - 1],
 ];

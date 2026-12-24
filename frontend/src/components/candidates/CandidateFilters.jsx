@@ -194,9 +194,48 @@ function ToggleSwitch({ label, checked, onChange }) {
   );
 }
 
-function SearchableCheckboxGroup({ options, selected = [], onToggle, placeholder = 'Search here...' }) {
-  const [search, setSearch] = useState('');
-  const filtered = options.filter((opt) => opt.toLowerCase().includes(search.trim().toLowerCase()));
+  const activeFilterCount =
+    filters.expBuckets.length +
+    (filters.jobRole ? 1 : 0) +
+    (filters.location ? 1 : 0) +
+    (filters.salaryRange || filters.minSalary || filters.maxSalary ? 1 : 0) +
+    (filters.qualification ? 1 : 0) +
+    (filters.noticePeriod !== '' || filters.noticeMinDays !== '' ? 1 : 0) +
+    filters.skills.length +
+    (filters.department ? 1 : 0) +
+    (filters.industry ? 1 : 0) +
+    (filters.workMode ? 1 : 0) +
+    (filters.employmentType ? 1 : 0) +
+    (filters.language ? 1 : 0) +
+    (filters.englishProficiency ? 1 : 0) +
+    (filters.certification ? 1 : 0) +
+    (filters.minExp !== '' || filters.maxExp !== '' ? 1 : 0) +
+    (filters.resumeOnly ? 1 : 0) +
+    (filters.verifiedOnly ? 1 : 0) +
+    (filters.shortlistedOnly ? 1 : 0);
+
+  const displayedSkills = Array.from(new Set([...QUICK_SKILLS, ...(filters.skills || [])]));
+  const hasCustomNotice =
+    filters.noticePeriod !== '' && !['0', '15', '30', '60', '60+'].includes(String(filters.noticePeriod));
+
+  const toggleBucket = (id) => {
+    setFilters((prev) => {
+      const exists = prev.expBuckets.includes(id);
+      return {
+        ...prev,
+        expBuckets: exists ? prev.expBuckets.filter((b) => b !== id) : [...prev.expBuckets, id],
+      };
+    });
+  };
+
+  const toggleSkill = (skill) => {
+    setFilters((prev) => {
+      const exists = prev.skills.includes(skill);
+      return {
+        ...prev,
+        skills: exists ? prev.skills.filter((s) => s !== skill) : [...prev.skills, skill],
+      };
+    });
 
   return (
     <div className="space-y-2">
@@ -690,6 +729,10 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
           <option value="Pune">Pune</option>
           <option value="Chennai">Chennai</option>
           <option value="Delhi NCR">Delhi NCR</option>
+          <option value="Mumbai">Mumbai</option>
+          <option value="Kolkata">Kolkata</option>
+          <option value="Ahmedabad">Ahmedabad</option>
+          <option value="Kochi">Kochi</option>
           <option value="Remote">Remote</option>
         </select>
       </FilterSection>
@@ -698,7 +741,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
       <FilterSection icon={Clock} title="Notice Period / LWD" defaultOpen={false} badge={filters.noticePeriod !== '' ? 1 : 0}>
         <select
           value={filters.noticePeriod}
-          onChange={(e) => setFilters((p) => ({ ...p, noticePeriod: e.target.value }))}
+          onChange={(e) => setFilters((p) => ({ ...p, noticePeriod: e.target.value, noticeMinDays: '' }))}
           className="w-full px-2.5 py-2 text-xs lwd-input"
         >
           <option value="">Any Notice Period</option>
@@ -706,84 +749,35 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
           <option value="7">Up to 7 Days</option>
           <option value="15">Up to 15 Days</option>
           <option value="30">Up to 30 Days</option>
-          <option value="60">60+ Days</option>
+          <option value="60">Up to 60 Days</option>
+          <option value="60+">60+ Days</option>
+          {hasCustomNotice && (
+            <option value={filters.noticePeriod}>Up to {filters.noticePeriod} Days</option>
+          )}
         </select>
       </FilterSection>
 
-      {/* Skills Chips + Custom Skill Input */}
-      <FilterSection icon={Code2} title="Skills" defaultOpen={false} badge={filters.skills.length}>
-        <div className="space-y-2.5">
-          <div className="flex items-center gap-1.5">
-            <input
-              type="text"
-              value={customSkill}
-              onChange={(e) => handleCustomSkillChange(e.target.value)}
-              onBlur={() => setSkillWarning('')}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  addCustomSkills();
-                }
-              }}
-              placeholder="Type skill & press Enter..."
-              aria-invalid={Boolean(skillWarning)}
-              className="flex-1 min-w-0 px-2.5 py-1.5 text-xs lwd-input"
-            />
-            <button
-              type="button"
-              onClick={addCustomSkills}
-              disabled={!customSkill.trim()}
-              className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg lwd-btn-primary shrink-0 cursor-pointer disabled:opacity-40"
-            >
-              + Add
-            </button>
-          </div>
-          {skillWarning && (
-            <p className="text-[11px] font-semibold" style={{ color: 'var(--lwd-danger)' }}>
-              {skillWarning}
-            </p>
-          )}
-
-          {customSelectedSkills.length > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              {customSelectedSkills.map((skill) => (
-                <button
-                  key={skill}
-                  type="button"
-                  onClick={() => toggleArrayValue('skills', skill)}
-                  className="px-2.5 py-1 text-[11px] font-semibold rounded-full border transition cursor-pointer"
-                  style={{
-                    backgroundColor: 'var(--lwd-primary)',
-                    borderColor: 'var(--lwd-primary)',
-                    color: '#fff',
-                  }}
-                >
-                  {skill} ×
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="flex flex-wrap gap-1.5">
-            {QUICK_SKILLS.map((skill) => {
-              const active = filters.skills.some((s) => s.toLowerCase() === skill.toLowerCase());
-              return (
-                <button
-                  key={skill}
-                  type="button"
-                  onClick={() => toggleArrayValue('skills', skill)}
-                  className="px-2.5 py-1 text-[11px] font-semibold rounded-full border transition cursor-pointer"
-                  style={{
-                    backgroundColor: active ? 'var(--lwd-primary)' : 'var(--lwd-surface-muted)',
-                    borderColor: active ? 'var(--lwd-primary)' : 'var(--lwd-border)',
-                    color: active ? '#fff' : 'var(--lwd-text-secondary)',
-                  }}
-                >
-                  {skill} {active ? '×' : '+'}
-                </button>
-              );
-            })}
-          </div>
+      {/* Skills Chips */}
+      <FilterSection icon={Code2} title="Skills" defaultOpen badge={filters.skills.length}>
+        <div className="flex flex-wrap gap-1.5">
+          {displayedSkills.map((skill) => {
+            const active = filters.skills.includes(skill);
+            return (
+              <button
+                key={skill}
+                type="button"
+                onClick={() => toggleSkill(skill)}
+                className="px-2.5 py-1 text-[11px] font-semibold rounded-full border transition cursor-pointer"
+                style={{
+                  backgroundColor: active ? 'var(--lwd-primary)' : 'var(--lwd-surface-muted)',
+                  borderColor: active ? 'var(--lwd-primary)' : 'var(--lwd-border)',
+                  color: active ? '#fff' : 'var(--lwd-text-secondary)',
+                }}
+              >
+                {skill} {active ? '×' : '+'}
+              </button>
+            );
+          })}
         </div>
       </FilterSection>
 

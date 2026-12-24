@@ -11,11 +11,7 @@ import {
   LogOut,
   RefreshCw,
   UserCheck,
-  Building2,
-  Settings,
-  KeyRound,
-  Eye,
-  EyeOff,
+  Sparkles,
 } from 'lucide-react';
 import ThemeSwitcher from '../common/ThemeSwitcher';
 import Modal from '../common/Modal';
@@ -261,6 +257,23 @@ export default function Navbar({ onToggleSidebar, onOpenMobile }) {
           <RefreshCw className="w-3 h-3" />
           {job360Config.connected ? 'Job360 Live' : 'Job360 Sandbox'}
         </button>
+
+        {location.pathname !== '/candidates' && (
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new CustomEvent('lwd:open-copilot'))}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border cursor-pointer transition hover:opacity-85"
+            style={{
+              backgroundColor: 'var(--lwd-accent-soft)',
+              borderColor: 'var(--lwd-border)',
+              color: 'var(--lwd-accent-text)',
+            }}
+            title="Open LWD TalentMate"
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">TalentMate</span>
+          </button>
+        )}
 
         <ThemeSwitcher />
 

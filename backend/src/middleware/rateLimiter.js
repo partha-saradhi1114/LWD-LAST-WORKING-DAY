@@ -16,3 +16,11 @@ export const authLimiter = rateLimit({
   legacyHeaders: false,
   message: { message: 'Too many authentication attempts. Please wait 15 minutes.' },
 });
+
+export const chatLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 25,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'LWD TalentMate rate limit reached. Please wait a minute before sending more messages.' },
+});

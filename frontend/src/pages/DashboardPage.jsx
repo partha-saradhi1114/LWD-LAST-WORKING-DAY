@@ -28,11 +28,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import StatSparkCard from '../components/common/StatSparkCard';
-import Modal from '../components/common/Modal';
-import { AnimatedCounter, MotionSection } from '../components/motion/MotionPrimitives';
-import { LottieEmptyBeacon } from '../components/motion/LottieWidgets';
-import { LWD_EASE, LWD_SPRING_SNAPPY, staggerContainer, staggerItem } from '../components/motion/motionTokens';
-import EmployerDashboardView from '../components/dashboard/EmployerDashboardView';
+import CandidateAvatar from '../components/candidates/CandidateAvatar';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
 
@@ -72,6 +68,7 @@ function RecruiterDashboardView() {
   const [hoveredSlice, setHoveredSlice] = useState(null);
   const {
     candidates,
+    totalCandidatesCount,
     jobs,
     shortlists,
     applications,
@@ -85,6 +82,8 @@ function RecruiterDashboardView() {
   const [quotaModalOpen, setQuotaModalOpen] = useState(false);
   const [quotaForm, setQuotaForm] = useState({ credits: '', jobPostings: '', note: '' });
   const [sendingQuota, setSendingQuota] = useState(false);
+
+  const totalAvailableCandidates = Math.max(candidates.length, totalCandidatesCount || 0);
 
   const recentlyActiveCount = candidates.filter((c) => c.lastActiveMinutes <= 360).length;
   const activeJobsCount = jobs.filter((j) => j.status === 'Active').length;
@@ -335,10 +334,9 @@ function RecruiterDashboardView() {
           index={0}
           icon={Users}
           label="Total Available Candidates"
-          value={candidates.length}
-          trend={candidates.length > 0 ? 'Synced' : '0 Synced'}
-          accentColor="#155EEF"
-          sparkData={[0, 1, 2, 2, 3, 4, candidates.length]}
+          value={totalAvailableCandidates}
+          trend="+12%"
+          sparkData={[4, 5, 5, 6, 7, 7, totalAvailableCandidates]}
           onClick={() => navigate('/candidates')}
         />
         <StatSparkCard
@@ -691,12 +689,8 @@ function RecruiterDashboardView() {
               </ResponsiveContainer>
             </div>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pb-2">
-              <span className="text-2xl font-extrabold font-display tabular-nums" style={{ color: 'var(--lwd-text)' }}>
-                {hoveredSlice !== null ? (
-                  <AnimatedCounter value={discoveryBreakdown[hoveredSlice]?.value ?? 0} suffix="%" duration={0.45} />
-                ) : (
-                  <AnimatedCounter value={candidates.length} />
-                )}
+              <span className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
+                {totalAvailableCandidates}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--lwd-text-muted)' }}>
                 {hoveredSlice !== null ? discoveryBreakdown[hoveredSlice]?.name.split(' ')[0] : 'Synced'}
@@ -835,33 +829,37 @@ function RecruiterDashboardView() {
             </motion.button>
           </div>
 
-          {topMatches.length === 0 ? (
-            <div className="h-44 flex flex-col items-center justify-center text-center px-4 gap-2">
-              <LottieEmptyBeacon size={52} />
-              <p className="text-xs font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>
-                No candidates synced yet. Connect Job360 in Settings to discover matched talent.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {topMatches.map((cand, idx) => (
-                <motion.div
-                  key={cand.id}
-                  initial={prefersReduced ? false : { opacity: 0, x: -8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.3, delay: idx * 0.05, ease: LWD_EASE }}
-                  whileHover={prefersReduced ? undefined : { y: -2 }}
-                  whileTap={prefersReduced ? undefined : { scale: 0.99 }}
-                  onClick={() => navigate(`/candidates/${cand.id}`)}
-                  className="p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer lwd-card-3d-interactive"
-                  style={{
-                    backgroundColor: 'var(--lwd-surface-muted)',
-                    borderColor: 'var(--lwd-border)',
-                  }}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div
-                      className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 lwd-icon-3d"
+          <div className="space-y-2.5">
+            {topMatches.map((cand) => (
+              <div
+                key={cand.id}
+                onClick={() => navigate(`/candidates/${cand.id}`)}
+                className="p-3 rounded-xl border flex items-center justify-between gap-3 cursor-pointer hover:border-[var(--lwd-primary)] transition"
+                style={{
+                  backgroundColor: 'var(--lwd-surface-muted)',
+                  borderColor: 'var(--lwd-border)',
+                }}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <CandidateAvatar candidate={cand} size="sm" />
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold truncate" style={{ color: 'var(--lwd-text)' }}>
+                      {cand.name}
+                    </p>
+                    <p className="text-[11px] truncate" style={{ color: 'var(--lwd-text-muted)' }}>
+                      {cand.designation}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span
+                    className="text-[11px] font-extrabold px-2 py-0.5 rounded-full"
+                    style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-accent-text)' }}
+                  >
+                    {cand.matchScore}% Match
+                  </span>
+                  <div
+                    className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 lwd-icon-3d"
                       style={{ backgroundColor: cand.avatarColor }}
                     >
                       {cand.initials}
@@ -893,11 +891,10 @@ function RecruiterDashboardView() {
                       />
                     </div>
                   </div>
-                </motion.div>
+                </div>
               ))}
             </div>
-          )}
-        </MotionSection>
+          </MotionSection>
 
         {/* Recent Activities (3D) */}
         <MotionSection delay={0.28} className="lwd-card-3d p-5">

@@ -19,6 +19,7 @@ import plansRoutes from './routes/plansRoutes.js';
 import contactRoutes from './routes/contactRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
 import job360Routes from './routes/job360Routes.js';
+import chatRoutes from './routes/chatRoutes.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -72,6 +73,7 @@ app.use('/api/plans', plansRoutes);
 app.use('/api/contacts', contactRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/integrations/job360', job360Routes);
+app.use('/api/chat', chatRoutes);
 
 app.use((err, req, res, _next) => {
   console.error('[LWD API Error]', err);

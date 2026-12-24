@@ -16,6 +16,7 @@ import {
   Download,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import CandidateAvatar from '../components/candidates/CandidateAvatar';
 import EmptyState from '../components/common/EmptyState';
 import ResumePreviewModal from '../components/candidates/ResumePreviewModal';
 import UnlockContactModal from '../components/candidates/UnlockContactModal';
@@ -317,19 +318,14 @@ export default function ApplicationsPage() {
                   </p>
                 ) : (
                   colItems.map((app) => {
-                    const cand = candidates.find((c) => c.id === app.candidateId);
+                    const cand = candidates.find((c) => c.id === app.candidateId) || app.candidateSnapshot;
                     const job = jobs.find((j) => j.id === app.jobId);
                     if (!cand || !job) return null;
 
                     return (
                       <div key={app.id} className="lwd-card p-3 space-y-2">
                         <div className="flex items-center gap-2">
-                          <div
-                            className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-extrabold text-white shrink-0"
-                            style={{ backgroundColor: cand.avatarColor }}
-                          >
-                            {cand.initials}
-                          </div>
+                          <CandidateAvatar candidate={cand} size="sm" />
                           <div className="min-w-0">
                             <button
                               type="button"
@@ -372,7 +368,7 @@ export default function ApplicationsPage() {
       ) : (
         <div className="space-y-4">
           {filtered.map((app) => {
-            const cand = candidates.find((c) => c.id === app.candidateId);
+            const cand = candidates.find((c) => c.id === app.candidateId) || app.candidateSnapshot;
             const job = jobs.find((j) => j.id === app.jobId);
             if (!cand || !job) return null;
             const unlocked = isContactUnlocked(cand.id);
@@ -381,12 +377,7 @@ export default function ApplicationsPage() {
               <div key={app.id} className="lwd-card lwd-card-hover p-5 space-y-4">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5">
-                    <div
-                      className="w-12 h-12 rounded-full flex items-center justify-center font-extrabold text-white shrink-0"
-                      style={{ backgroundColor: cand.avatarColor }}
-                    >
-                      {cand.initials}
-                    </div>
+                    <CandidateAvatar candidate={cand} size="md" />
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <button

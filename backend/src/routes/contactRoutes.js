@@ -22,7 +22,7 @@ router.get('/', requireAuth, async (req, res) => {
       filter.unlockedBy = req.user._id;
     }
     const contacts = await CandidateContact.find(filter)
-      .populate('candidateId', 'name designation job360CandidateId contactEmail contactPhone')
+      .populate('candidateId', 'name initials avatarColor profileImage designation job360CandidateId contactEmail contactPhone')
       .populate('unlockedBy', 'name role')
       .sort({ createdAt: -1 });
     res.json({ contacts });

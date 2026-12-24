@@ -2,12 +2,18 @@ import express from 'express';
 import mongoose from 'mongoose';
 import CandidateProfile from '../models/CandidateProfile.js';
 import CandidateContact from '../models/CandidateContact.js';
+import Shortlist from '../models/Shortlist.js';
 import Subscription from '../models/Subscription.js';
 import CompanyUser from '../models/CompanyUser.js';
 import Transaction from '../models/Transaction.js';
 import AuditLog from '../models/AuditLog.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { escapeRegex, isValidObjectId } from '../utils/validation.js';
+import {
+  buildCandidateMongoFilter,
+  buildCandidateSort,
+  rankCandidatesByRelevance,
+} from '../services/candidateQueryBuilder.js';
 
 const router = express.Router();
 
@@ -29,94 +35,75 @@ function sanitizeCandidateForEmployer(cand, unlocked) {
 router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, res) => {
   try {
     const {
-      q,
-      location,
-      minExp,
-      maxExp,
-      department,
-      workMode,
-      noticeMaxDays,
-      skill,
-      verifiedOnly,
-      resumeOnly,
+      tab = 'all',
+      sortBy = 'relevant',
+      shortlistedOnly,
       page = 1,
       limit = 20,
     } = req.query;
 
-    const filter = { 'consent.discoverableInLwd': true };
-    if (process.env.JOB360_MODE === 'live') {
-      filter.isPreviewData = { $ne: true };
-      filter.job360CandidateId = { $not: /^J360-IND-/ };
-    }
+    const baseFilter = buildCandidateMongoFilter(req.query);
+    const sortSpec = buildCandidateSort(sortBy);
 
-    if (q) {
-      const regex = new RegExp(escapeRegex(String(q).trim()), 'i');
-      filter.$or = [
-        { name: regex },
-        { designation: regex },
-        { currentCompany: regex },
-        { location: regex },
-        { skills: regex },
-        { job360CandidateId: regex },
-      ];
-    }
-    if (location) {
-      const locRegex = new RegExp(escapeRegex(String(location).trim()), 'i');
-      filter.$and = filter.$and || [];
-      filter.$and.push({
-        $or: [{ location: locRegex }, { preferredLocations: locRegex }],
-      });
-    }
-    if (minExp !== undefined || maxExp !== undefined) {
-      const expFilter = {};
-      if (minExp !== undefined && minExp !== '') {
-        const parsedMin = Number(minExp);
-        if (!Number.isFinite(parsedMin) || parsedMin < 0) {
-          return res.status(400).json({ message: 'minExp must be a non-negative number.' });
-        }
-        expFilter.$gte = parsedMin;
-      }
-      if (maxExp !== undefined && maxExp !== '') {
-        const parsedMax = Number(maxExp);
-        if (!Number.isFinite(parsedMax) || parsedMax < 0) {
-          return res.status(400).json({ message: 'maxExp must be a non-negative number.' });
-        }
-        expFilter.$lte = parsedMax;
-      }
-      if (expFilter.$gte !== undefined && expFilter.$lte !== undefined && expFilter.$gte > expFilter.$lte) {
-        return res.status(400).json({ message: 'minExp cannot exceed maxExp.' });
-      }
-      if (Object.keys(expFilter).length > 0) filter.experienceYears = expFilter;
-    }
-    if (department) filter.department = String(department).trim();
-    if (workMode) filter.workMode = String(workMode).trim();
-    if (noticeMaxDays !== undefined && noticeMaxDays !== '') {
-      const parsedNotice = Number(noticeMaxDays);
-      if (!Number.isFinite(parsedNotice) || parsedNotice < 0) {
-        return res.status(400).json({ message: 'noticeMaxDays must be a non-negative number.' });
-      }
-      filter.noticePeriodDays = { $lte: parsedNotice };
-    }
-    if (skill) filter.skills = { $in: [new RegExp(escapeRegex(String(skill).trim()), 'i')] };
-    if (verifiedOnly === 'true') filter.verified = true;
-    if (resumeOnly === 'true') {
-      filter.resumeAvailable = true;
-      filter['consent.allowResumeView'] = true;
-    }
-
-    const safePage = Math.max(1, parseInt(page, 10) || 1);
-    const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
-    const skip = (safePage - 1) * safeLimit;
-    const [items, total, unlockedDocs] = await Promise.all([
-      CandidateProfile.find(filter).sort({ matchScore: -1, lastActiveMinutes: 1 }).skip(skip).limit(safeLimit),
-      CandidateProfile.countDocuments(filter),
+    const [shortlistDocs, unlockedDocs] = await Promise.all([
+      Shortlist.find({ companyId: req.user.companyId }).select('candidateId').lean(),
       CandidateContact.find({
         companyId: req.user.companyId,
         ...(req.user.role === 'Recruiter' ? { unlockedBy: req.user._id } : {}),
-      }).select('candidateId'),
+      }).select('candidateId').lean(),
     ]);
 
+    const shortlistedIds = shortlistDocs.map((s) => s.candidateId);
+    const effectiveBaseClauses = baseFilter.$and ? [...baseFilter.$and] : [baseFilter];
+    if (shortlistedOnly === 'true') {
+      effectiveBaseClauses.push({ _id: { $in: shortlistedIds } });
+    }
+    const effectiveBaseFilter =
+      effectiveBaseClauses.length === 1 ? effectiveBaseClauses[0] : { $and: effectiveBaseClauses };
+
+    const matchingMeta = await CandidateProfile.find(effectiveBaseFilter)
+      .select('_id lastActiveMinutes lastUpdatedDays noticePeriodDays')
+      .lean();
+
+    const shortlistedSet = new Set(shortlistedIds.map((id) => id.toString()));
     const unlockedSet = new Set(unlockedDocs.map((d) => d.candidateId.toString()));
+
+    const counts = {
+      all: matchingMeta.length,
+      active: matchingMeta.filter((c) => c.lastActiveMinutes <= 360).length,
+      shortlisted: matchingMeta.filter((c) => shortlistedSet.has(c._id.toString())).length,
+      updated: matchingMeta.filter((c) => c.lastUpdatedDays <= 2).length,
+      available: matchingMeta.filter((c) => c.noticePeriodDays <= 15).length,
+    };
+
+    const tabClauses = [...effectiveBaseClauses];
+    if (tab === 'active') tabClauses.push({ lastActiveMinutes: { $lte: 360 } });
+    else if (tab === 'shortlisted') tabClauses.push({ _id: { $in: shortlistedIds } });
+    else if (tab === 'updated') tabClauses.push({ lastUpdatedDays: { $lte: 2 } });
+    else if (tab === 'available') tabClauses.push({ noticePeriodDays: { $lte: 15 } });
+
+    const finalFilter = tabClauses.length === 1 ? tabClauses[0] : { $and: tabClauses };
+    const pageNum = Math.max(1, Number(page) || 1);
+    const limitNum = Math.max(1, Math.min(100, Number(limit) || 20));
+    const hasExplicitOffset = req.query.offset !== undefined && req.query.offset !== '';
+    const skip = hasExplicitOffset
+      ? Math.max(0, Number(req.query.offset) || 0)
+      : (pageNum - 1) * limitNum;
+
+    let items;
+    let total;
+    if (sortBy === 'relevant') {
+      const allMatching = await CandidateProfile.find(finalFilter).sort(sortSpec).lean();
+      const ranked = rankCandidatesByRelevance(allMatching, req.query);
+      items = ranked.slice(skip, skip + limitNum);
+      total = allMatching.length;
+    } else {
+      [items, total] = await Promise.all([
+        CandidateProfile.find(finalFilter).sort(sortSpec).skip(skip).limit(limitNum).lean(),
+        CandidateProfile.countDocuments(finalFilter),
+      ]);
+    }
+
     const candidates = items.map((c) => sanitizeCandidateForEmployer(c, unlockedSet.has(c._id.toString())));
 
     res.json({ candidates, total, page: safePage, limit: safeLimit });
@@ -176,6 +163,7 @@ router.get('/:id/resume', requireAuth, requirePermission('viewResumes'), async (
       summary: candidate.summary,
       employmentHistory: candidate.employmentHistory,
       educationList: candidate.educationList,
+      certifications: candidate.certifications,
     });
   } catch (err) {
     res.status(500).json({ message: err.message });

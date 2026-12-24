@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { WorkspaceProvider } from './context/WorkspaceContext';
 import MainLayout from './components/layout/MainLayout';
+import ChatbotWidget from './components/chatbot/ChatbotWidget';
 
 import LoginPage from './pages/auth/LoginPage';
 import RegisterPage from './pages/auth/RegisterPage';
@@ -123,12 +124,13 @@ export default function App() {
                   />
                 </Route>
 
-                <Route path="*" element={<RoleIndexRedirect />} />
-              </Routes>
-            </BrowserRouter>
-          </WorkspaceProvider>
-        </AuthProvider>
-      </ThemeProvider>
+              <Route path="*" element={<Navigate to="/candidates" replace />} />
+            </Routes>
+            <ChatbotWidget />
+          </BrowserRouter>
+        </WorkspaceProvider>
+      </AuthProvider>
+    </ThemeProvider>
     </MotionConfig>
   );
 }

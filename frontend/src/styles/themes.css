@@ -47,13 +47,13 @@
   --lwd-text-secondary: #3c405e;
   --lwd-text-muted: var(--mute);
 
-  /* Accents */
-  --lwd-primary: var(--brand);
-  --lwd-primary-strong: #3b3fd8;
-  --lwd-secondary: var(--brand2);
-  --lwd-accent-soft: var(--chip);
-  --lwd-accent-text: var(--brand);
-  --lwd-highlight: var(--aqua);
+  /* Accents (Royal Cobalt Blue) */
+  --lwd-primary: #183162;
+  --lwd-primary-strong: #0b4cd6;
+  --lwd-secondary: #2563eb;
+  --lwd-accent-soft: #ebf2fe;
+  --lwd-accent-text: #155eef;
+  --lwd-highlight: #60a5fa;
 
   /* Hero Banner (Rich Cobalt -> Indigo -> Teal Executive Command Center) */
   --lwd-hero-bg: linear-gradient(125deg, #0b1f4d 0%, #1548bd 52%, #0e7490 100%);

@@ -20,6 +20,7 @@ import {
   MapPin,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import CandidateAvatar from '../components/candidates/CandidateAvatar';
 import EmptyState from '../components/common/EmptyState';
 import Modal from '../components/common/Modal';
 import UnlockContactModal from '../components/candidates/UnlockContactModal';
@@ -580,7 +581,7 @@ export default function ShortlistsPage() {
             />
           ) : (
             visibleEntries.map((entry) => {
-              const cand = candidates.find((c) => c.id === entry.candidateId);
+              const cand = candidates.find((c) => c.id === entry.candidateId) || entry.candidateSnapshot;
               if (!cand) return null;
               const folder = shortlistFolders.find((f) => f.id === entry.folderId);
               const unlocked = isContactUnlocked(cand.id);
@@ -596,51 +597,19 @@ export default function ShortlistsPage() {
                   }}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0 flex-1">
-                      <input
-                        type="checkbox"
-                        checked={isSelected}
-                        onChange={() => toggleSelectOne(entry.id)}
-                        className="mt-1.5 rounded cursor-pointer shrink-0"
-                        aria-label={`Select ${cand.name}`}
-                      />
-                      <div
-                        className="w-12 h-12 rounded-xl flex items-center justify-center font-extrabold text-white shrink-0"
-                        style={{ backgroundColor: cand.avatarColor }}
-                      >
-                        {cand.initials}
-                      </div>
-                      <div className="min-w-0 flex-1 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => navigate(`/candidates/${cand.id}`)}
-                            className="text-base font-extrabold font-display hover:underline cursor-pointer"
-                            style={{ color: 'var(--lwd-text)' }}
-                          >
-                            {cand.name}
-                          </button>
-                          {cand.job360CandidateId && (
-                            <span
-                              className="text-[10px] font-mono-code font-bold px-2 py-0.5 rounded-full"
-                              style={{ backgroundColor: 'var(--lwd-accent-soft)', color: 'var(--lwd-accent-text)' }}
-                            >
-                              {cand.job360CandidateId}
-                            </span>
-                          )}
-                          {unlocked && (
-                            <span
-                              className="text-[10px] font-bold px-2 py-0.5 rounded-full inline-flex items-center gap-1"
-                              style={{ backgroundColor: 'var(--lwd-success-soft)', color: 'var(--lwd-success)' }}
-                            >
-                              <CheckCircle2 className="w-3 h-3" /> Contact Unlocked
-                            </span>
-                          )}
-                        </div>
-
-                        <p className="text-xs font-medium" style={{ color: 'var(--lwd-text-secondary)' }}>
-                          {cand.designation}
-                          {cand.currentCompany ? ` • ${cand.currentCompany}` : ''}
+                    <div className="flex items-center gap-3">
+                      <CandidateAvatar candidate={cand} size="md" />
+                      <div>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/candidates/${cand.id}`)}
+                          className="text-base font-extrabold font-display hover:underline cursor-pointer"
+                          style={{ color: 'var(--lwd-text)' }}
+                        >
+                          {cand.name}
+                        </button>
+                        <p className="text-xs" style={{ color: 'var(--lwd-text-secondary)' }}>
+                          {cand.designation} • {cand.location} • {cand.availability}
                         </p>
 
                         <div

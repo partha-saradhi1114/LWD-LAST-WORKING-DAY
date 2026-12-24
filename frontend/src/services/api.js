@@ -107,4 +107,12 @@ export const job360Api = {
   syncLogs: () => api.get('/integrations/job360/logs'),
 };
 
+export const chatApi = {
+  status: () => api.get('/chat/status'),
+  sessions: () => api.get('/chat/sessions'),
+  getSession: (id) => api.get(`/chat/sessions/${id}`),
+  deleteSession: (id) => api.delete(`/chat/sessions/${id}`),
+  sendMessage: (payload) => api.post('/chat/message', payload, { timeout: 20000 }),
+};
+
 export default api;

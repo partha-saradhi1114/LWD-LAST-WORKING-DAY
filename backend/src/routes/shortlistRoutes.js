@@ -252,7 +252,9 @@ router.post('/toggle', requireAuth, requirePermission('manageShortlists'), async
       folderName: resolvedFolder?.name || folderName || 'General Shortlist',
       note,
     });
-    const populated = await Shortlist.findById(created._id).populate('addedBy', 'name role');
+    const populated = await Shortlist.findById(created._id)
+      .populate('candidateId', '-contactEmail -contactPhone')
+      .populate('addedBy', 'name role');
     res.status(201).json({ shortlisted: true, shortlist: populated });
   } catch (err) {
     res.status(500).json({ message: err.message });
