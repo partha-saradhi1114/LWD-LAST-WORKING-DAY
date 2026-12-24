@@ -194,26 +194,6 @@ function ToggleSwitch({ label, checked, onChange }) {
   );
 }
 
-  const activeFilterCount =
-    filters.expBuckets.length +
-    (filters.jobRole ? 1 : 0) +
-    (filters.location ? 1 : 0) +
-    (filters.salaryRange || filters.minSalary || filters.maxSalary ? 1 : 0) +
-    (filters.qualification ? 1 : 0) +
-    (filters.noticePeriod !== '' || filters.noticeMinDays !== '' ? 1 : 0) +
-    filters.skills.length +
-    (filters.department ? 1 : 0) +
-    (filters.industry ? 1 : 0) +
-    (filters.workMode ? 1 : 0) +
-    (filters.employmentType ? 1 : 0) +
-    (filters.language ? 1 : 0) +
-    (filters.englishProficiency ? 1 : 0) +
-    (filters.certification ? 1 : 0) +
-    (filters.minExp !== '' || filters.maxExp !== '' ? 1 : 0) +
-    (filters.resumeOnly ? 1 : 0) +
-    (filters.verifiedOnly ? 1 : 0) +
-    (filters.shortlistedOnly ? 1 : 0);
-
   const displayedSkills = Array.from(new Set([...QUICK_SKILLS, ...(filters.skills || [])]));
   const hasCustomNotice =
     filters.noticePeriod !== '' && !['0', '15', '30', '60', '60+'].includes(String(filters.noticePeriod));
