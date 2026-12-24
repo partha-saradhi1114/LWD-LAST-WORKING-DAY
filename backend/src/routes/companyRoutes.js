@@ -222,10 +222,10 @@ router.post('/logo', requireAuth, requirePermission('manageCompany'), (req, res)
     }
     try {
       if (!req.file) return res.status(400).json({ message: 'Logo image file is required.' });
-      const hasCloudinary =
-        process.env.CLOUDINARY_CLOUD_NAME &&
-        process.env.CLOUDINARY_API_KEY &&
-        process.env.CLOUDINARY_API_SECRET;
+      const cloudName = String(process.env.CLOUDINARY_CLOUD_NAME || '').trim();
+      const apiKey = String(process.env.CLOUDINARY_API_KEY || '').trim();
+      const apiSecret = String(process.env.CLOUDINARY_API_SECRET || '').trim();
+      const hasCloudinary = Boolean(cloudName && apiKey && apiSecret);
 
       if (!hasCloudinary) {
         return res.json({
@@ -236,9 +236,9 @@ router.post('/logo', requireAuth, requirePermission('manageCompany'), (req, res)
       }
 
       cloudinary.config({
-        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-        api_key: process.env.CLOUDINARY_API_KEY,
-        api_secret: process.env.CLOUDINARY_API_SECRET,
+        cloud_name: cloudName,
+        api_key: apiKey,
+        api_secret: apiSecret,
       });
 
       const dataUri = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
