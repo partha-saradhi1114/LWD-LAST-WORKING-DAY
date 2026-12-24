@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
+import { attachUniqueCodeHook } from '../utils/idGenerator.js';
 
 const jobSchema = new mongoose.Schema(
   {
+    jobCode: { type: String, unique: true, sparse: true, index: true, trim: true },
     companyId: { type: mongoose.Schema.Types.ObjectId, ref: 'Company', required: true, index: true },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'CompanyUser' },
     title: { type: String, required: true, trim: true },
@@ -68,5 +70,7 @@ const jobSchema = new mongoose.Schema(
   },
   { timestamps: true, collection: 'jobs' }
 );
+
+attachUniqueCodeHook(jobSchema, { field: 'jobCode', counterKey: 'job_code', prefix: 'LWD-JOB' });
 
 export default mongoose.model('Job', jobSchema);

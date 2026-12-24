@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
+import { attachUniqueCodeHook } from '../utils/idGenerator.js';
 
 const companySchema = new mongoose.Schema(
   {
+    companyCode: { type: String, unique: true, sparse: true, index: true, trim: true },
     name: { type: String, required: true, trim: true },
     shortCode: { type: String, default: 'AC', trim: true },
     industry: { type: String, default: 'Technology' },
@@ -25,5 +27,11 @@ const companySchema = new mongoose.Schema(
   },
   { timestamps: true, collection: 'companies' }
 );
+
+attachUniqueCodeHook(companySchema, {
+  field: 'companyCode',
+  counterKey: 'company_code',
+  prefix: 'LWD-CMP',
+});
 
 export default mongoose.model('Company', companySchema);

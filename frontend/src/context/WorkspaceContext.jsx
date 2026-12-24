@@ -638,15 +638,40 @@ export function WorkspaceProvider({ children }) {
       }
     }
 
+    const normStr = (v) => String(v || '').trim().toLowerCase();
+    if ((jobPayload.status || 'Active') !== 'Archived') {
+      const duplicate = jobs.find(
+        (j) =>
+          j.id !== jobPayload.id &&
+          j.status !== 'Archived' &&
+          normStr(j.title) === normStr(jobPayload.title) &&
+          normStr(j.department) === normStr(jobPayload.department) &&
+          normStr(j.location) === normStr(jobPayload.location) &&
+          j.workMode === jobPayload.workMode &&
+          j.employmentType === jobPayload.employmentType
+      );
+      if (duplicate) {
+        const message = `Duplicate job prevented: "${duplicate.title}" in ${duplicate.location} already exists (${duplicate.jobCode || duplicate.id}).`;
+        notify(message, 'error');
+        return { ok: false, message };
+      }
+    }
+
     if (jobPayload.id) {
       const updated = normalizeJob({ ...jobPayload }, applications);
       setJobs((prev) => prev.map((j) => (j.id === jobPayload.id ? { ...j, ...updated } : j)));
       notify(`Updated job "${updated.title}" in preview mode.`);
     } else {
+      const maxSeq = jobs.reduce((max, j) => {
+        const match = String(j.jobCode || '').match(/(\d+)$/);
+        return match ? Math.max(max, Number(match[1])) : max;
+      }, 1000);
+      const nextCode = `LWD-JOB-${maxSeq + 1}`;
       const created = normalizeJob(
         {
           ...jobPayload,
           id: `job-${Date.now()}`,
+          jobCode: nextCode,
           applicantsCount: 0,
           shortlistedCount: 0,
           viewsCount: 0,
@@ -655,7 +680,7 @@ export function WorkspaceProvider({ children }) {
         applications
       );
       setJobs((prev) => [created, ...prev]);
-      notify(`Published new job "${created.title}" in preview mode.`);
+      notify(`Published new job "${created.title}" (${nextCode}) in preview mode.`);
     }
     return { ok: true };
   };

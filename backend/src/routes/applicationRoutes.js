@@ -5,6 +5,7 @@ import Job from '../models/Job.js';
 import CandidateProfile from '../models/CandidateProfile.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { formatZodError, isValidObjectId } from '../utils/validation.js';
+import { backfillMissingCodes } from '../utils/idGenerator.js';
 
 const router = express.Router();
 
@@ -52,8 +53,11 @@ router.get('/', requireAuth, async (req, res) => {
     }
     const applications = await Application.find(filter)
       .populate('candidateId', '-contactEmail -contactPhone')
-      .populate('jobId', 'title department location')
+      .populate('jobId', 'title department location jobCode')
       .sort({ createdAt: -1 });
+    if (applications.some((a) => !a.applicationCode)) {
+      await backfillMissingCodes(applications, Application, 'applicationCode', 'application_code', 'LWD-APP', 1000);
+    }
     res.json({ applications });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -97,7 +101,7 @@ router.post('/', requireAuth, requirePermission('manageApplications'), async (re
 
     const populated = await Application.findById(created._id)
       .populate('candidateId', '-contactEmail -contactPhone')
-      .populate('jobId', 'title department location');
+      .populate('jobId', 'title department location jobCode');
 
     res.status(201).json({ application: populated });
   } catch (err) {

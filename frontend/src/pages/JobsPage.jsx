@@ -36,6 +36,7 @@ import {
   ArrowLeft,
   Pause,
   Play,
+  Copy,
 } from 'lucide-react';
 import Modal from '../components/common/Modal';
 import EmptyState from '../components/common/EmptyState';
@@ -348,6 +349,7 @@ export default function JobsPage() {
   const [previewMode, setPreviewMode] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [togglingStatusId, setTogglingStatusId] = useState(null);
+  const [copiedJobCode, setCopiedJobCode] = useState('');
   const [editingJob, setEditingJob] = useState(EMPTY_JOB);
   const [customNoticePeriod, setCustomNoticePeriod] = useState('');
   const [deptMenuOpen, setDeptMenuOpen] = useState(false);
@@ -1204,6 +1206,29 @@ export default function JobsPage() {
                       >
                         {isArchived ? 'Archived' : isPaused ? 'Paused' : 'Active'}
                       </span>
+                      {job.jobCode && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard?.writeText(job.jobCode);
+                            setCopiedJobCode(job.jobCode);
+                            setTimeout(() => setCopiedJobCode(''), 1500);
+                          }}
+                          className="text-[10px] font-bold font-mono-code px-2 py-0.5 rounded-full border inline-flex items-center gap-1 cursor-pointer"
+                          style={{
+                            borderColor: 'var(--lwd-border)',
+                            color: copiedJobCode === job.jobCode ? 'var(--lwd-success)' : 'var(--lwd-text-secondary)',
+                          }}
+                          title="Copy unique Job ID"
+                        >
+                          {copiedJobCode === job.jobCode ? (
+                            <Check className="w-2.5 h-2.5" />
+                          ) : (
+                            <Copy className="w-2.5 h-2.5" />
+                          )}
+                          <span>{job.jobCode}</span>
+                        </button>
+                      )}
                       {job.industry && (
                         <span
                           className="text-[10px] font-semibold px-2 py-0.5 rounded-full border"
@@ -1384,9 +1409,9 @@ export default function JobsPage() {
         }}
         title={
           previewMode
-            ? 'Candidate Job Preview'
+            ? `Candidate Job Preview${editingJob.jobCode ? ` • ${editingJob.jobCode}` : ''}`
             : editingJob.id
-              ? 'Edit Job Posting'
+              ? `Edit Job Posting${editingJob.jobCode ? ` • ${editingJob.jobCode}` : ''}`
               : 'Publish New Job Posting'
         }
         maxWidth="max-w-3xl"
