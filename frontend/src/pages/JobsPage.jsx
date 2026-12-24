@@ -34,6 +34,8 @@ import {
   Layers,
   Calendar,
   ArrowLeft,
+  Pause,
+  Play,
 } from 'lucide-react';
 import Modal from '../components/common/Modal';
 import EmptyState from '../components/common/EmptyState';
@@ -345,6 +347,7 @@ export default function JobsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [previewMode, setPreviewMode] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [togglingStatusId, setTogglingStatusId] = useState(null);
   const [editingJob, setEditingJob] = useState(EMPTY_JOB);
   const [customNoticePeriod, setCustomNoticePeriod] = useState('');
   const [deptMenuOpen, setDeptMenuOpen] = useState(false);
@@ -361,7 +364,9 @@ export default function JobsPage() {
   const [deptWarning, setDeptWarning] = useState('');
   const [contactNameWarning, setContactNameWarning] = useState({ first: '', last: '' });
   const [formError, setFormError] = useState('');
+  const [fieldError, setFieldError] = useState({ field: '', message: '' });
   const [titleWarning, setTitleWarning] = useState('');
+  const formRef = useRef(null);
   const deptDropdownRef = useRef(null);
   const langDropdownRef = useRef(null);
   const locationBoxRef = useRef(null);
@@ -387,8 +392,61 @@ export default function JobsPage() {
 
   const filtered = jobs.filter((j) => (statusFilter === 'All' ? true : j.status === statusFilter));
 
+  const clearFieldError = (field) => {
+    setFieldError((prev) => (!prev.field || (field && prev.field !== field) ? prev : { field: '', message: '' }));
+  };
+
+  const failField = (field, message) => {
+    setFormError('');
+    setFieldError({ field, message });
+    if (previewMode) setPreviewMode(false);
+    setTimeout(() => {
+      const container = formRef.current?.querySelector(`[data-error-field="${field}"]`);
+      if (!container) return;
+      container.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const selectors = [
+        '[data-error-focus]',
+        'input:not([disabled])',
+        'textarea:not([disabled])',
+        'select:not([disabled])',
+        '[tabindex="0"]',
+        'button:not([disabled])',
+      ];
+      for (const selector of selectors) {
+        const focusEl = container.querySelector(selector);
+        if (focusEl && typeof focusEl.focus === 'function') {
+          focusEl.focus({ preventScroll: true });
+          break;
+        }
+      }
+    }, 40);
+  };
+
+  const renderFieldError = (field) =>
+    fieldError.field === field && fieldError.message ? (
+      <p
+        role="alert"
+        className="text-[11px] font-semibold mt-1"
+        style={{ color: 'var(--lwd-danger)' }}
+      >
+        {fieldError.message}
+      </p>
+    ) : null;
+
+  const handleTogglePause = async (job) => {
+    if (!permissions.manageJobs || togglingStatusId) return;
+    const nextStatus = job.status === 'Paused' ? 'Active' : 'Paused';
+    setTogglingStatusId(job.id);
+    try {
+      await saveJob({ id: job.id, status: nextStatus });
+    } finally {
+      setTogglingStatusId(null);
+    }
+  };
+
   const openCreate = () => {
     setFormError('');
+    setFieldError({ field: '', message: '' });
     setTitleWarning('');
     setDeptWarning('');
     setContactNameWarning({ first: '', last: '' });
@@ -421,6 +479,7 @@ export default function JobsPage() {
 
   const openEdit = (job) => {
     setFormError('');
+    setFieldError({ field: '', message: '' });
     setTitleWarning('');
     setDeptWarning('');
     setContactNameWarning({ first: '', last: '' });
@@ -478,7 +537,7 @@ export default function JobsPage() {
       },
       perks: Array.isArray(job.perks) ? job.perks : [],
       screeningQuestions: Array.isArray(job.screeningQuestions) ? job.screeningQuestions : [],
-      status: job.status === 'Archived' ? 'Archived' : 'Active',
+      status: ['Active', 'Paused', 'Archived'].includes(job.status) ? job.status : 'Active',
       candidateRequirement: {
         ...DEFAULT_CANDIDATE_REQUIREMENT,
         ...existingReq,
@@ -589,9 +648,10 @@ export default function JobsPage() {
   const addScreeningQuestion = (rawQ) => {
     const q = String(rawQ || '').trim();
     if (q.length < 5) {
-      setFormError('Screening question must be at least 5 characters.');
+      failField('screeningQuestions', 'Screening question must be at least 5 characters.');
       return;
     }
+    clearFieldError('screeningQuestions');
     setEditingJob((prev) => {
       const list = Array.isArray(prev.screeningQuestions) ? prev.screeningQuestions : [];
       if (list.length >= 5) return prev;
@@ -632,6 +692,7 @@ export default function JobsPage() {
       .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
     setCompanyNameWarning('');
     setContactNameWarning({ first: '', last: '' });
+    clearFieldError();
     setEditingJob((prev) => ({
       ...prev,
       aboutCompany: {
@@ -656,6 +717,10 @@ export default function JobsPage() {
   };
 
   const updateCandidateReq = (patch) => {
+    if ('experienceType' in patch) clearFieldError('experienceType');
+    if ('minExperience' in patch || 'maxExperience' in patch) clearFieldError('experienceRange');
+    if ('minMonthlySalary' in patch || 'maxMonthlySalary' in patch) clearFieldError('monthlySalary');
+    if ('offerBonus' in patch) clearFieldError('offerBonus');
     setEditingJob((prev) => ({
       ...prev,
       candidateRequirement: {
@@ -696,6 +761,7 @@ export default function JobsPage() {
       .trim()
       .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
     if (!formatted) return;
+    clearFieldError('department');
     setEditingJob((prev) => ({ ...prev, department: formatted }));
     setDeptMenuOpen(false);
     setDeptSearch('');
@@ -705,6 +771,7 @@ export default function JobsPage() {
   const handleSave = async (e) => {
     e.preventDefault();
     setFormError('');
+    setFieldError({ field: '', message: '' });
 
     const title = String(editingJob.title || '').trim();
     const department = String(editingJob.department || '').trim();
@@ -739,43 +806,43 @@ export default function JobsPage() {
     }
 
     if (title.length < 2) {
-      setFormError('Job title must be at least 2 characters.');
+      failField('title', 'Job title must be at least 2 characters.');
       return;
     }
     if (/\d/.test(title)) {
-      setFormError('Job title cannot contain numbers.');
+      failField('title', 'Job title cannot contain numbers.');
       return;
     }
     if (!/^[A-Z]/.test(title)) {
-      setFormError('Job title must start with a capital letter.');
+      failField('title', 'Job title must start with a capital letter.');
       return;
     }
     if (!/^[A-Z][A-Za-z &/|]*$/.test(title)) {
-      setFormError('Job title only allows letters, spaces, & and / (or |); other special characters are not allowed.');
+      failField('title', 'Job title only allows letters, spaces, & and / (or |); other special characters are not allowed.');
       return;
     }
     if (department.length < 2) {
-      setFormError('Department must be at least 2 characters.');
+      failField('department', 'Department must be at least 2 characters.');
       return;
     }
     if (/\d/.test(department)) {
-      setFormError('Department cannot contain numbers.');
+      failField('department', 'Department cannot contain numbers.');
       return;
     }
     if (!/^[A-Z]/.test(department)) {
-      setFormError('Department must start with a capital letter.');
+      failField('department', 'Department must start with a capital letter.');
       return;
     }
     if (uniqueLocations.length === 0 || uniqueLocations.some((loc) => loc.length < 2)) {
-      setFormError('Please enter one or more valid locations separated by commas (at least 2 characters each).');
+      failField('location', 'Please enter one or more valid locations separated by commas (at least 2 characters each).');
       return;
     }
     if (!editingJob.workMode) {
-      setFormError('Please select a Work Mode.');
+      failField('workMode', 'Please select a Work Mode.');
       return;
     }
     if (!editingJob.employmentType) {
-      setFormError('Please select an Employment Type.');
+      failField('employmentType', 'Please select an Employment Type.');
       return;
     }
     const isNoticeOthers = editingJob.noticePeriod === 'Others';
@@ -783,7 +850,8 @@ export default function JobsPage() {
       ? customNoticePeriod.trim()
       : String(editingJob.noticePeriod || '').trim();
     if (noticePeriod.length < 2) {
-      setFormError(
+      failField(
+        'noticePeriod',
         isNoticeOthers
           ? 'Please enter a custom notice period (at least 2 characters).'
           : 'Please select a valid notice period.'
@@ -791,44 +859,44 @@ export default function JobsPage() {
       return;
     }
     if (!/^[A-Z]/.test(noticePeriod)) {
-      setFormError('Notice period must start with a capital letter.');
+      failField('noticePeriod', 'Notice period must start with a capital letter.');
       return;
     }
     if (!editingJob.negotiation) {
-      setFormError('Please select a Notice Negotiation option.');
+      failField('negotiation', 'Please select a Notice Negotiation option.');
       return;
     }
     if (!editingJob.gender) {
-      setFormError('Please select a Gender preference.');
+      failField('gender', 'Please select a Gender preference.');
       return;
     }
     if (!Number.isInteger(openingsNum) || openingsNum < 1 || openingsNum > 999) {
-      setFormError('No. of Openings must be a whole number between 1 and 999.');
+      failField('openingsCount', 'No. of Openings must be a whole number between 1 and 999.');
       return;
     }
     if (parsedSkills.length === 0) {
-      setFormError('Please specify at least one required skill.');
+      failField('skills', 'Please specify at least one required skill.');
       return;
     }
     if (parsedSkills.some((sk) => !/^[A-Z][A-Za-z ]*$/.test(sk))) {
-      setFormError('Required skills must start with a capital letter and cannot contain numbers or special characters.');
+      failField('skills', 'Required skills must start with a capital letter and cannot contain numbers or special characters.');
       return;
     }
 
     const expType = String(req.experienceType || '').trim();
     if (!expType) {
-      setFormError('Please select Total Experience of Candidate.');
+      failField('experienceType', 'Please select Total Experience of Candidate.');
       return;
     }
     const minExpLabel = expType === 'Any' ? 'Fresher' : String(req.minExperience || '').trim();
     const maxExpLabel = String(req.maxExperience || '').trim();
     if (expType === 'Experienced Only' && (!minExpLabel || !maxExpLabel)) {
-      setFormError('Please select both Minimum and Maximum Experience for Experienced Only roles.');
+      failField('experienceRange', 'Please select both Minimum and Maximum Experience for Experienced Only roles.');
       return;
     }
     if (expType !== 'Fresher Only' && minExpLabel && maxExpLabel) {
       if (parseExperienceYears(minExpLabel) > parseExperienceYears(maxExpLabel)) {
-        setFormError('Minimum Experience cannot exceed Maximum Experience.');
+        failField('experienceRange', 'Minimum Experience cannot exceed Maximum Experience.');
         return;
       }
     }
@@ -836,36 +904,36 @@ export default function JobsPage() {
     const minSalStr = String(req.minMonthlySalary || '').trim();
     const maxSalStr = String(req.maxMonthlySalary || '').trim();
     if (!minSalStr || !maxSalStr) {
-      setFormError('Please enter both Minimum and Maximum Monthly in-hand salary.');
+      failField('monthlySalary', 'Please enter both Minimum and Maximum Monthly in-hand salary.');
       return;
     }
     const minSalNum = Number(minSalStr);
     const maxSalNum = Number(maxSalStr);
     if (!Number.isFinite(minSalNum) || minSalNum <= 0 || !Number.isFinite(maxSalNum) || maxSalNum <= 0) {
-      setFormError('Monthly in-hand salary must be valid positive numbers.');
+      failField('monthlySalary', 'Monthly in-hand salary must be valid positive numbers.');
       return;
     }
     if (minSalNum > maxSalNum) {
-      setFormError('Minimum Monthly salary cannot exceed Maximum Monthly salary.');
+      failField('monthlySalary', 'Minimum Monthly salary cannot exceed Maximum Monthly salary.');
       return;
     }
     if (!req.offerBonus) {
-      setFormError('Please select Yes or No for whether you offer a bonus in addition to monthly salary.');
+      failField('offerBonus', 'Please select Yes or No for whether you offer a bonus in addition to monthly salary.');
       return;
     }
 
     if (description.length < 20) {
-      setFormError('Job description must be at least 20 characters so candidates understand the role.');
+      failField('description', 'Job description must be at least 20 characters so candidates understand the role.');
       return;
     }
     if (!/^[A-Z]/.test(description)) {
-      setFormError('Job description must start with a capital letter.');
+      failField('description', 'Job description must start with a capital letter.');
       return;
     }
 
     const specializationVal = String(editingJob.education?.specialization || '').trim();
     if (/\d/.test(specializationVal)) {
-      setFormError('Specialization cannot contain numbers.');
+      failField('specialization', 'Specialization cannot contain numbers.');
       return;
     }
 
@@ -890,37 +958,37 @@ export default function JobsPage() {
       .trim()
       .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
     if (companyNameVal && !/^[A-Z]/.test(companyNameVal)) {
-      setFormError('Company Name must start with a capital letter.');
+      failField('companyName', 'Company Name must start with a capital letter.');
       return;
     }
     const jobAddressVal = String(editingJob.aboutCompany?.jobAddress || '')
       .trim()
       .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
     if (jobAddressVal && !/^[A-Z]/.test(jobAddressVal)) {
-      setFormError('Job Address must start with a capital letter.');
+      failField('jobAddress', 'Job Address must start with a capital letter.');
       return;
     }
     const contactFirst = String(editingJob.aboutCompany?.contactFirstName || '').trim();
     const contactLast = String(editingJob.aboutCompany?.contactLastName || '').trim();
     if (contactFirst && !/^[A-Z][A-Za-z ]*$/.test(contactFirst)) {
-      setFormError('Contact Person First Name must start with a capital letter and contain only letters.');
+      failField('contactName', 'Contact Person First Name must start with a capital letter and contain only letters.');
       return;
     }
     if (contactLast && !/^[A-Z][A-Za-z ]*$/.test(contactLast)) {
-      setFormError('Contact Person Last Name must start with a capital letter and contain only letters.');
+      failField('contactName', 'Contact Person Last Name must start with a capital letter and contain only letters.');
       return;
     }
     const phoneVal = String(editingJob.aboutCompany?.phoneNumber || '').trim();
     if (phoneVal) {
       const digits = phoneVal.replace(/\D/g, '');
       if (digits.length !== 10) {
-        setFormError('Contact Phone Number must be exactly 10 digits.');
+        failField('phoneNumber', 'Contact Phone Number must be exactly 10 digits.');
         return;
       }
     }
     const emailVal = String(editingJob.aboutCompany?.emailId || '').trim();
     if (emailVal && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
-      setFormError('Please enter a valid Contact Email Id.');
+      failField('emailId', 'Please enter a valid Contact Email Id.');
       return;
     }
 
@@ -930,7 +998,9 @@ export default function JobsPage() {
     const cleanedMustHave = (Array.isArray(editingJob.mustHaveSkills) ? editingJob.mustHaveSkills : []).filter(
       (s) => skillLowerSet.has(s.toLowerCase())
     );
-    const safeStatus = editingJob.status === 'Archived' ? 'Archived' : 'Active';
+    const safeStatus = ['Active', 'Paused', 'Archived'].includes(editingJob.status)
+      ? editingJob.status
+      : 'Active';
 
     setIsSaving(true);
     try {
@@ -986,8 +1056,30 @@ export default function JobsPage() {
       if (res?.ok) {
         setModalOpen(false);
         setPreviewMode(false);
+        setFieldError({ field: '', message: '' });
       } else if (res?.message) {
-        setFormError(res.message);
+        const msg = String(res.message);
+        const lower = msg.toLowerCase();
+        if (lower.includes('title')) failField('title', msg);
+        else if (lower.includes('department')) failField('department', msg);
+        else if (lower.includes('location')) failField('location', msg);
+        else if (lower.includes('work mode') || lower.includes('workmode')) failField('workMode', msg);
+        else if (lower.includes('employment')) failField('employmentType', msg);
+        else if (lower.includes('notice')) failField('noticePeriod', msg);
+        else if (lower.includes('negotiation')) failField('negotiation', msg);
+        else if (lower.includes('gender')) failField('gender', msg);
+        else if (lower.includes('opening')) failField('openingsCount', msg);
+        else if (lower.includes('skill')) failField('skills', msg);
+        else if (lower.includes('experience')) failField('experienceRange', msg);
+        else if (lower.includes('salary')) failField('monthlySalary', msg);
+        else if (lower.includes('bonus')) failField('offerBonus', msg);
+        else if (lower.includes('description')) failField('description', msg);
+        else if (lower.includes('specialization')) failField('specialization', msg);
+        else if (lower.includes('company name')) failField('companyName', msg);
+        else if (lower.includes('address')) failField('jobAddress', msg);
+        else if (lower.includes('phone')) failField('phoneNumber', msg);
+        else if (lower.includes('email')) failField('emailId', msg);
+        else setFormError(msg);
       }
     } finally {
       setIsSaving(false);
@@ -1044,7 +1136,7 @@ export default function JobsPage() {
 
       {/* Status Filter Pills */}
       <div className="flex flex-wrap items-center gap-2">
-        {['All', 'Active', 'Archived'].map((st) => {
+        {['All', 'Active', 'Paused', 'Archived'].map((st) => {
           const active = statusFilter === st;
           return (
             <motion.button
@@ -1088,6 +1180,7 @@ export default function JobsPage() {
               (Array.isArray(job.mustHaveSkills) ? job.mustHaveSkills : []).map((s) => s.toLowerCase())
             );
             const isArchived = job.status === 'Archived';
+            const isPaused = job.status === 'Paused';
             return (
             <div key={job.id} className="lwd-card lwd-card-hover p-5 flex flex-col justify-between gap-4">
               <div>
@@ -1097,11 +1190,19 @@ export default function JobsPage() {
                       <span
                         className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"
                         style={{
-                          backgroundColor: isArchived ? 'var(--lwd-surface-muted)' : 'var(--lwd-success-soft)',
-                          color: isArchived ? 'var(--lwd-text-muted)' : 'var(--lwd-success)',
+                          backgroundColor: isArchived
+                            ? 'var(--lwd-surface-muted)'
+                            : isPaused
+                              ? 'var(--lwd-warning-soft)'
+                              : 'var(--lwd-success-soft)',
+                          color: isArchived
+                            ? 'var(--lwd-text-muted)'
+                            : isPaused
+                              ? 'var(--lwd-warning)'
+                              : 'var(--lwd-success)',
                         }}
                       >
-                        {isArchived ? 'Archived' : 'Active'}
+                        {isArchived ? 'Archived' : isPaused ? 'Paused' : 'Active'}
                       </span>
                       {job.industry && (
                         <span
@@ -1217,6 +1318,29 @@ export default function JobsPage() {
                   >
                     Applicants
                   </button>
+                  {permissions.manageJobs && !isArchived && (
+                    <button
+                      type="button"
+                      disabled={togglingStatusId === job.id}
+                      onClick={() => handleTogglePause(job)}
+                      className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border cursor-pointer inline-flex items-center gap-1 disabled:opacity-60"
+                      style={{
+                        borderColor: isPaused ? 'var(--lwd-success)' : 'var(--lwd-warning)',
+                        color: isPaused ? 'var(--lwd-success)' : 'var(--lwd-warning)',
+                        backgroundColor: isPaused ? 'var(--lwd-success-soft)' : 'var(--lwd-warning-soft)',
+                      }}
+                      title={isPaused ? 'Resume Job' : 'Pause Job'}
+                    >
+                      {togglingStatusId === job.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : isPaused ? (
+                        <Play className="w-3.5 h-3.5" />
+                      ) : (
+                        <Pause className="w-3.5 h-3.5" />
+                      )}
+                      <span>{isPaused ? 'Resume' : 'Pause'}</span>
+                    </button>
+                  )}
                   {permissions.manageJobs && (
                     <>
                       <button
@@ -1256,6 +1380,7 @@ export default function JobsPage() {
         onClose={() => {
           setModalOpen(false);
           setPreviewMode(false);
+          setFieldError({ field: '', message: '' });
         }}
         title={
           previewMode
@@ -1266,7 +1391,13 @@ export default function JobsPage() {
         }
         maxWidth="max-w-3xl"
       >
-        <form onSubmit={handleSave} className="space-y-3 text-xs">
+        <form
+          ref={formRef}
+          noValidate
+          onSubmit={handleSave}
+          onChangeCapture={() => clearFieldError()}
+          className="space-y-3 text-xs"
+        >
           {formError && (
             <div
               className="p-2.5 rounded-lg font-semibold"
@@ -1457,7 +1588,7 @@ export default function JobsPage() {
             </div>
           ) : (
             <>
-          <div>
+          <div data-error-field="title">
             <label className="block font-bold mb-1">
               Job Title <span style={{ color: 'var(--lwd-danger)' }}>*</span>
             </label>
@@ -1473,9 +1604,10 @@ export default function JobsPage() {
                 {titleWarning}
               </p>
             )}
+            {(!titleWarning || fieldError.message !== titleWarning) && renderFieldError('title')}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="relative" ref={deptDropdownRef}>
+            <div className="relative" ref={deptDropdownRef} data-error-field="department">
               <label className="block font-bold mb-1">
                 Department <span style={{ color: 'var(--lwd-danger)' }}>*</span>
               </label>
@@ -1625,8 +1757,9 @@ export default function JobsPage() {
                   </>
                 );
               })()}
+              {renderFieldError('department')}
             </div>
-            <div className="relative" ref={locationBoxRef}>
+            <div className="relative" ref={locationBoxRef} data-error-field="location">
               <label className="block font-bold mb-1">
                 Location <span style={{ color: 'var(--lwd-danger)' }}>*</span>
               </label>
@@ -1710,6 +1843,7 @@ export default function JobsPage() {
                         type="button"
                         onMouseDown={(e) => {
                           e.preventDefault();
+                          clearFieldError('location');
                           const nextVal = [...committed, item.value].join(', ') + ', ';
                           setEditingJob((prev) => ({ ...prev, location: nextVal }));
                           locationInputRef.current?.focus();
@@ -1731,6 +1865,7 @@ export default function JobsPage() {
                   </div>
                 );
               })()}
+              {renderFieldError('location')}
             </div>
           </div>
 
@@ -1788,7 +1923,7 @@ export default function JobsPage() {
           </div>
 
           <div className="grid grid-cols-3 gap-3 items-start">
-            <div>
+            <div data-error-field="workMode">
               <label className="block font-bold mb-1">
                 Work Mode <span style={{ color: 'var(--lwd-danger)' }}>*</span>
               </label>
@@ -1804,8 +1939,9 @@ export default function JobsPage() {
                 <option value="Remote">Remote</option>
                 <option value="Onsite">Onsite</option>
               </select>
+              {renderFieldError('workMode')}
             </div>
-            <div>
+            <div data-error-field="employmentType">
               <label className="block font-bold mb-1">
                 Employment Type <span style={{ color: 'var(--lwd-danger)' }}>*</span>
               </label>
@@ -1822,6 +1958,7 @@ export default function JobsPage() {
                 <option value="Contract">Contract</option>
                 <option value="Internship">Internship</option>
               </select>
+              {renderFieldError('employmentType')}
             </div>
             <div>
               <label className="block font-bold mb-1">Annual Salary (CTC)</label>
@@ -1843,7 +1980,7 @@ export default function JobsPage() {
             </div>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
-            <div>
+            <div data-error-field="noticePeriod">
               <label className="block font-bold mb-1">
                 Notice Period <span style={{ color: 'var(--lwd-danger)' }}>*</span>
               </label>
@@ -1865,6 +2002,7 @@ export default function JobsPage() {
               </select>
               {editingJob.noticePeriod === 'Others' && (
                 <textarea
+                  data-error-focus="true"
                   required
                   rows={3}
                   value={customNoticePeriod}
@@ -1877,8 +2015,9 @@ export default function JobsPage() {
                   placeholder="Enter custom notice period..."
                 />
               )}
+              {renderFieldError('noticePeriod')}
             </div>
-            <div>
+            <div data-error-field="negotiation">
               <label className="block font-bold mb-1">
                 Notice Negotiation <span style={{ color: 'var(--lwd-danger)' }}>*</span>
               </label>
@@ -1894,11 +2033,12 @@ export default function JobsPage() {
                 <option value="Notice Buyout Available">Notice Buyout Available</option>
                 <option value="Fixed / Non-Negotiable">Fixed / Non-Negotiable</option>
               </select>
+              {renderFieldError('negotiation')}
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
+            <div data-error-field="gender">
               <label className="block font-bold mb-1">
                 Gender <span style={{ color: 'var(--lwd-danger)' }}>*</span>
               </label>
@@ -1915,8 +2055,9 @@ export default function JobsPage() {
                 <option value="Female">Female</option>
                 <option value="Other">Other</option>
               </select>
+              {renderFieldError('gender')}
             </div>
-            <div>
+            <div data-error-field="openingsCount">
               <label className="block font-bold mb-1">
                 No. of Openings <span style={{ color: 'var(--lwd-danger)' }}>*</span>
               </label>
@@ -1930,10 +2071,11 @@ export default function JobsPage() {
                 placeholder="e.g. 2"
                 className="w-full px-3 py-2 lwd-input"
               />
+              {renderFieldError('openingsCount')}
             </div>
           </div>
 
-          <div>
+          <div data-error-field="skills">
             <div className="flex items-center justify-between gap-2 mb-1">
               <label className="block font-bold">
                 Required Skills <span style={{ color: 'var(--lwd-danger)' }}>*</span>
@@ -2033,6 +2175,7 @@ export default function JobsPage() {
                 {skillWarning}
               </p>
             )}
+            {(!skillWarning || fieldError.message !== skillWarning) && renderFieldError('skills')}
           </div>
 
           {/* Preferred Languages */}
@@ -2226,7 +2369,7 @@ export default function JobsPage() {
                   style={{ backgroundColor: 'var(--lwd-surface)', borderColor: 'var(--lwd-border)' }}
                 >
                   {/* Total Experience of Candidate */}
-                  <div className="space-y-2">
+                  <div className="space-y-2" data-error-field="experienceType">
                     <label className="block font-bold" style={{ color: 'var(--lwd-text)' }}>
                       Total Experience of Candidate <span style={{ color: 'var(--lwd-danger)' }}>*</span>
                     </label>
@@ -2263,6 +2406,7 @@ export default function JobsPage() {
                         );
                       })}
                     </div>
+                    {renderFieldError('experienceType')}
 
                     {expType && expType !== 'Experienced Only' && (
                       <div
@@ -2281,6 +2425,7 @@ export default function JobsPage() {
 
                   {/* Minimum & Maximum Experience Dropdowns */}
                   {expType !== 'Fresher Only' && (
+                    <div data-error-field="experienceRange">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block font-bold mb-1" style={{ color: 'var(--lwd-text)' }}>
@@ -2330,10 +2475,12 @@ export default function JobsPage() {
                         </select>
                       </div>
                     </div>
+                    {renderFieldError('experienceRange')}
+                    </div>
                   )}
 
                   {/* Monthly In-Hand Salary */}
-                  <div>
+                  <div data-error-field="monthlySalary">
                     <label className="block font-bold mb-1" style={{ color: 'var(--lwd-text)' }}>
                       Monthly in-hand salary <span style={{ color: 'var(--lwd-danger)' }}>*</span>
                     </label>
@@ -2360,10 +2507,11 @@ export default function JobsPage() {
                         className="flex-1 px-3 py-2 lwd-input"
                       />
                     </div>
+                    {renderFieldError('monthlySalary')}
                   </div>
 
                   {/* Bonus Toggle */}
-                  <div>
+                  <div data-error-field="offerBonus">
                     <label className="block font-bold mb-1.5" style={{ color: 'var(--lwd-text)' }}>
                       Do you offer bonus in addition to monthly salary? <span style={{ color: 'var(--lwd-danger)' }}>*</span>
                     </label>
@@ -2387,6 +2535,7 @@ export default function JobsPage() {
                         );
                       })}
                     </div>
+                    {renderFieldError('offerBonus')}
                   </div>
                 </div>
               </div>
@@ -2442,7 +2591,7 @@ export default function JobsPage() {
                   ))}
                 </select>
               </div>
-              <div>
+              <div data-error-field="specialization">
                 <label className="block font-bold mb-1">Specialization</label>
                 <input
                   type="text"
@@ -2469,11 +2618,12 @@ export default function JobsPage() {
                     {specializationWarning}
                   </p>
                 )}
+                {(!specializationWarning || fieldError.message !== specializationWarning) && renderFieldError('specialization')}
               </div>
             </div>
           </div>
 
-          <div>
+          <div data-error-field="description">
             <div className="flex items-center justify-between mb-1">
               <label className="block font-bold">
                 Job Description <span style={{ color: 'var(--lwd-danger)' }}>*</span>
@@ -2496,6 +2646,7 @@ export default function JobsPage() {
               placeholder="e.g. Describe key responsibilities, required technical expertise, and day-to-day expectations..."
               className="w-full px-3 py-2 lwd-input"
             />
+            {renderFieldError('description')}
           </div>
 
           {/* Perks & Benefits */}
@@ -2527,7 +2678,7 @@ export default function JobsPage() {
           </div>
 
           {/* Screening Questions (Naukri Questionnaire) */}
-          <div className="pt-3.5 border-t space-y-2.5" style={{ borderColor: 'var(--lwd-border)' }}>
+          <div className="pt-3.5 border-t space-y-2.5" style={{ borderColor: 'var(--lwd-border)' }} data-error-field="screeningQuestions">
             <div className="flex items-center justify-between gap-2">
               <h4 className="text-xs font-extrabold font-display flex items-center gap-1.5" style={{ color: 'var(--lwd-text)' }}>
                 <HelpCircle className="w-3.5 h-3.5" style={{ color: 'var(--lwd-text-secondary)' }} />
@@ -2599,6 +2750,7 @@ export default function JobsPage() {
                     + Add
                   </button>
                 </div>
+                {renderFieldError('screeningQuestions')}
                 <div className="flex flex-wrap gap-1.5">
                   {SCREENING_SUGGESTIONS.filter(
                     (sug) =>
@@ -2703,7 +2855,7 @@ export default function JobsPage() {
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
+              <div data-error-field="companyName">
                 <label className="block font-bold mb-1">Company Name</label>
                 <input
                   type="text"
@@ -2733,8 +2885,9 @@ export default function JobsPage() {
                     {companyNameWarning}
                   </p>
                 )}
+                {(!companyNameWarning || fieldError.message !== companyNameWarning) && renderFieldError('companyName')}
               </div>
-              <div>
+              <div data-error-field="contactName">
                 <label className="block font-bold mb-1">Contact Person (First & Last Name)</label>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -2805,8 +2958,9 @@ export default function JobsPage() {
                     {contactNameWarning.first || contactNameWarning.last}
                   </p>
                 )}
+                {renderFieldError('contactName')}
               </div>
-              <div>
+              <div data-error-field="phoneNumber">
                 <label className="block font-bold mb-1">Phone Number</label>
                 <div className="flex items-center lwd-input overflow-hidden">
                   <span
@@ -2861,8 +3015,9 @@ export default function JobsPage() {
                     {phoneWarning}
                   </p>
                 )}
+                {(!phoneWarning || fieldError.message !== phoneWarning) && renderFieldError('phoneNumber')}
               </div>
-              <div>
+              <div data-error-field="emailId">
                 <label className="block font-bold mb-1">Email Id</label>
                 <input
                   type="email"
@@ -2876,6 +3031,7 @@ export default function JobsPage() {
                   placeholder="hr@company.com"
                   className="w-full px-3 py-2 lwd-input"
                 />
+                {renderFieldError('emailId')}
               </div>
               <div>
                 <label className="block font-bold mb-1">Contact Person Profile</label>
@@ -2992,7 +3148,7 @@ export default function JobsPage() {
               </div>
             </div>
 
-            <div>
+            <div data-error-field="jobAddress">
               <label className="block font-bold mb-1">
                 Job Address{' '}
                 <span className="font-normal text-[10px]" style={{ color: 'var(--lwd-text-muted)' }}>
@@ -3014,14 +3170,18 @@ export default function JobsPage() {
                 placeholder="e.g. Madhapur, Hyderabad"
                 className="w-full px-3 py-2 lwd-input"
               />
+              {renderFieldError('jobAddress')}
             </div>
 
             {editingJob.id && (
               <div>
                 <label className="block font-bold mb-1">Job Status</label>
                 <div className="flex items-center gap-2">
-                  {['Active', 'Archived'].map((statusOpt) => {
-                    const selected = (editingJob.status === 'Archived' ? 'Archived' : 'Active') === statusOpt;
+                  {['Active', 'Paused', 'Archived'].map((statusOpt) => {
+                    const currentStatus = ['Active', 'Paused', 'Archived'].includes(editingJob.status)
+                      ? editingJob.status
+                      : 'Active';
+                    const selected = currentStatus === statusOpt;
                     return (
                       <button
                         key={statusOpt}
@@ -3068,6 +3228,7 @@ export default function JobsPage() {
                 onClick={() => {
                   setModalOpen(false);
                   setPreviewMode(false);
+                  setFieldError({ field: '', message: '' });
                 }}
                 className="px-4 py-2 font-semibold rounded-lg border cursor-pointer disabled:opacity-60"
                 style={{ borderColor: 'var(--lwd-border)' }}
