@@ -62,16 +62,54 @@ export default function LoginPage() {
     }
   };
 
+  const [mousePos, setMousePos] = useState({ x: -999, y: -999 });
+
   return (
     <div
+      onMouseMove={(e) => {
+        const rect = e.currentTarget.getBoundingClientRect();
+        setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+      }}
       className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden"
       style={{
         background:
-          'radial-gradient(circle at 18% 20%, rgba(21,94,239,0.08), transparent 45%), radial-gradient(circle at 82% 80%, rgba(14,165,233,0.08), transparent 45%), var(--lwd-bg)',
+          'radial-gradient(circle at 15% 18%, rgba(79,70,229,0.13), transparent 42%), radial-gradient(circle at 85% 82%, rgba(6,182,212,0.12), transparent 42%), var(--lwd-bg)',
       }}
     >
+      {/* Floating Aurora Mesh Orbs */}
+      <div
+        className="absolute -top-32 -left-24 w-[420px] h-[420px] rounded-full blur-3xl opacity-55 pointer-events-none transition-transform duration-700 ease-out"
+        aria-hidden="true"
+        style={{
+          background: 'radial-gradient(circle, rgba(79,70,229,0.55) 0%, transparent 70%)',
+          transform: `translate(${(mousePos.x - 400) * 0.02}px, ${(mousePos.y - 300) * 0.02}px)`,
+        }}
+      />
+      <div
+        className="absolute -bottom-32 -right-24 w-[460px] h-[460px] rounded-full blur-3xl opacity-55 pointer-events-none transition-transform duration-700 ease-out"
+        aria-hidden="true"
+        style={{
+          background: 'radial-gradient(circle, rgba(6,182,212,0.5) 0%, transparent 70%)',
+          transform: `translate(${(mousePos.x - 400) * -0.02}px, ${(mousePos.y - 300) * -0.02}px)`,
+        }}
+      />
+      <div
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] rounded-full blur-3xl opacity-20 pointer-events-none"
+        aria-hidden="true"
+        style={{
+          background: 'radial-gradient(circle, rgba(124,92,245,0.45) 0%, transparent 70%)',
+        }}
+      />
+      {/* Cursor-Following Spotlight */}
+      <div
+        className="absolute inset-0 pointer-events-none transition-opacity duration-300"
+        aria-hidden="true"
+        style={{
+          background: `radial-gradient(420px circle at ${mousePos.x}px ${mousePos.y}px, rgba(79, 70, 229, 0.18), transparent 70%)`,
+        }}
+      />
       {/* Top Bar */}
-      <div className="w-full max-w-[920px] flex items-center justify-end gap-3 mb-4 px-1">
+      <div className="relative z-10 w-full max-w-[920px] flex items-center justify-end gap-3 mb-4 px-1">
         <ThemeSwitcher />
       </div>
 
