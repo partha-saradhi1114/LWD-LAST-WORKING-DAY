@@ -44,6 +44,10 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
     } = req.query;
 
     const filter = { 'consent.discoverableInLwd': true };
+    if (process.env.JOB360_MODE === 'live') {
+      filter.isPreviewData = { $ne: true };
+      filter.job360CandidateId = { $not: /^J360-IND-/ };
+    }
 
     if (q) {
       const regex = new RegExp(escapeRegex(String(q).trim()), 'i');

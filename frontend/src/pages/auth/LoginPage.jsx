@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Lock, Mail, Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -63,13 +63,73 @@ export default function LoginPage() {
   };
 
   const [mousePos, setMousePos] = useState({ x: -999, y: -999 });
+  const [cardTilt, setCardTilt] = useState({ rx: 0, ry: 0 });
+  const canvasRef = useRef(null);
+  const particlesRef = useRef([]);
+
+  useEffect(() => {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (prefersReduced || !isFinePointer) return;
+
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    let rafId;
+
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    const render = () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particlesRef.current = particlesRef.current.filter((p) => p.alpha > 0.02);
+      for (const p of particlesRef.current) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.alpha *= 0.92;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(56, 189, 248, ${p.alpha})`;
+        ctx.fill();
+      }
+      rafId = requestAnimationFrame(render);
+    };
+    rafId = requestAnimationFrame(render);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('resize', resize);
+    };
+  }, []);
 
   return (
     <div
       onMouseMove={(e) => {
         const rect = e.currentTarget.getBoundingClientRect();
-        setMousePos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+        setMousePos({ x, y });
+        if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+          const rx = ((y - rect.height / 2) / (rect.height / 2)) * -2.2;
+          const ry = ((x - rect.width / 2) / (rect.width / 2)) * 2.2;
+          setCardTilt({ rx, ry });
+          if (particlesRef.current.length < 18) {
+            particlesRef.current.push({
+              x: e.clientX,
+              y: e.clientY,
+              vx: (Math.random() - 0.5) * 0.8,
+              vy: (Math.random() - 0.5) * 0.8 - 0.3,
+              r: Math.random() * 2.2 + 1.2,
+              alpha: 0.65,
+            });
+          }
+        }
       }}
+      onMouseLeave={() => setCardTilt({ rx: 0, ry: 0 })}
       className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 relative overflow-hidden"
       style={{
         background:
@@ -107,6 +167,12 @@ export default function LoginPage() {
         style={{
           background: `radial-gradient(420px circle at ${mousePos.x}px ${mousePos.y}px, rgba(79, 70, 229, 0.18), transparent 70%)`,
         }}
+      />
+      {/* Lightweight 60 FPS Particle Trail Canvas */}
+      <canvas
+        ref={canvasRef}
+        className="fixed inset-0 pointer-events-none z-0"
+        aria-hidden="true"
       />
       {/* Top Bar */}
       <div className="relative z-10 w-full max-w-[920px] flex items-center justify-end gap-3 mb-4 px-1">
@@ -176,7 +242,7 @@ export default function LoginPage() {
 
           <div className="relative z-10 flex items-center gap-1.5 text-[11px] text-slate-300/75">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>JWT + OTP Authentication • Role-Based Access</span>
+            <span>Verified Notice-Ready Talent • Faster Enterprise Hiring</span>
           </div>
         </div>
 
