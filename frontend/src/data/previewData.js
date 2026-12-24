@@ -1,5 +1,6 @@
 // FICTIONAL DEVELOPMENT PREVIEW DATA ONLY
 // Clearly separated from production data. Used when Job360 / LWD backend APIs are in sandbox preview mode.
+import { buildAvatarDataUri, generatePreviewCandidates } from './previewCandidatesGenerator.js';
 
 export const PREVIEW_BANNER_NOTICE =
   'Development Preview Mode: Displaying fictional sample records synchronized from the Job360 Sandbox Adapter.';
@@ -126,7 +127,7 @@ export const PREVIEW_COMPANY = {
     'Acme Talent Labs builds high-reliability cloud infrastructure and AI developer tooling across Hyderabad, Bengaluru, and Pune. Partnered with Job360 for consented last-working-day talent discovery.',
 };
 
-export const PREVIEW_CANDIDATES = [
+export const CORE_PREVIEW_CANDIDATES = [
   {
     id: 'cand-001',
     job360CandidateId: 'J360-IND-88412',
@@ -134,6 +135,7 @@ export const PREVIEW_CANDIDATES = [
     name: 'Ananya Rao',
     initials: 'AR',
     avatarColor: '#7c3aed',
+    profileImage: buildAvatarDataUri(1, true),
     designation: 'Senior HR Executive & Talent Partner',
     experienceYears: 3.5,
     currentCompany: 'CloudBridge Systems',
@@ -204,6 +206,7 @@ export const PREVIEW_CANDIDATES = [
     name: 'Rahul Sharma',
     initials: 'RS',
     avatarColor: '#e11d8d',
+    profileImage: buildAvatarDataUri(2, false),
     designation: 'Senior React & Frontend Architect',
     experienceYears: 4.5,
     currentCompany: 'FinPulse Technologies',
@@ -273,6 +276,7 @@ export const PREVIEW_CANDIDATES = [
     name: 'Priya Menon',
     initials: 'PM',
     avatarColor: '#1f7a55',
+    profileImage: buildAvatarDataUri(3, true),
     designation: 'Lead Product Designer (UI/UX)',
     experienceYears: 6.0,
     currentCompany: 'ZestCommerce',
@@ -342,6 +346,7 @@ export const PREVIEW_CANDIDATES = [
     name: 'Arjun Verma',
     initials: 'AV',
     avatarColor: '#a67c52',
+    profileImage: buildAvatarDataUri(4, false),
     designation: 'Backend Node.js & Cloud Engineer',
     experienceYears: 5.2,
     currentCompany: 'ScaleGrid Logistics',
@@ -411,6 +416,7 @@ export const PREVIEW_CANDIDATES = [
     name: 'Sneha Kulkarni',
     initials: 'SK',
     avatarColor: '#8b5cf6',
+    profileImage: buildAvatarDataUri(5, true),
     designation: 'Data Analyst & BI Specialist',
     experienceYears: 2.5,
     currentCompany: 'RetailIQ Analytics',
@@ -474,6 +480,7 @@ export const PREVIEW_CANDIDATES = [
     name: 'Vikramaditya Joshi',
     initials: 'VJ',
     avatarColor: '#0f766e',
+    profileImage: buildAvatarDataUri(6, false),
     designation: 'DevOps & Kubernetes Platform Lead',
     experienceYears: 7.0,
     currentCompany: 'Stratos Cloud',
@@ -537,6 +544,7 @@ export const PREVIEW_CANDIDATES = [
     name: 'Neha Kapoor',
     initials: 'NK',
     avatarColor: '#c026d3',
+    profileImage: buildAvatarDataUri(7, true),
     designation: 'Enterprise B2B Sales & Growth Manager',
     experienceYears: 4.0,
     currentCompany: 'SaasVelocity India',
@@ -600,6 +608,7 @@ export const PREVIEW_CANDIDATES = [
     name: 'Karthikeya Reddy',
     initials: 'KR',
     avatarColor: '#2563eb',
+    profileImage: buildAvatarDataUri(8, false),
     designation: 'Junior Full-Stack Developer (MERN)',
     experienceYears: 0.8,
     currentCompany: 'LaunchPad Labs',
@@ -656,6 +665,11 @@ export const PREVIEW_CANDIDATES = [
     ],
     matchScore: 84,
   },
+];
+
+export const PREVIEW_CANDIDATES = [
+  ...CORE_PREVIEW_CANDIDATES,
+  ...generatePreviewCandidates(9),
 ];
 
 export const PREVIEW_JOBS = [

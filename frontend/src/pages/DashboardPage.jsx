@@ -26,6 +26,7 @@ import {
   CartesianGrid,
 } from 'recharts';
 import StatSparkCard from '../components/common/StatSparkCard';
+import CandidateAvatar from '../components/candidates/CandidateAvatar';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { DASHBOARD_ANALYTICS } from '../data/previewData';
 
@@ -61,6 +62,7 @@ export default function DashboardPage() {
   const navigate = useNavigate();
   const {
     candidates,
+    totalCandidatesCount,
     jobs,
     shortlists,
     applications,
@@ -69,6 +71,8 @@ export default function DashboardPage() {
     profileViewsCount,
     syncLogs,
   } = useWorkspace();
+
+  const totalAvailableCandidates = Math.max(candidates.length, totalCandidatesCount || 0);
 
   const recentlyActiveCount = candidates.filter((c) => c.lastActiveMinutes <= 360).length;
   const activeJobsCount = jobs.filter((j) => j.status === 'Active').length;
@@ -145,9 +149,9 @@ export default function DashboardPage() {
         <StatSparkCard
           icon={Users}
           label="Total Available Candidates"
-          value={candidates.length}
+          value={totalAvailableCandidates}
           trend="+12%"
-          sparkData={[4, 5, 5, 6, 7, 7, candidates.length]}
+          sparkData={[4, 5, 5, 6, 7, 7, totalAvailableCandidates]}
           onClick={() => navigate('/candidates')}
         />
         <StatSparkCard
@@ -426,7 +430,7 @@ export default function DashboardPage() {
             </div>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pb-2">
               <span className="text-2xl font-extrabold font-display" style={{ color: 'var(--lwd-text)' }}>
-                {candidates.length}
+                {totalAvailableCandidates}
               </span>
               <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--lwd-text-muted)' }}>
                 Synced
@@ -539,12 +543,7 @@ export default function DashboardPage() {
                 }}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <div
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0"
-                    style={{ backgroundColor: cand.avatarColor }}
-                  >
-                    {cand.initials}
-                  </div>
+                  <CandidateAvatar candidate={cand} size="sm" />
                   <div className="min-w-0">
                     <p className="text-xs font-bold truncate" style={{ color: 'var(--lwd-text)' }}>
                       {cand.name}

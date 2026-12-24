@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Phone, Mail, Unlock, Eye, MessageSquare, Copy } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import CandidateAvatar from '../components/candidates/CandidateAvatar';
 import EmptyState from '../components/common/EmptyState';
 
 const FOLLOW_UP_STATUSES = [
@@ -84,19 +85,16 @@ export default function ContactActivityPage() {
       ) : (
         <div className="space-y-3">
           {contacts.map((rec) => {
-            const cand = candidates.find((c) => c.id === rec.candidateId);
+            const cand = candidates.find((c) => c.id === rec.candidateId) || rec.candidateSnapshot;
             if (!cand) return null;
+            const unlockedEmail = cand.unlockedEmail || cand.contactEmail || rec.candidateSnapshot?.unlockedEmail;
+            const unlockedPhone = cand.unlockedPhone || cand.contactPhone || rec.candidateSnapshot?.unlockedPhone;
 
             return (
               <div key={rec.id} className="lwd-card lwd-card-hover p-5 space-y-3">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="flex items-center gap-3.5">
-                    <div
-                      className="w-12 h-12 rounded-full flex items-center justify-center font-extrabold text-white shrink-0"
-                      style={{ backgroundColor: cand.avatarColor }}
-                    >
-                      {cand.initials}
-                    </div>
+                    <CandidateAvatar candidate={cand} size="md" />
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <button
@@ -120,24 +118,24 @@ export default function ContactActivityPage() {
                       <div className="flex flex-wrap items-center gap-4 mt-1.5 text-xs font-mono-code">
                         <button
                           type="button"
-                          onClick={() => copyValue('Email', cand.unlockedEmail)}
+                          onClick={() => copyValue('Email', unlockedEmail)}
                           className="inline-flex items-center gap-1.5 hover:underline cursor-pointer"
                           style={{ color: 'var(--lwd-text)' }}
                           title="Copy Email"
                         >
                           <Mail className="w-3.5 h-3.5" style={{ color: 'var(--lwd-primary)' }} />
-                          {cand.unlockedEmail}
+                          {unlockedEmail}
                           <Copy className="w-3 h-3 opacity-50" />
                         </button>
                         <button
                           type="button"
-                          onClick={() => copyValue('Phone', cand.unlockedPhone)}
+                          onClick={() => copyValue('Phone', unlockedPhone)}
                           className="inline-flex items-center gap-1.5 hover:underline cursor-pointer"
                           style={{ color: 'var(--lwd-text)' }}
                           title="Copy Phone"
                         >
                           <Phone className="w-3.5 h-3.5" style={{ color: 'var(--lwd-primary)' }} />
-                          {cand.unlockedPhone}
+                          {unlockedPhone}
                           <Copy className="w-3 h-3 opacity-50" />
                         </button>
                       </div>

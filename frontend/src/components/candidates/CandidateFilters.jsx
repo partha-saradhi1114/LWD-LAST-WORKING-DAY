@@ -71,15 +71,27 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
 
   const activeFilterCount =
     filters.expBuckets.length +
+    (filters.jobRole ? 1 : 0) +
     (filters.location ? 1 : 0) +
-    (filters.salaryRange ? 1 : 0) +
+    (filters.salaryRange || filters.minSalary || filters.maxSalary ? 1 : 0) +
     (filters.qualification ? 1 : 0) +
-    (filters.noticePeriod !== '' ? 1 : 0) +
+    (filters.noticePeriod !== '' || filters.noticeMinDays !== '' ? 1 : 0) +
     filters.skills.length +
     (filters.department ? 1 : 0) +
+    (filters.industry ? 1 : 0) +
     (filters.workMode ? 1 : 0) +
+    (filters.employmentType ? 1 : 0) +
+    (filters.language ? 1 : 0) +
+    (filters.englishProficiency ? 1 : 0) +
+    (filters.certification ? 1 : 0) +
+    (filters.minExp !== '' || filters.maxExp !== '' ? 1 : 0) +
     (filters.resumeOnly ? 1 : 0) +
-    (filters.verifiedOnly ? 1 : 0);
+    (filters.verifiedOnly ? 1 : 0) +
+    (filters.shortlistedOnly ? 1 : 0);
+
+  const displayedSkills = Array.from(new Set([...QUICK_SKILLS, ...(filters.skills || [])]));
+  const hasCustomNotice =
+    filters.noticePeriod !== '' && !['0', '15', '30', '60', '60+'].includes(String(filters.noticePeriod));
 
   const toggleBucket = (id) => {
     setFilters((prev) => {
@@ -159,6 +171,10 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
           <option value="Pune">Pune</option>
           <option value="Chennai">Chennai</option>
           <option value="Delhi NCR">Delhi NCR</option>
+          <option value="Mumbai">Mumbai</option>
+          <option value="Kolkata">Kolkata</option>
+          <option value="Ahmedabad">Ahmedabad</option>
+          <option value="Kochi">Kochi</option>
           <option value="Remote">Remote</option>
         </select>
       </FilterSection>
@@ -195,21 +211,25 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
       <FilterSection icon={Clock} title="Notice Period / LWD" defaultOpen badge={filters.noticePeriod !== '' ? 1 : 0}>
         <select
           value={filters.noticePeriod}
-          onChange={(e) => setFilters((p) => ({ ...p, noticePeriod: e.target.value }))}
+          onChange={(e) => setFilters((p) => ({ ...p, noticePeriod: e.target.value, noticeMinDays: '' }))}
           className="w-full px-2.5 py-2 text-xs lwd-input"
         >
           <option value="">Any Notice Period</option>
           <option value="0">Immediate Joiner (0 Days)</option>
           <option value="15">LWD within 15 Days</option>
           <option value="30">Up to 30 Days</option>
-          <option value="60">60+ Days</option>
+          <option value="60">Up to 60 Days</option>
+          <option value="60+">60+ Days</option>
+          {hasCustomNotice && (
+            <option value={filters.noticePeriod}>Up to {filters.noticePeriod} Days</option>
+          )}
         </select>
       </FilterSection>
 
       {/* Skills Chips */}
       <FilterSection icon={Code2} title="Skills" defaultOpen badge={filters.skills.length}>
         <div className="flex flex-wrap gap-1.5">
-          {QUICK_SKILLS.map((skill) => {
+          {displayedSkills.map((skill) => {
             const active = filters.skills.includes(skill);
             return (
               <button

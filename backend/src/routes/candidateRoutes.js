@@ -1,16 +1,18 @@
 import express from 'express';
 import CandidateProfile from '../models/CandidateProfile.js';
 import CandidateContact from '../models/CandidateContact.js';
+import Shortlist from '../models/Shortlist.js';
 import Subscription from '../models/Subscription.js';
 import Transaction from '../models/Transaction.js';
 import AuditLog from '../models/AuditLog.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import {
+  buildCandidateMongoFilter,
+  buildCandidateSort,
+  rankCandidatesByRelevance,
+} from '../services/candidateQueryBuilder.js';
 
 const router = express.Router();
-
-function escapeRegex(str) {
-  return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 function sanitizeCandidateForEmployer(cand, unlocked) {
   const obj = cand.toObject ? cand.toObject() : { ...cand };
@@ -30,70 +32,75 @@ function sanitizeCandidateForEmployer(cand, unlocked) {
 router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, res) => {
   try {
     const {
-      q,
-      location,
-      minExp,
-      maxExp,
-      department,
-      workMode,
-      noticeMaxDays,
-      skill,
-      verifiedOnly,
-      resumeOnly,
+      tab = 'all',
+      sortBy = 'relevant',
+      shortlistedOnly,
       page = 1,
       limit = 20,
     } = req.query;
 
-    const filter = { 'consent.discoverableInLwd': true };
+    const baseFilter = buildCandidateMongoFilter(req.query);
+    const sortSpec = buildCandidateSort(sortBy);
 
-    if (q) {
-      const regex = new RegExp(escapeRegex(String(q).trim()), 'i');
-      filter.$or = [
-        { name: regex },
-        { designation: regex },
-        { currentCompany: regex },
-        { location: regex },
-        { skills: regex },
-        { job360CandidateId: regex },
-      ];
-    }
-    if (location) {
-      filter.$and = filter.$and || [];
-      filter.$and.push({
-        $or: [
-          { location: new RegExp(escapeRegex(location), 'i') },
-          { preferredLocations: new RegExp(escapeRegex(location), 'i') },
-        ],
-      });
-    }
-    if (minExp !== undefined || maxExp !== undefined) {
-      filter.experienceYears = {};
-      if (minExp !== undefined && minExp !== '') filter.experienceYears.$gte = Number(minExp);
-      if (maxExp !== undefined && maxExp !== '') filter.experienceYears.$lte = Number(maxExp);
-    }
-    if (department) filter.department = department;
-    if (workMode) filter.workMode = workMode;
-    if (noticeMaxDays !== undefined && noticeMaxDays !== '') {
-      filter.noticePeriodDays = { $lte: Number(noticeMaxDays) };
-    }
-    if (skill) filter.skills = { $in: [new RegExp(escapeRegex(skill), 'i')] };
-    if (verifiedOnly === 'true') filter.verified = true;
-    if (resumeOnly === 'true') {
-      filter.resumeAvailable = true;
-      filter['consent.allowResumeView'] = true;
-    }
-
-    const skip = (Number(page) - 1) * Number(limit);
-    const [items, total, unlockedDocs] = await Promise.all([
-      CandidateProfile.find(filter).sort({ matchScore: -1, lastActiveMinutes: 1 }).skip(skip).limit(Number(limit)),
-      CandidateProfile.countDocuments(filter),
-      CandidateContact.find({ companyId: req.user.companyId }).select('candidateId'),
+    const [shortlistDocs, unlockedDocs] = await Promise.all([
+      Shortlist.find({ companyId: req.user.companyId }).select('candidateId').lean(),
+      CandidateContact.find({ companyId: req.user.companyId }).select('candidateId').lean(),
     ]);
 
+    const shortlistedIds = shortlistDocs.map((s) => s.candidateId);
+    const effectiveBaseClauses = baseFilter.$and ? [...baseFilter.$and] : [baseFilter];
+    if (shortlistedOnly === 'true') {
+      effectiveBaseClauses.push({ _id: { $in: shortlistedIds } });
+    }
+    const effectiveBaseFilter =
+      effectiveBaseClauses.length === 1 ? effectiveBaseClauses[0] : { $and: effectiveBaseClauses };
+
+    const matchingMeta = await CandidateProfile.find(effectiveBaseFilter)
+      .select('_id lastActiveMinutes lastUpdatedDays noticePeriodDays')
+      .lean();
+
+    const shortlistedSet = new Set(shortlistedIds.map((id) => id.toString()));
     const unlockedSet = new Set(unlockedDocs.map((d) => d.candidateId.toString()));
+
+    const counts = {
+      all: matchingMeta.length,
+      active: matchingMeta.filter((c) => c.lastActiveMinutes <= 360).length,
+      shortlisted: matchingMeta.filter((c) => shortlistedSet.has(c._id.toString())).length,
+      updated: matchingMeta.filter((c) => c.lastUpdatedDays <= 2).length,
+      available: matchingMeta.filter((c) => c.noticePeriodDays <= 15).length,
+    };
+
+    const tabClauses = [...effectiveBaseClauses];
+    if (tab === 'active') tabClauses.push({ lastActiveMinutes: { $lte: 360 } });
+    else if (tab === 'shortlisted') tabClauses.push({ _id: { $in: shortlistedIds } });
+    else if (tab === 'updated') tabClauses.push({ lastUpdatedDays: { $lte: 2 } });
+    else if (tab === 'available') tabClauses.push({ noticePeriodDays: { $lte: 15 } });
+
+    const finalFilter = tabClauses.length === 1 ? tabClauses[0] : { $and: tabClauses };
+    const pageNum = Math.max(1, Number(page) || 1);
+    const limitNum = Math.max(1, Math.min(100, Number(limit) || 20));
+    const hasExplicitOffset = req.query.offset !== undefined && req.query.offset !== '';
+    const skip = hasExplicitOffset
+      ? Math.max(0, Number(req.query.offset) || 0)
+      : (pageNum - 1) * limitNum;
+
+    let items;
+    let total;
+    if (sortBy === 'relevant') {
+      const allMatching = await CandidateProfile.find(finalFilter).sort(sortSpec).lean();
+      const ranked = rankCandidatesByRelevance(allMatching, req.query);
+      items = ranked.slice(skip, skip + limitNum);
+      total = allMatching.length;
+    } else {
+      [items, total] = await Promise.all([
+        CandidateProfile.find(finalFilter).sort(sortSpec).skip(skip).limit(limitNum).lean(),
+        CandidateProfile.countDocuments(finalFilter),
+      ]);
+    }
+
     const candidates = items.map((c) => sanitizeCandidateForEmployer(c, unlockedSet.has(c._id.toString())));
 
-    res.json({ candidates, total, page: Number(page), limit: Number(limit) });
+    res.json({ candidates, total, page: pageNum, limit: limitNum, offset: skip, counts });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -144,6 +151,7 @@ router.get('/:id/resume', requireAuth, requirePermission('viewResumes'), async (
       summary: candidate.summary,
       employmentHistory: candidate.employmentHistory,
       educationList: candidate.educationList,
+      certifications: candidate.certifications,
     });
   } catch (err) {
     res.status(500).json({ message: err.message });

@@ -1,14 +1,49 @@
-import { FileText, ShieldAlert, CheckCircle2, Download } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { FileText, ShieldAlert, CheckCircle2, Download, Loader2 } from 'lucide-react';
 import Modal from '../common/Modal';
 import { useAuth } from '../../context/AuthContext';
+import { useWorkspace } from '../../context/WorkspaceContext';
+import { candidateApi } from '../../services/api';
 
 export default function ResumePreviewModal({ open, onClose, candidate }) {
   const { permissions } = useAuth();
+  const { backendConnected } = useWorkspace();
+  const [resumePayload, setResumePayload] = useState(null);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    if (!open || !candidate || !backendConnected || !permissions.viewResumes) {
+      setResumePayload(null);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    candidateApi
+      .viewResume(candidate.id)
+      .then((res) => {
+        if (!cancelled) setResumePayload(res.data || null);
+      })
+      .catch(() => {
+        if (!cancelled) setResumePayload(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, candidate?.id, backendConnected, permissions.viewResumes]);
+
   if (!candidate) return null;
 
   const allowedByRole = permissions.viewResumes;
   const allowedByConsent = candidate.consent?.allowResumeView;
   const hasResume = candidate.resumeAvailable;
+
+  const summary = resumePayload?.summary ?? candidate.summary;
+  const employmentHistory = resumePayload?.employmentHistory ?? candidate.employmentHistory ?? [];
+  const educationList = resumePayload?.educationList ?? candidate.educationList ?? [];
+  const certifications = resumePayload?.certifications ?? candidate.certifications ?? [];
 
   return (
     <Modal
@@ -28,7 +63,10 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
       }
     >
       {!allowedByRole ? (
-        <div className="p-5 rounded-xl flex items-start gap-3 text-sm" style={{ backgroundColor: 'var(--lwd-danger-soft)', color: 'var(--lwd-danger)' }}>
+        <div
+          className="p-5 rounded-xl flex items-start gap-3 text-sm"
+          style={{ backgroundColor: 'var(--lwd-danger-soft)', color: 'var(--lwd-danger)' }}
+        >
           <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
           <div>
             <p className="font-bold">Role Authorization Required</p>
@@ -36,7 +74,10 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
           </div>
         </div>
       ) : !allowedByConsent || !hasResume ? (
-        <div className="p-5 rounded-xl flex items-start gap-3 text-sm" style={{ backgroundColor: 'var(--lwd-warning-soft)', color: 'var(--lwd-warning)' }}>
+        <div
+          className="p-5 rounded-xl flex items-start gap-3 text-sm"
+          style={{ backgroundColor: 'var(--lwd-warning-soft)', color: 'var(--lwd-warning)' }}
+        >
           <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
           <div>
             <p className="font-bold">Resume Restricted by Candidate Consent Preferences</p>
@@ -45,6 +86,11 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
               You may request direct sharing after unlocking contact details (if permitted).
             </p>
           </div>
+        </div>
+      ) : loading ? (
+        <div className="p-8 flex items-center justify-center gap-2 text-xs font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>
+          <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--lwd-primary)' }} />
+          Verifying candidate resume consent...
         </div>
       ) : (
         <div className="space-y-4">
@@ -86,7 +132,7 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
                 Professional Summary
               </h5>
               <p className="text-xs leading-relaxed" style={{ color: 'var(--lwd-text-secondary)' }}>
-                {candidate.summary}
+                {summary}
               </p>
             </div>
 
@@ -95,7 +141,7 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
                 Experience
               </h5>
               <div className="space-y-2.5">
-                {candidate.employmentHistory.map((job, idx) => (
+                {employmentHistory.map((job, idx) => (
                   <div key={idx} className="text-xs">
                     <div className="flex justify-between font-bold" style={{ color: 'var(--lwd-text)' }}>
                       <span>
@@ -115,14 +161,14 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
               <h5 className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--lwd-text-muted)' }}>
                 Education & Certifications
               </h5>
-              {candidate.educationList.map((ed, idx) => (
+              {educationList.map((ed, idx) => (
                 <p key={idx} className="text-xs" style={{ color: 'var(--lwd-text-secondary)' }}>
                   • <strong>{ed.degree}</strong>, {ed.institution} ({ed.year})
                 </p>
               ))}
-              {candidate.certifications?.length > 0 && (
+              {certifications.length > 0 && (
                 <p className="text-xs mt-1.5" style={{ color: 'var(--lwd-accent-text)' }}>
-                  Certifications: {candidate.certifications.join(' • ')}
+                  Certifications: {certifications.join(' • ')}
                 </p>
               )}
             </div>

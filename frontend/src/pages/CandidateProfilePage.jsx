@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -18,8 +18,12 @@ import {
   Languages,
   RefreshCw,
   Calendar,
+  Crown,
+  Loader2,
 } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import { candidateApi } from '../services/api';
+import CandidateAvatar from '../components/candidates/CandidateAvatar';
 import ResumePreviewModal from '../components/candidates/ResumePreviewModal';
 import UnlockContactModal from '../components/candidates/UnlockContactModal';
 import ShortlistModal from '../components/candidates/ShortlistModal';
@@ -28,6 +32,7 @@ export default function CandidateProfilePage() {
   const { id } = useParams();
   const navigate = useNavigate();
   const {
+    backendConnected,
     candidates,
     isCandidateShortlisted,
     isContactUnlocked,
@@ -37,8 +42,52 @@ export default function CandidateProfilePage() {
   const [resumeOpen, setResumeOpen] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [shortlistOpen, setShortlistOpen] = useState(false);
+  const [fetchedCandidate, setFetchedCandidate] = useState(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
 
-  const candidate = candidates.find((c) => c.id === id);
+  const contextCandidate = candidates.find((c) => c.id === id);
+
+  useEffect(() => {
+    if (!backendConnected || !id) {
+      setFetchedCandidate(null);
+      return;
+    }
+    let cancelled = false;
+    setLoadingProfile(true);
+    candidateApi
+      .getById(id)
+      .then((res) => {
+        if (cancelled) return;
+        const raw = res.data?.candidate;
+        if (raw) {
+          setFetchedCandidate({
+            ...raw,
+            id: raw._id || raw.id,
+            lastSyncedAt: raw.lastSyncedAt || raw.updatedAt || new Date().toISOString(),
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setFetchedCandidate(null);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingProfile(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [backendConnected, id]);
+
+  const candidate = fetchedCandidate || contextCandidate;
+
+  if (loadingProfile && !candidate) {
+    return (
+      <div className="lwd-card p-10 flex items-center justify-center gap-2 text-sm font-semibold" style={{ color: 'var(--lwd-text-secondary)' }}>
+        <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--lwd-primary)' }} />
+        Loading candidate profile...
+      </div>
+    );
+  }
 
   if (!candidate) {
     return (
@@ -74,12 +123,7 @@ export default function CandidateProfilePage() {
       {/* Top Profile Overview Card */}
       <div className="lwd-card p-6 lg:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-5 lwd-hero-orb" style={{ background: 'var(--lwd-hero-bg)', color: 'var(--lwd-hero-text)' }}>
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-          <div
-            className="w-20 h-20 rounded-full flex items-center justify-center text-2xl font-extrabold text-white shrink-0 shadow-lg ring-4 ring-white/25"
-            style={{ backgroundColor: candidate.avatarColor }}
-          >
-            {candidate.initials}
-          </div>
+          <CandidateAvatar candidate={candidate} size="xl" ringClassName="ring-4 ring-white/25" />
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-extrabold font-display">
@@ -87,6 +131,14 @@ export default function CandidateProfilePage() {
               </h1>
               {candidate.verified && (
                 <BadgeCheck className="w-5 h-5" style={{ color: 'var(--lwd-hero-accent)' }} />
+              )}
+              {candidate.premium && (
+                <span
+                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold"
+                  style={{ backgroundColor: 'var(--lwd-warning-soft)', color: 'var(--lwd-warning)' }}
+                >
+                  <Crown className="w-3 h-3" /> Priority LWD
+                </span>
               )}
               <span
                 className="text-xs font-mono-code font-bold px-2.5 py-0.5 rounded-full inline-flex items-center gap-1 border"

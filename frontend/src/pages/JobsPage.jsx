@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Briefcase,
   Plus,
@@ -30,12 +30,21 @@ const EMPTY_JOB = {
 
 export default function JobsPage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { jobs, saveJob } = useWorkspace();
   const { permissions } = useAuth();
 
   const [statusFilter, setStatusFilter] = useState('All');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingJob, setEditingJob] = useState(EMPTY_JOB);
+
+  useEffect(() => {
+    if (location.state?.draftJob && permissions?.manageJobs) {
+      setEditingJob({ ...EMPTY_JOB, ...location.state.draftJob });
+      setModalOpen(true);
+      navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, location.pathname, navigate, permissions?.manageJobs]);
 
   const filtered = jobs.filter((j) => (statusFilter === 'All' ? true : j.status === statusFilter));
 

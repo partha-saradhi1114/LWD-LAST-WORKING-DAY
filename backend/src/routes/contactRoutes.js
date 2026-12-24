@@ -7,7 +7,7 @@ const router = express.Router();
 router.get('/', requireAuth, async (req, res) => {
   try {
     const contacts = await CandidateContact.find({ companyId: req.user.companyId })
-      .populate('candidateId', 'name designation job360CandidateId contactEmail contactPhone')
+      .populate('candidateId', 'name initials avatarColor profileImage designation job360CandidateId contactEmail contactPhone')
       .populate('unlockedBy', 'name role')
       .sort({ createdAt: -1 });
     res.json({ contacts });

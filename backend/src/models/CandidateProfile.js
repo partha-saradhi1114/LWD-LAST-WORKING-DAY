@@ -13,6 +13,7 @@ const candidateProfileSchema = new mongoose.Schema(
     name: { type: String, required: true, trim: true },
     initials: { type: String, default: 'CN' },
     avatarColor: { type: String, default: '#7c3aed' },
+    profileImage: { type: String, default: '' },
     designation: { type: String, required: true, trim: true },
     experienceYears: { type: Number, default: 0, index: true },
     currentCompany: { type: String, default: '' },

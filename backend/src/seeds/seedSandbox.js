@@ -332,7 +332,7 @@ async function runSeed() {
       {
         companyId: company._id,
         title: 'Job360 Sandbox Sync Completed',
-        detail: '8 consented candidate profiles verified (1 skipped per consent settings).',
+        detail: `${syncResult.log.upserted} consented candidate profiles verified (${syncResult.log.skippedConsent} skipped per consent settings).`,
         unread: true,
       },
       {

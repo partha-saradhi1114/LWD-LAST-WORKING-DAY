@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { FolderPlus, BookmarkCheck, Eye, MessageSquarePlus } from 'lucide-react';
 import { useWorkspace } from '../context/WorkspaceContext';
+import CandidateAvatar from '../components/candidates/CandidateAvatar';
 import EmptyState from '../components/common/EmptyState';
 import Modal from '../components/common/Modal';
 
@@ -145,7 +146,7 @@ export default function ShortlistsPage() {
             />
           ) : (
             visibleEntries.map((entry) => {
-              const cand = candidates.find((c) => c.id === entry.candidateId);
+              const cand = candidates.find((c) => c.id === entry.candidateId) || entry.candidateSnapshot;
               if (!cand) return null;
               const folder = shortlistFolders.find((f) => f.id === entry.folderId);
 
@@ -153,12 +154,7 @@ export default function ShortlistsPage() {
                 <div key={entry.id} className="lwd-card p-5 space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <div
-                        className="w-12 h-12 rounded-xl flex items-center justify-center font-extrabold text-white"
-                        style={{ backgroundColor: cand.avatarColor }}
-                      >
-                        {cand.initials}
-                      </div>
+                      <CandidateAvatar candidate={cand} size="md" />
                       <div>
                         <button
                           type="button"
