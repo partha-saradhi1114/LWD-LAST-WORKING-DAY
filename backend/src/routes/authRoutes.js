@@ -33,7 +33,23 @@ const registerSchema = z.object({
     .refine((val) => !/^[a-z]/.test(val), 'Company name cannot start with a lowercase letter'),
   email: z.string().trim().email('Valid work email is required').toLowerCase(),
   password: z.string().min(8, 'Password must be at least 8 characters').max(128),
-  role: z.enum(['Company Admin', 'HR Manager', 'Recruiter', 'Hiring Manager']).optional(),
+  role: z
+    .string()
+    .trim()
+    .optional()
+    .transform((val) => {
+      if (!val) return 'Company Admin';
+      const lower = val.toLowerCase();
+      if (lower === 'company admin') return 'Company Admin';
+      if (lower === 'recruiter') return 'Recruiter';
+      if (lower === 'hr manager') return 'HR Manager';
+      if (lower === 'hiring manager') return 'Hiring Manager';
+      return val;
+    })
+    .refine(
+      (val) => ['Company Admin', 'HR Manager', 'Recruiter', 'Hiring Manager'].includes(val),
+      'Role must be Company Admin or Recruiter'
+    ),
 });
 
 const verifyOtpSchema = z.object({
@@ -66,6 +82,18 @@ function signJwt(user) {
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );
+}
+
+function serializeAuthUser(user) {
+  return {
+    id: user._id,
+    memberCode: user.memberCode || '',
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    companyId: user.companyId,
+    mustChangePassword: Boolean(user.mustChangePassword),
+  };
 }
 
 router.post('/register', authLimiter, async (req, res) => {
@@ -106,12 +134,14 @@ router.post('/register', authLimiter, async (req, res) => {
     const otpCode = String(Math.floor(100000 + Math.random() * 900000));
     const passwordHash = await CompanyUser.hashPassword(password);
 
+    const resolvedRole = role === 'Recruiter' ? 'Recruiter' : role === 'HR Manager' ? 'HR Manager' : role === 'Hiring Manager' ? 'Hiring Manager' : 'Company Admin';
+
     await CompanyUser.create({
       companyId: company._id,
       name,
       email: email.toLowerCase(),
       passwordHash,
-      role: 'Company Admin',
+      role: resolvedRole,
       otpVerified: false,
       otpCode,
       otpExpiresAt: new Date(Date.now() + 15 * 60 * 1000),
@@ -169,14 +199,7 @@ router.post('/verify-otp', authLimiter, async (req, res) => {
     const token = signJwt(user);
     res.json({
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        companyId: user.companyId,
-        mustChangePassword: Boolean(user.mustChangePassword),
-      },
+      user: serializeAuthUser(user),
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -221,14 +244,7 @@ router.post('/login', authLimiter, async (req, res) => {
     const token = signJwt(user);
     res.json({
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        companyId: user.companyId,
-        mustChangePassword: Boolean(user.mustChangePassword),
-      },
+      user: serializeAuthUser(user),
     });
   } catch (err) {
     res.status(500).json({ message: err.message });

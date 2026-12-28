@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { companyApi } from '../services/api';
 
 export default function CompanyProfilePage() {
-  const { company, updateCompany, backendConnected, notify } = useWorkspace();
+  const { company, syncCompany, updateCompany, backendConnected, notify } = useWorkspace();
   const { permissions } = useAuth();
   const [form, setForm] = useState(company);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -51,6 +51,7 @@ export default function CompanyProfilePage() {
       const res = await companyApi.uploadLogo(fd);
       if (res.data?.uploaded && res.data?.company) {
         setForm(res.data.company);
+        syncCompany(res.data.company);
         notify('Company logo uploaded to Cloudinary.');
       } else {
         notify(res.data?.message || 'Cloudinary keys not configured in .env.', 'info');

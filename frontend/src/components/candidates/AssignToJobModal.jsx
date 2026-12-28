@@ -27,8 +27,7 @@ export default function AssignToJobModal({
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const activeOrAllJobs = jobs.filter((j) => j.status !== 'Archived');
-  const jobChoices = activeOrAllJobs.length > 0 ? activeOrAllJobs : jobs;
+  const jobChoices = jobs.filter((j) => j.status === 'Active');
 
   useEffect(() => {
     if (!open) return;
@@ -110,7 +109,7 @@ export default function AssignToJobModal({
           </label>
           {jobChoices.length === 0 ? (
             <p className="text-[11px] font-semibold" style={{ color: 'var(--lwd-warning)' }}>
-              No job postings available. Create a job posting first in Job Postings.
+              No active job postings available. Resume a paused job or create a new opening in Job Postings.
             </p>
           ) : (
             <select
