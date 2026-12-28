@@ -822,6 +822,11 @@ export function WorkspaceProvider({ children }) {
     notify(stage ? `Application moved to "${stage}".` : 'Recruiter note updated.');
   };
 
+  const syncCompany = (nextCompany) => {
+    if (!nextCompany) return;
+    setCompany((prev) => ({ ...prev, ...nextCompany, id: nextCompany._id || nextCompany.id || prev?.id }));
+  };
+
   const updateCompany = async (updates) => {
     if (!permissions.manageCompany) {
       notify('Only Admins or HR Managers can update company profile.', 'error');
@@ -1020,6 +1025,7 @@ export function WorkspaceProvider({ children }) {
         deleteOrArchiveJob,
         createApplication,
         updateApplicationStage,
+        syncCompany,
         updateCompany,
         upgradePlan,
         topUpCredits,

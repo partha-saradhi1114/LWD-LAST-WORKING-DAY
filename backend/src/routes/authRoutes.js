@@ -162,12 +162,14 @@ router.post(
     const otpCode = String(Math.floor(100000 + Math.random() * 900000));
     const passwordHash = await CompanyUser.hashPassword(password);
 
+    const resolvedRole = role === 'Recruiter' ? 'Recruiter' : role === 'HR Manager' ? 'HR Manager' : role === 'Hiring Manager' ? 'Hiring Manager' : 'Company Admin';
+
     await CompanyUser.create({
       companyId: company._id,
       name,
       email: email.toLowerCase(),
       passwordHash,
-      role: 'Company Admin',
+      role: resolvedRole,
       otpVerified: false,
       otpCode,
       otpExpiresAt: new Date(Date.now() + 15 * 60 * 1000),

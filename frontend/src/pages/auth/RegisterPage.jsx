@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Building2, Mail, Lock, User, KeyRound, ArrowRight, Eye, EyeOff } from 'lucide-react';
+import { Building2, Mail, Lock, User, KeyRound, ArrowRight, Eye, EyeOff, X } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import ThemeSwitcher from '../../components/common/ThemeSwitcher';
 import LwdLogo from '../../components/common/LwdLogo';
@@ -10,6 +10,15 @@ const sanitizePersonName = (raw) =>
     .replace(/[^A-Za-z ]/g, '')
     .replace(/^\s+/, '')
     .replace(/^([a-z])/, (_, ch) => ch.toUpperCase());
+
+const ALLOWED_REGISTER_ROLES = {
+  'company admin': 'Company Admin',
+  recruiter: 'Recruiter',
+  'hr manager': 'HR Manager',
+  'hiring manager': 'Hiring Manager',
+};
+
+const resolveRegisterRole = (raw) => ALLOWED_REGISTER_ROLES[String(raw || '').trim().toLowerCase()] || '';
 
 export default function RegisterPage() {
   const { register, verifyOtp } = useAuth();
@@ -140,7 +149,8 @@ export default function RegisterPage() {
       return;
     }
     const trimmedName = `${form.firstName.trim()} ${form.lastName.trim()}`.replace(/\s+/g, ' ').trim();
-    const res = await verifyOtp({ ...form, name: trimmedName, email: form.email.trim(), otp: cleanOtp });
+    const resolvedRole = resolveRegisterRole(form.role) || 'Company Admin';
+    const res = await verifyOtp({ ...form, name: trimmedName, email: form.email.trim(), role: resolvedRole, otp: cleanOtp });
     if (res.ok) {
       navigate('/dashboard');
     } else {
@@ -304,13 +314,49 @@ export default function RegisterPage() {
                 <label className="block text-xs font-bold mb-1" style={{ color: 'var(--lwd-text-secondary)' }}>
                   Role
                 </label>
-                <input
-                  type="text"
-                  readOnly
-                  value="Company Admin"
-                  className="w-full px-3 py-2 text-sm lwd-input font-semibold cursor-default focus:outline-none"
-                  style={{ backgroundColor: 'var(--lwd-surface-muted)', color: 'var(--lwd-text)' }}
-                />
+                <div className="relative">
+                  <input
+                    type="text"
+                    name="lwd_reg_role"
+                    autoComplete="off"
+                    value={form.role}
+                    onChange={(e) => setForm({ ...form, role: e.target.value })}
+                    className="w-full pl-3 pr-8 py-2 text-sm lwd-input font-semibold"
+                    placeholder="Company Admin (optional)"
+                  />
+                  {form.role && (
+                    <button
+                      type="button"
+                      onClick={() => setForm((prev) => ({ ...prev, role: '' }))}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                      style={{ color: 'var(--lwd-text-muted)' }}
+                      title="Remove role"
+                      aria-label="Remove role"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 mt-1.5">
+                  {['Company Admin', 'Recruiter'].map((roleOpt) => {
+                    const selected = form.role.trim().toLowerCase() === roleOpt.toLowerCase();
+                    return (
+                      <button
+                        key={roleOpt}
+                        type="button"
+                        onClick={() => setForm((prev) => ({ ...prev, role: roleOpt }))}
+                        className="px-2 py-0.5 rounded-md text-[10px] font-bold border cursor-pointer transition-colors"
+                        style={{
+                          backgroundColor: selected ? 'var(--lwd-primary)' : 'var(--lwd-surface)',
+                          borderColor: selected ? 'var(--lwd-primary)' : 'var(--lwd-border)',
+                          color: selected ? '#ffffff' : 'var(--lwd-text-secondary)',
+                        }}
+                      >
+                        {roleOpt}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
 
