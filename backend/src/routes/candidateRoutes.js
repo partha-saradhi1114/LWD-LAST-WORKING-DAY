@@ -59,6 +59,9 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
 
     const shortlistedIds = shortlistDocs.map((s) => s.candidateId);
     const effectiveBaseClauses = baseFilter.$and ? [...baseFilter.$and] : [baseFilter];
+    if (process.env.JOB360_MODE === 'live') {
+      effectiveBaseClauses.push({ isPreviewData: { $ne: true }, job360CandidateId: { $not: /^J360-IND-/ } });
+    }
     if (shortlistedOnly === 'true') {
       effectiveBaseClauses.push({ _id: { $in: shortlistedIds } });
     }
