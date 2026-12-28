@@ -10,6 +10,10 @@ import AuditLog from '../models/AuditLog.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { escapeRegex, isValidObjectId } from '../utils/validation.js';
 import {
+  fetchCandidateResumeFileFromJob360,
+  getJob360Status,
+} from '../integrations/job360/job360Client.js';
+import {
   buildCandidateMongoFilter,
   buildCandidateSort,
   rankCandidatesByRelevance,
@@ -76,8 +80,11 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
       available: matchingMeta.filter((c) => c.noticePeriodDays <= 15).length,
     };
 
+    const unlockedIds = unlockedDocs.map((d) => d.candidateId);
     const tabClauses = [...effectiveBaseClauses];
-    if (tab === 'active') tabClauses.push({ lastActiveMinutes: { $lte: 360 } });
+    if (tab === 'unlocked') tabClauses.push({ _id: { $in: unlockedIds } });
+    else if (tab === 'locked') tabClauses.push({ _id: { $nin: unlockedIds } });
+    else if (tab === 'active') tabClauses.push({ lastActiveMinutes: { $lte: 360 } });
     else if (tab === 'shortlisted') tabClauses.push({ _id: { $in: shortlistedIds } });
     else if (tab === 'updated') tabClauses.push({ lastUpdatedDays: { $lte: 2 } });
     else if (tab === 'available') tabClauses.push({ noticePeriodDays: { $lte: 15 } });
@@ -106,7 +113,7 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
 
     const candidates = items.map((c) => sanitizeCandidateForEmployer(c, unlockedSet.has(c._id.toString())));
 
-    res.json({ candidates, total, page: safePage, limit: safeLimit });
+    res.json({ candidates, total, page: pageNum, limit: limitNum });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -157,9 +164,17 @@ router.get('/:id/resume', requireAuth, requirePermission('viewResumes'), async (
       targetType: 'CandidateProfile',
       targetId: candidate._id.toString(),
     });
+    const job360Status = getJob360Status();
+    const proxyResumeUrl =
+      !candidate.resumeUrl && !candidate.resumeRef?.secureUrl && candidate.resumeRef?.publicId && job360Status.connected
+        ? `/api/candidates/${candidate._id}/resume/file`
+        : null;
+
     res.json({
       job360CandidateId: candidate.job360CandidateId,
       resumeRef: candidate.resumeRef,
+      resumeUrl: candidate.resumeUrl || candidate.resumeRef?.secureUrl || proxyResumeUrl || null,
+      resumeFileName: candidate.resumeFileName || null,
       summary: candidate.summary,
       employmentHistory: candidate.employmentHistory,
       educationList: candidate.educationList,
@@ -167,6 +182,40 @@ router.get('/:id/resume', requireAuth, requirePermission('viewResumes'), async (
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
+  }
+});
+
+router.get('/:id/resume/file', requireAuth, requirePermission('viewResumes'), async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid candidate ID.' });
+    }
+    const candidate = await CandidateProfile.findById(req.params.id);
+    if (!candidate || !candidate.consent?.discoverableInLwd) {
+      return res.status(404).json({ message: 'Candidate not found.' });
+    }
+    if (!candidate.consent?.allowResumeView || !candidate.resumeAvailable) {
+      return res.status(403).json({ message: 'Candidate consent settings restrict resume viewing.' });
+    }
+
+    const publicId = candidate.resumeRef?.publicId;
+    if (!publicId) {
+      return res.status(404).json({ message: 'No Job360 resume file ID found for this candidate.' });
+    }
+
+    const upstream = await fetchCandidateResumeFileFromJob360(publicId);
+    const contentType = upstream.headers.get('content-type') || 'application/pdf';
+    const contentDisposition =
+      upstream.headers.get('content-disposition') ||
+      `inline; filename="${candidate.resumeFileName || `${candidate.name || 'Resume'}.pdf`}"`;
+
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Content-Disposition', contentDisposition);
+
+    const arrayBuffer = await upstream.arrayBuffer();
+    res.send(Buffer.from(arrayBuffer));
+  } catch (err) {
+    res.status(502).json({ message: err.message || 'Failed to fetch resume from Job360.' });
   }
 });
 

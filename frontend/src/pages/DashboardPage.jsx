@@ -28,6 +28,16 @@ import {
   CartesianGrid,
 } from 'recharts';
 import StatSparkCard from '../components/common/StatSparkCard';
+import Modal from '../components/common/Modal';
+import { companyApi } from '../services/api';
+import {
+  staggerContainer,
+  staggerItem,
+  LWD_SPRING_SNAPPY,
+  LWD_EASE,
+} from '../components/motion/motionTokens';
+import { AnimatedCounter, MotionSection } from '../components/motion/MotionPrimitives';
+import { LottieEmptyBeacon } from '../components/motion/LottieWidgets';
 import CandidateAvatar from '../components/candidates/CandidateAvatar';
 import { useWorkspace } from '../context/WorkspaceContext';
 import { useAuth } from '../context/AuthContext';
@@ -885,7 +895,7 @@ function RecruiterDashboardView() {
                         initial={prefersReduced ? { width: `${cand.matchScore}%` } : { width: 0 }}
                         whileInView={{ width: `${cand.matchScore}%` }}
                         viewport={{ once: true }}
-                        transition={{ duration: 0.65, delay: idx * 0.07, ease: LWD_EASE }}
+                        transition={{ duration: 0.65, delay: 0.07, ease: LWD_EASE }}
                         className="h-full rounded-full"
                         style={{ backgroundColor: 'var(--lwd-primary)' }}
                       />
@@ -1036,6 +1046,6 @@ function RecruiterDashboardView() {
 }
 
 export default function DashboardPage() {
-  const { isRecruiter } = useAuth();
-  return isRecruiter ? <RecruiterDashboardView /> : <EmployerDashboardView />;
+  useAuth();
+  return <RecruiterDashboardView />;
 }

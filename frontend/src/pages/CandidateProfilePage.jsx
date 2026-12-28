@@ -43,6 +43,7 @@ export default function CandidateProfilePage() {
   const [resumeOpen, setResumeOpen] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [shortlistOpen, setShortlistOpen] = useState(false);
+  const [assignOpen, setAssignOpen] = useState(false);
   const [fetchedCandidate, setFetchedCandidate] = useState(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
 

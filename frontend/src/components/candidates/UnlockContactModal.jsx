@@ -6,7 +6,8 @@ import { useAuth } from '../../context/AuthContext';
 
 export default function UnlockContactModal({ open, onClose, candidate }) {
   const { candidates, credits, isContactUnlocked, unlockCandidateContact, notify } = useWorkspace();
-  const { permissions } = useAuth();
+  const { permissions, user, isRecruiter } = useAuth();
+  const displayCredits = isRecruiter ? (user?.allocatedCredits ?? 0) : credits;
   const [unlockedDetails, setUnlockedDetails] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -158,7 +159,7 @@ export default function UnlockContactModal({ open, onClose, candidate }) {
               <Gem className="w-4 h-4" style={{ color: 'var(--lwd-primary)' }} /> Available Credits
             </span>
             <span className="font-extrabold font-mono-code text-sm" style={{ color: 'var(--lwd-text)' }}>
-              {credits} → {Math.max(0, credits - 1)}
+              {displayCredits} → {Math.max(0, displayCredits - 1)}
             </span>
           </div>
           <p className="text-[11px]" style={{ color: 'var(--lwd-text-muted)' }}>

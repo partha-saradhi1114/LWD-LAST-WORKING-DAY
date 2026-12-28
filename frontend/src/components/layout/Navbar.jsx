@@ -12,6 +12,11 @@ import {
   RefreshCw,
   UserCheck,
   Sparkles,
+  KeyRound,
+  Building2,
+  Settings,
+  EyeOff,
+  Eye,
 } from 'lucide-react';
 import ThemeSwitcher from '../common/ThemeSwitcher';
 import Modal from '../common/Modal';

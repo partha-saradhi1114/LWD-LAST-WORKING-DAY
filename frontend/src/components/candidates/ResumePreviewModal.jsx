@@ -7,9 +7,10 @@ import { candidateApi } from '../../services/api';
 
 export default function ResumePreviewModal({ open, onClose, candidate }) {
   const { permissions } = useAuth();
-  const { backendConnected } = useWorkspace();
+  const { backendConnected, candidates, isContactUnlocked } = useWorkspace();
   const [resumePayload, setResumePayload] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [blobUrl, setBlobUrl] = useState(null);
 
   useEffect(() => {
     if (!open || !candidate || !backendConnected || !permissions.viewResumes) {
@@ -34,6 +35,44 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
     };
   }, [open, candidate?.id, backendConnected, permissions.viewResumes]);
 
+  const rawResumeUrl = resumePayload?.resumeUrl ?? candidate?.resumeUrl;
+  const validatedResumeUrl =
+    typeof rawResumeUrl === 'string' && /^(https?:\/\/|\/|blob:|data:)/i.test(rawResumeUrl.trim())
+      ? rawResumeUrl.trim()
+      : null;
+
+  useEffect(() => {
+    if (!open || !validatedResumeUrl || !validatedResumeUrl.startsWith('/api/')) {
+      setBlobUrl(null);
+      return;
+    }
+    let cancelled = false;
+    let objectUrl = null;
+    const token = localStorage.getItem('lwd_token') || localStorage.getItem('token') || '';
+    fetch(validatedResumeUrl, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error('Failed to load resume file');
+        return res.blob();
+      })
+      .then((blob) => {
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setBlobUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setBlobUrl(null);
+      });
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [open, validatedResumeUrl]);
+
+  const resumeUrl = validatedResumeUrl?.startsWith('/api/') ? blobUrl : validatedResumeUrl;
+
   if (!candidate) return null;
 
   const liveCandidate = candidates?.find((c) => String(c.id) === String(candidate.id)) || candidate;
@@ -48,8 +87,24 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
   const displayPhone = contactUnlocked
     ? liveCandidate.unlockedPhone || liveCandidate.contactPhone || liveCandidate.maskedPhone
     : liveCandidate.maskedPhone || 'Locked (Unlock Contact to View)';
+  const resumeFileName =
+    resumePayload?.resumeFileName ??
+    candidate.resumeFileName ??
+    `${String(candidate.name || 'Candidate').replace(/\s+/g, '_')}_Resume.pdf`;
 
   const handleDownloadResume = () => {
+    if (resumeUrl) {
+      const a = document.createElement('a');
+      a.href = resumeUrl;
+      a.download = resumeFileName;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      return;
+    }
+
     const lines = [
       `${candidate.name}`,
       `${candidate.designation}${candidate.currentCompany ? ` | ${candidate.currentCompany}` : ''}`,
@@ -175,63 +230,86 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
             </span>
           </div>
 
-          {/* Formal A4-Style Resume Sheet */}
-          <article
-            className="rounded-2xl border shadow-sm overflow-hidden"
-            style={{ backgroundColor: 'var(--lwd-surface)', borderColor: 'var(--lwd-border)' }}
-          >
-            {/* Top Accent Stripe */}
-            <div
-              className="h-2 w-full"
-              style={{ background: 'var(--lwd-sidebar-active-bg)' }}
+          {/* Uploaded Resume File or Formal A4-Style Resume Sheet */}
+          {resumeUrl ? (
+            <iframe
+              src={resumeUrl}
+              title={`Resume Preview — ${candidate.name}`}
+              className="w-full h-[65vh] rounded-2xl border shadow-sm"
+              style={{ backgroundColor: 'var(--lwd-surface)', borderColor: 'var(--lwd-border)' }}
             />
+          ) : (
+            <article
+              className="rounded-2xl border shadow-sm overflow-hidden"
+              style={{ backgroundColor: 'var(--lwd-surface)', borderColor: 'var(--lwd-border)' }}
+            >
+              {/* Top Accent Stripe */}
+              <div
+                className="h-2 w-full"
+                style={{ background: 'var(--lwd-sidebar-active-bg)' }}
+              />
 
-            <div>
-              <h5 className="text-xs font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--lwd-text-muted)' }}>
-                Professional Summary
-              </h5>
-              <p className="text-xs leading-relaxed" style={{ color: 'var(--lwd-text-secondary)' }}>
-                {summary}
-              </p>
-            </div>
+              <div className="p-6 space-y-4">
+                <div>
+                  <h5 className="text-xs font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--lwd-text-muted)' }}>
+                    Professional Summary
+                  </h5>
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--lwd-text-secondary)' }}>
+                    {summary || 'No summary provided.'}
+                  </p>
+                </div>
 
-            <div>
-              <h5 className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--lwd-text-muted)' }}>
-                Experience
-              </h5>
-              <div className="space-y-2.5">
-                {employmentHistory.map((job, idx) => (
-                  <div key={idx} className="text-xs">
-                    <div className="flex justify-between font-bold" style={{ color: 'var(--lwd-text)' }}>
-                      <span>
-                        {job.title} — {job.company}
-                      </span>
-                      <span style={{ color: 'var(--lwd-text-muted)' }}>{job.period}</span>
-                    </div>
-                    <p className="mt-0.5" style={{ color: 'var(--lwd-text-secondary)' }}>
-                      {job.highlights}
-                    </p>
+                <div>
+                  <h5 className="text-xs font-bold uppercase tracking-wider mb-2" style={{ color: 'var(--lwd-text-muted)' }}>
+                    Experience
+                  </h5>
+                  <div className="space-y-2.5">
+                    {employmentHistory.length > 0 ? (
+                      employmentHistory.map((job, idx) => (
+                        <div key={idx} className="text-xs">
+                          <div className="flex justify-between font-bold" style={{ color: 'var(--lwd-text)' }}>
+                            <span>
+                              {job.title} — {job.company}
+                            </span>
+                            <span style={{ color: 'var(--lwd-text-muted)' }}>{job.period}</span>
+                          </div>
+                          <p className="mt-0.5" style={{ color: 'var(--lwd-text-secondary)' }}>
+                            {job.highlights}
+                          </p>
+                        </div>
+                      ))
+                    ) : (
+                      <p className="text-xs" style={{ color: 'var(--lwd-text-muted)' }}>
+                        No experience listed.
+                      </p>
+                    )}
                   </div>
-            ))}
+                </div>
 
-            <div>
-              <h5 className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--lwd-text-muted)' }}>
-                Education & Certifications
-              </h5>
-              {educationList.map((ed, idx) => (
-                <p key={idx} className="text-xs" style={{ color: 'var(--lwd-text-secondary)' }}>
-                  • <strong>{ed.degree}</strong>, {ed.institution} ({ed.year})
-                </p>
-              ))}
-              {certifications.length > 0 && (
-                <p className="text-xs mt-1.5" style={{ color: 'var(--lwd-accent-text)' }}>
-                  Certifications: {certifications.join(' • ')}
-                </p>
-              )}
-            </div>
-          </div>
-          </div>
-          </article>
+                <div>
+                  <h5 className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--lwd-text-muted)' }}>
+                    Education & Certifications
+                  </h5>
+                  {educationList.length > 0 ? (
+                    educationList.map((ed, idx) => (
+                      <p key={idx} className="text-xs" style={{ color: 'var(--lwd-text-secondary)' }}>
+                        • <strong>{ed.degree}</strong>, {ed.institution} ({ed.year})
+                      </p>
+                    ))
+                  ) : (
+                    <p className="text-xs" style={{ color: 'var(--lwd-text-muted)' }}>
+                      No education listed.
+                    </p>
+                  )}
+                  {certifications.length > 0 && (
+                    <p className="text-xs mt-1.5" style={{ color: 'var(--lwd-accent-text)' }}>
+                      Certifications: {certifications.join(' • ')}
+                    </p>
+                  )}
+                </div>
+              </div>
+            </article>
+          )}
         </div>
       )}
     </Modal>

@@ -15,6 +15,11 @@ import {
   ChevronDown,
   ChevronUp,
   Layers,
+  Users,
+  Star,
+  BookmarkCheck,
+  Briefcase,
+  Download,
 } from 'lucide-react';
 import Pagination from '../components/common/Pagination';
 import EmptyState from '../components/common/EmptyState';
@@ -210,6 +215,7 @@ export default function CandidateDatabasePage() {
     aiSearch,
     setCurrentCandidateFilters,
     clearAiCandidateSearch,
+    notify,
   } = useWorkspace();
 
   const [filters, setFilters] = useState(() => {
@@ -219,6 +225,9 @@ export default function CandidateDatabasePage() {
     return INITIAL_CANDIDATE_FILTERS;
   });
   const [searchDraft, setSearchDraft] = useState(() => searchParams.get('q') || aiSearch.filters?.query || '');
+  const [searchWarning, setSearchWarning] = useState('');
+  const hasAnimatedMount = useRef(false);
+  const filteredCandidates = candidates;
   const [locationDraft, setLocationDraft] = useState(() => searchParams.get('location') || aiSearch.filters?.location || '');
   const resultsRef = useRef(null);
   const remainingRef = useRef(null);
@@ -230,7 +239,7 @@ export default function CandidateDatabasePage() {
   const [sortBy, setSortBy] = useState('relevant');
   const [viewMode, setViewMode] = useState('list');
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(MAIN_LISTING_CAP);
+  const [pageSize, setPageSize] = useState(20);
 
   const [showRemaining, setShowRemaining] = useState(false);
   const [remainingPage, setRemainingPage] = useState(1);
@@ -297,7 +306,7 @@ export default function CandidateDatabasePage() {
       setSearchLoading(true);
       try {
         const skip = (page - 1) * pageSize;
-        const cappedLimit = Math.max(1, Math.min(pageSize, MAIN_LISTING_CAP - skip));
+        const cappedLimit = pageSize;
         const params = buildCandidateQueryParams(filters, {
           tab: activeTab,
           sortBy,
@@ -375,14 +384,17 @@ export default function CandidateDatabasePage() {
   }, [candidates, filters, shortlists]);
 
   const localCounts = useMemo(() => {
+    const unlockedCount = localFilteredBase.filter((c) => isContactUnlocked(c.id)).length;
     return {
       all: localFilteredBase.length,
+      unlocked: unlockedCount,
+      locked: localFilteredBase.length - unlockedCount,
       active: localFilteredBase.filter((c) => c.lastActiveMinutes <= 360).length,
       shortlisted: localFilteredBase.filter((c) => isCandidateShortlisted(c.id)).length,
       updated: localFilteredBase.filter((c) => c.lastUpdatedDays <= 2).length,
       available: localFilteredBase.filter((c) => c.noticePeriodDays <= 15).length,
     };
-  }, [localFilteredBase, shortlists]);
+  }, [localFilteredBase, shortlists, contacts]);
 
   const localTabSorted = useMemo(() => {
     let list = [...localFilteredBase];
@@ -440,15 +452,13 @@ export default function CandidateDatabasePage() {
   const counts = usingBackendResults && apiCounts ? apiCounts : localCounts;
   const totalItems = usingBackendResults ? apiTotal : localTabSorted.length;
 
-  // Main listing strictly displays up to Top 100 candidates
-  const mainListingTotal = Math.min(totalItems, MAIN_LISTING_CAP);
+  const mainListingTotal = totalItems;
   const totalPages = Math.max(1, Math.ceil(mainListingTotal / pageSize));
   const paginatedCandidates = usingBackendResults
     ? apiCandidates
-    : localTabSorted.slice(0, MAIN_LISTING_CAP).slice((page - 1) * pageSize, page * pageSize);
+    : localTabSorted.slice((page - 1) * pageSize, page * pageSize);
 
-  // Remaining candidates beyond Top 100
-  const remainingTotal = Math.max(0, totalItems - MAIN_LISTING_CAP);
+  const remainingTotal = 0;
   const remainingTotalPages = Math.max(1, Math.ceil(remainingTotal / REMAINING_PAGE_SIZE));
   const remainingCandidates = useMemo(() => {
     if (remainingTotal <= 0) return [];
@@ -661,6 +671,7 @@ export default function CandidateDatabasePage() {
   const handleHeroSearch = (e) => {
     e.preventDefault();
     clearAiCandidateSearch();
+    const formattedQuery = searchDraft.trim();
     setFilters((p) => ({
       ...p,
       query: formattedQuery,
@@ -900,9 +911,9 @@ export default function CandidateDatabasePage() {
           index={0}
           icon={Users}
           label="Total Candidates"
-          value={counts.all}
+          value={totalItems}
           trend="+12%"
-          sparkData={[4, 5, 5, 6, 7, 8, counts.all]}
+          sparkData={[4, 5, 5, 6, 7, 8, totalItems]}
           onClick={() => setActiveTab('all')}
         />
         <StatSparkCard

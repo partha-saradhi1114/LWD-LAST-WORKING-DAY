@@ -434,6 +434,61 @@ export function WorkspaceProvider({ children }) {
     return newFolder;
   };
 
+  const renameShortlistFolder = async (folderId, name) => {
+    const trimmed = String(name || '').trim();
+    if (!folderId || !trimmed) return false;
+    if (backendConnected && typeof shortlistApi.renameFolder === 'function') {
+      try {
+        const res = await shortlistApi.renameFolder(folderId, { name: trimmed });
+        const updated = res.data?.folder ? normalizeFolder(res.data.folder) : null;
+        setShortlistFolders((prev) =>
+          prev.map((f) => (f.id === folderId ? updated || { ...f, name: trimmed } : f))
+        );
+        notify(`Renamed shortlist folder to "${trimmed}".`);
+        return true;
+      } catch (err) {
+        notify(err.response?.data?.message || 'Failed to rename folder.', 'error');
+        return false;
+      }
+    }
+    setShortlistFolders((prev) =>
+      prev.map((f) => (f.id === folderId ? { ...f, name: trimmed } : f))
+    );
+    notify(`Renamed shortlist folder to "${trimmed}".`);
+    return true;
+  };
+
+  const deleteShortlistFolder = async (folderId) => {
+    if (!folderId) return false;
+    if (backendConnected && typeof shortlistApi.deleteFolder === 'function') {
+      try {
+        await shortlistApi.deleteFolder(folderId);
+        setShortlistFolders((prev) => prev.filter((f) => f.id !== folderId));
+        setShortlists((prev) => prev.filter((s) => s.folderId !== folderId));
+        notify('Deleted shortlist folder.');
+        return true;
+      } catch (err) {
+        notify(err.response?.data?.message || 'Failed to delete folder.', 'error');
+        return false;
+      }
+    }
+    setShortlistFolders((prev) => prev.filter((f) => f.id !== folderId));
+    setShortlists((prev) => prev.filter((s) => s.folderId !== folderId));
+    notify('Deleted shortlist folder.');
+    return true;
+  };
+
+  const bulkUpdateShortlists = async (ids = [], updates = {}) => {
+    if (!Array.isArray(ids) || ids.length === 0) return false;
+    setShortlists((prev) =>
+      prev.map((s) => (ids.includes(s.id) ? { ...s, ...updates } : s))
+    );
+    notify(`Updated ${ids.length} shortlist${ids.length === 1 ? '' : 's'}.`);
+    return true;
+  };
+
+  const unlockingIdsRef = useRef(new Set());
+
   const unlockCandidateContact = async (candidateId, candidateObj = null) => {
     if (!permissions.unlockContacts) {
       notify('Permission denied: Your role cannot unlock candidate contact details.', 'error');

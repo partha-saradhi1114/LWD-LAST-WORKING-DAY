@@ -194,28 +194,12 @@ function ToggleSwitch({ label, checked, onChange }) {
   );
 }
 
-  const displayedSkills = Array.from(new Set([...QUICK_SKILLS, ...(filters.skills || [])]));
-  const hasCustomNotice =
-    filters.noticePeriod !== '' && !['0', '15', '30', '60', '60+'].includes(String(filters.noticePeriod));
 
-  const toggleBucket = (id) => {
-    setFilters((prev) => {
-      const exists = prev.expBuckets.includes(id);
-      return {
-        ...prev,
-        expBuckets: exists ? prev.expBuckets.filter((b) => b !== id) : [...prev.expBuckets, id],
-      };
-    });
-  };
-
-  const toggleSkill = (skill) => {
-    setFilters((prev) => {
-      const exists = prev.skills.includes(skill);
-      return {
-        ...prev,
-        skills: exists ? prev.skills.filter((s) => s !== skill) : [...prev.skills, skill],
-      };
-    });
+function SearchableCheckboxGroup({ options = [], selected = [], onToggle, placeholder = 'Search...' }) {
+  const [search, setSearch] = useState('');
+  const filtered = options.filter((o) =>
+    String(o).toLowerCase().includes(search.trim().toLowerCase())
+  );
 
   return (
     <div className="space-y-2">
@@ -328,6 +312,30 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
     setSkillWarning('');
   };
 
+  const displayedSkills = Array.from(new Set([...QUICK_SKILLS, ...(filters.skills || [])]));
+  const hasCustomNotice =
+    filters.noticePeriod !== '' && !['0', '15', '30', '60', '60+'].includes(String(filters.noticePeriod));
+
+  const toggleBucket = (id) => {
+    setFilters((prev) => {
+      const exists = prev.expBuckets.includes(id);
+      return {
+        ...prev,
+        expBuckets: exists ? prev.expBuckets.filter((b) => b !== id) : [...prev.expBuckets, id],
+      };
+    });
+  };
+
+  const toggleSkill = (skill) => {
+    setFilters((prev) => {
+      const exists = prev.skills.includes(skill);
+      return {
+        ...prev,
+        skills: exists ? prev.skills.filter((s) => s !== skill) : [...prev.skills, skill],
+      };
+    });
+  };
+
   const customSelectedSkills = (filters.skills || []).filter(
     (s) => !QUICK_SKILLS.some((q) => q.toLowerCase() === s.toLowerCase())
   );
@@ -339,24 +347,24 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
 
   const ageActiveCount = (filters.minAge !== '' ? 1 : 0) + (filters.maxAge !== '' ? 1 : 0);
   const expActiveCount =
-    filters.expBuckets.length + (filters.minExp !== '' ? 1 : 0) + (filters.maxExp !== '' ? 1 : 0);
+    (filters.expBuckets?.length || 0) + (filters.minExp !== '' ? 1 : 0) + (filters.maxExp !== '' ? 1 : 0);
 
   const activeFilterCount =
     expActiveCount +
     (filters.includeApplied ? 1 : 0) +
     (filters.locationDistance ? 1 : 0) +
     (filters.activeInDays !== '' ? 1 : 0) +
-    filters.departments.length +
-    filters.languages.length +
-    filters.industries.length +
-    filters.qualifications.length +
-    filters.degrees.length +
-    filters.genders.length +
+    (filters.departments?.length || 0) +
+    (filters.languages?.length || 0) +
+    (filters.industries?.length || 0) +
+    (filters.qualifications?.length || 0) +
+    (filters.degrees?.length || 0) +
+    (filters.genders?.length || 0) +
     ageActiveCount +
     salaryActiveCount +
     (filters.location ? 1 : 0) +
     (filters.noticePeriod !== '' ? 1 : 0) +
-    filters.skills.length +
+    (filters.skills?.length || 0) +
     (filters.workMode ? 1 : 0) +
     (filters.employmentType ? 1 : 0) +
     (filters.certification ? 1 : 0) +
@@ -467,7 +475,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
         icon={Briefcase}
         title="Department"
         defaultOpen={false}
-        badge={filters.departments.length}
+        badge={filters.departments?.length || 0}
       >
         <SearchableCheckboxGroup
           options={DEPARTMENT_LIST}
@@ -481,7 +489,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
         icon={Languages}
         title="Preferred Languages"
         defaultOpen={false}
-        badge={filters.languages.length}
+        badge={filters.languages?.length || 0}
       >
         <SearchableCheckboxGroup
           options={LANGUAGE_LIST}
@@ -533,7 +541,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
               >
                 <input
                   type="checkbox"
-                  checked={filters.expBuckets.includes(b.id)}
+                  checked={Boolean(filters.expBuckets?.includes(b.id))}
                   onChange={() => toggleArrayValue('expBuckets', b.id)}
                   className="rounded accent-[var(--lwd-primary)]"
                 />
@@ -549,7 +557,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
         icon={Building2}
         title="Preferred Industry"
         defaultOpen={false}
-        badge={filters.industries.length}
+        badge={filters.industries?.length || 0}
       >
         <SearchableCheckboxGroup
           options={INDUSTRY_LIST}
@@ -563,7 +571,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
         icon={GraduationCap}
         title="Qualification"
         defaultOpen={false}
-        badge={filters.qualifications.length}
+        badge={filters.qualifications?.length || 0}
       >
         <div className="space-y-1.5">
           {QUALIFICATION_LIST.map((q) => (
@@ -574,7 +582,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
             >
               <input
                 type="checkbox"
-                checked={filters.qualifications.includes(q)}
+                checked={Boolean(filters.qualifications?.includes(q))}
                 onChange={() => toggleArrayValue('qualifications', q)}
                 className="rounded accent-[var(--lwd-primary)]"
               />
@@ -589,7 +597,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
         icon={GraduationCap}
         title="Degree And Specialization"
         defaultOpen={false}
-        badge={filters.degrees.length}
+        badge={filters.degrees?.length || 0}
       >
         <SearchableCheckboxGroup
           options={DEGREE_LIST}
@@ -599,7 +607,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
       </FilterSection>
 
       {/* Gender */}
-      <FilterSection icon={Users} title="Gender" defaultOpen={false} badge={filters.genders.length}>
+      <FilterSection icon={Users} title="Gender" defaultOpen={false} badge={filters.genders?.length || 0}>
         <div className="space-y-1.5">
           {GENDER_LIST.map((g) => (
             <label
@@ -609,7 +617,7 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
             >
               <input
                 type="checkbox"
-                checked={filters.genders.includes(g)}
+                checked={Boolean(filters.genders?.includes(g))}
                 onChange={() => toggleArrayValue('genders', g)}
                 className="rounded accent-[var(--lwd-primary)]"
               />
@@ -738,10 +746,10 @@ export default function CandidateFilters({ filters, setFilters, onReset, onApply
       </FilterSection>
 
       {/* Skills Chips */}
-      <FilterSection icon={Code2} title="Skills" defaultOpen badge={filters.skills.length}>
+      <FilterSection icon={Code2} title="Skills" defaultOpen badge={filters.skills?.length || 0}>
         <div className="flex flex-wrap gap-1.5">
           {displayedSkills.map((skill) => {
-            const active = filters.skills.includes(skill);
+            const active = Boolean(filters.skills?.includes(skill));
             return (
               <button
                 key={skill}

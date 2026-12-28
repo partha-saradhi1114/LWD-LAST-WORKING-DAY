@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { motion } from 'motion/react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Briefcase,
@@ -341,8 +342,8 @@ const EMPTY_JOB = {
 export default function JobsPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { jobs, saveJob } = useWorkspace();
-  const { permissions } = useAuth();
+  const { jobs, saveJob, company } = useWorkspace();
+  const { permissions, user } = useAuth();
 
   const [statusFilter, setStatusFilter] = useState('All');
   const [modalOpen, setModalOpen] = useState(false);
