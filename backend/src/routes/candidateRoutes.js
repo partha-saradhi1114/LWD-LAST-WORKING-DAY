@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import CandidateProfile from '../models/CandidateProfile.js';
 import CandidateContact from '../models/CandidateContact.js';
 import Job from '../models/Job.js';
+import Shortlist from '../models/Shortlist.js';
 import Subscription from '../models/Subscription.js';
 import CompanyUser from '../models/CompanyUser.js';
 import Transaction from '../models/Transaction.js';
