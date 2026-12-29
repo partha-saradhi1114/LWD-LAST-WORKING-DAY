@@ -122,9 +122,10 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
       filter['consent.allowResumeView'] = true;
     }
 
-    const [unlockedDocs, activeJobs] = await Promise.all([
+    const [unlockedDocs, activeJobs, shortlistDocs] = await Promise.all([
       CandidateContact.find({ companyId: req.user.companyId }).select('candidateId'),
       Job.find({ companyId: req.user.companyId, status: 'Active' }).select(ACTIVE_JOB_MATCH_SELECT).lean(),
+      Shortlist.find({ companyId: req.user.companyId }).select('candidateId').lean(),
     ]);
 
     const shortlistedIds = shortlistDocs.map((s) => s.candidateId);
