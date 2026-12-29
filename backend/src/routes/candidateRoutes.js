@@ -47,6 +47,15 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
   try {
     const {
       q,
+      location,
+      minExp,
+      maxExp,
+      department,
+      workMode,
+      noticeMaxDays,
+      skill,
+      verifiedOnly,
+      resumeOnly,
       tab = 'all',
       sortBy = 'relevant',
       shortlistedOnly,
@@ -55,6 +64,7 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
     } = req.query;
 
     const baseFilter = buildCandidateMongoFilter(req.query);
+    const filter = baseFilter;
     const sortSpec = buildCandidateSort(sortBy);
 
     if (q) {
