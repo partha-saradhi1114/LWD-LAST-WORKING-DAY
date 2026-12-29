@@ -23,6 +23,7 @@ import {
   plansApi,
   shortlistApi,
 } from '../services/api';
+import { computeCandidateMatch } from '../utils/candidateMatchScore';
 import { useAuth } from './AuthContext';
 
 const WorkspaceContext = createContext(null);
@@ -79,13 +80,40 @@ function normalizeApplication(a) {
 }
 
 function normalizeContact(c) {
+  const populatedCand = typeof c.candidateId === 'object' && c.candidateId !== null ? c.candidateId : null;
+  const candidateId = populatedCand ? populatedCand._id || populatedCand.id : c.candidateId;
+  const populatedActor = typeof c.unlockedBy === 'object' && c.unlockedBy !== null ? c.unlockedBy : null;
+  const actorName = populatedActor?.name
+    || (typeof c.unlockedBy === 'string' && !/^[a-f0-9]{24}$/i.test(c.unlockedBy) ? c.unlockedBy : '');
+
   return {
     ...c,
     id: c._id || c.id,
-    candidateId: typeof c.candidateId === 'object' ? c.candidateId?._id || c.candidateId?.id : c.candidateId,
-    unlockedBy: typeof c.unlockedBy === 'object' ? c.unlockedBy?.name || 'Recruiter' : c.unlockedBy || 'Recruiter',
+    candidateId,
+    lastNote: c.lastNote || '',
+    unlockedBy: actorName || 'Team Member',
     unlockedAt:
       c.unlockedAt || (c.createdAt ? String(c.createdAt).replace('T', ' ').slice(0, 16) : ''),
+    candidateSnapshot: populatedCand
+      ? {
+          id: candidateId,
+          name: populatedCand.name || 'Candidate',
+          initials:
+            populatedCand.initials ||
+            String(populatedCand.name || 'CN')
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((p) => p[0])
+              .join('')
+              .toUpperCase(),
+          avatarColor: populatedCand.avatarColor || '#7c3aed',
+          designation: populatedCand.designation || 'Candidate',
+          job360CandidateId: populatedCand.job360CandidateId || c.job360CandidateId || '',
+          unlockedEmail: populatedCand.contactEmail || '',
+          unlockedPhone: populatedCand.contactPhone || '',
+        }
+      : c.candidateSnapshot || null,
   };
 }
 
@@ -595,16 +623,30 @@ export function WorkspaceProvider({ children }) {
       try {
         const res = await contactApi.update(contactId, updates);
         const norm = normalizeContact(res.data.contact);
-        setContacts((prev) => prev.map((c) => (c.id === contactId ? { ...c, ...norm } : c)));
+        setContacts((prev) =>
+          prev.map((c) => {
+            if (c.id !== contactId) return c;
+            return {
+              ...c,
+              ...norm,
+              unlockedBy:
+                norm.unlockedBy && norm.unlockedBy !== 'Team Member'
+                  ? norm.unlockedBy
+                  : c.unlockedBy,
+              candidateSnapshot: norm.candidateSnapshot || c.candidateSnapshot,
+            };
+          })
+        );
         notify('Contact follow-up saved to MongoDB.');
-        return;
+        return { ok: true };
       } catch (err) {
         notify(err.response?.data?.message || 'Failed to update contact record.', 'error');
-        return;
+        return { ok: false };
       }
     }
     setContacts((prev) => prev.map((c) => (c.id === contactId ? { ...c, ...updates } : c)));
     notify('Contact follow-up record updated.');
+    return { ok: true };
   };
 
   const recordProfileView = () => {
@@ -985,11 +1027,23 @@ export function WorkspaceProvider({ children }) {
     }));
   }, [jobs, applications, backendConnected]);
 
+  const candidatesWithMatchScore = useMemo(() => {
+    const activeJobs = jobs.filter((j) => j.status === 'Active');
+    return candidates.map((cand) => {
+      const { matchScore, matchSummary } = computeCandidateMatch(cand, activeJobs);
+      return {
+        ...cand,
+        matchScore,
+        matchSummary,
+      };
+    });
+  }, [candidates, jobs]);
+
   return (
     <WorkspaceContext.Provider
       value={{
         backendConnected,
-        candidates,
+        candidates: candidatesWithMatchScore,
         company,
         jobs: jobsWithLiveCounts,
         shortlistFolders,

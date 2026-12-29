@@ -2,15 +2,20 @@ import express from 'express';
 import mongoose from 'mongoose';
 import CandidateProfile from '../models/CandidateProfile.js';
 import CandidateContact from '../models/CandidateContact.js';
+import Job from '../models/Job.js';
 import Subscription from '../models/Subscription.js';
 import Transaction from '../models/Transaction.js';
 import AuditLog from '../models/AuditLog.js';
 import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { computeCandidateMatch } from '../utils/candidateMatchScore.js';
 import { escapeRegex, isValidObjectId } from '../utils/validation.js';
 
 const router = express.Router();
 
-function sanitizeCandidateForEmployer(cand, unlocked) {
+const ACTIVE_JOB_MATCH_SELECT =
+  'title department roleCategory location workMode experience experienceMin experienceMax candidateRequirement skills mustHaveSkills status';
+
+function sanitizeCandidateForEmployer(cand, unlocked, activeJobs = []) {
   const obj = cand.toObject ? cand.toObject() : { ...cand };
   const safe = { ...obj };
   delete safe.contactEmail;
@@ -22,6 +27,9 @@ function sanitizeCandidateForEmployer(cand, unlocked) {
   if (!obj.consent?.shareCurrentSalary) {
     delete safe.currentSalaryLpa;
   }
+  const { matchScore, matchSummary } = computeCandidateMatch(safe, activeJobs);
+  safe.matchScore = matchScore;
+  safe.matchSummary = matchSummary;
   return safe;
 }
 
@@ -102,14 +110,19 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
     const safePage = Math.max(1, parseInt(page, 10) || 1);
     const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
     const skip = (safePage - 1) * safeLimit;
-    const [items, total, unlockedDocs] = await Promise.all([
-      CandidateProfile.find(filter).sort({ matchScore: -1, lastActiveMinutes: 1 }).skip(skip).limit(safeLimit),
+    const [items, total, unlockedDocs, activeJobs] = await Promise.all([
+      CandidateProfile.find(filter).sort({ lastActiveMinutes: 1 }).limit(500),
       CandidateProfile.countDocuments(filter),
       CandidateContact.find({ companyId: req.user.companyId }).select('candidateId'),
+      Job.find({ companyId: req.user.companyId, status: 'Active' }).select(ACTIVE_JOB_MATCH_SELECT).lean(),
     ]);
 
     const unlockedSet = new Set(unlockedDocs.map((d) => d.candidateId.toString()));
-    const candidates = items.map((c) => sanitizeCandidateForEmployer(c, unlockedSet.has(c._id.toString())));
+    const scoredCandidates = items
+      .map((c) => sanitizeCandidateForEmployer(c, unlockedSet.has(c._id.toString()), activeJobs))
+      .sort((a, b) => (b.matchScore - a.matchScore) || ((a.lastActiveMinutes ?? 0) - (b.lastActiveMinutes ?? 0)));
+
+    const candidates = scoredCandidates.slice(skip, skip + safeLimit);
 
     res.json({ candidates, total, page: safePage, limit: safeLimit });
   } catch (err) {
@@ -126,10 +139,13 @@ router.get('/:id', requireAuth, requirePermission('viewCandidates'), async (req,
     if (!candidate || !candidate.consent?.discoverableInLwd) {
       return res.status(404).json({ message: 'Candidate not found or not discoverable.' });
     }
-    const unlocked = await CandidateContact.exists({
-      companyId: req.user.companyId,
-      candidateId: candidate._id,
-    });
+    const [unlocked, activeJobs] = await Promise.all([
+      CandidateContact.exists({
+        companyId: req.user.companyId,
+        candidateId: candidate._id,
+      }),
+      Job.find({ companyId: req.user.companyId, status: 'Active' }).select(ACTIVE_JOB_MATCH_SELECT).lean(),
+    ]);
     await AuditLog.create({
       companyId: req.user.companyId,
       actorUserId: req.user._id,
@@ -137,7 +153,7 @@ router.get('/:id', requireAuth, requirePermission('viewCandidates'), async (req,
       targetType: 'CandidateProfile',
       targetId: candidate._id.toString(),
     });
-    res.json({ candidate: sanitizeCandidateForEmployer(candidate, Boolean(unlocked)) });
+    res.json({ candidate: sanitizeCandidateForEmployer(candidate, Boolean(unlocked), activeJobs) });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }
@@ -166,8 +182,12 @@ router.get('/:id/resume', requireAuth, requirePermission('viewResumes'), async (
       job360CandidateId: candidate.job360CandidateId,
       resumeRef: candidate.resumeRef,
       summary: candidate.summary,
+      skills: candidate.skills,
       employmentHistory: candidate.employmentHistory,
       educationList: candidate.educationList,
+      certifications: candidate.certifications,
+      languages: candidate.languages,
+      englishProficiency: candidate.englishProficiency,
     });
   } catch (err) {
     res.status(500).json({ message: err.message });
@@ -237,10 +257,14 @@ router.post('/:id/unlock-contact', requireAuth, requirePermission('unlockContact
         targetId: candidate._id.toString(),
       });
 
+      const populatedContact = await CandidateContact.findById(contact._id)
+        .populate('candidateId', 'name initials avatarColor designation job360CandidateId contactEmail contactPhone')
+        .populate('unlockedBy', 'name role');
+
       res.status(201).json({
         alreadyUnlocked: false,
         creditsRemaining: sub.creditsBalance,
-        contact,
+        contact: populatedContact || contact,
         unlockedEmail: candidate.contactEmail,
         unlockedPhone: candidate.contactPhone,
       });

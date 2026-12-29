@@ -84,7 +84,7 @@ const candidateProfileSchema = new mongoose.Schema(
       default: 'Synced',
     },
     lastSyncedAt: { type: Date, default: Date.now },
-    matchScore: { type: Number, default: 85 },
+    matchScore: { type: Number, default: 0 },
   },
   { timestamps: true, collection: 'candidateprofiles' }
 );

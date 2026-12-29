@@ -18,7 +18,7 @@ const contactUpdateSchema = z
 router.get('/', requireAuth, async (req, res) => {
   try {
     const contacts = await CandidateContact.find({ companyId: req.user.companyId })
-      .populate('candidateId', 'name designation job360CandidateId contactEmail contactPhone')
+      .populate('candidateId', 'name initials avatarColor designation job360CandidateId contactEmail contactPhone')
       .populate('unlockedBy', 'name role')
       .sort({ createdAt: -1 });
     res.json({ contacts });
@@ -46,7 +46,9 @@ router.patch('/:id', requireAuth, async (req, res) => {
         },
       },
       { new: true, runValidators: true }
-    );
+    )
+      .populate('candidateId', 'name initials avatarColor designation job360CandidateId contactEmail contactPhone')
+      .populate('unlockedBy', 'name role');
     if (!updated) return res.status(404).json({ message: 'Contact record not found.' });
     res.json({ contact: updated });
   } catch (err) {
