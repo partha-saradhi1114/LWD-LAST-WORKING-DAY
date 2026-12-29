@@ -46,6 +46,7 @@ function sanitizeCandidateForEmployer(cand, unlocked, activeJobs = []) {
 router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, res) => {
   try {
     const {
+      q,
       tab = 'all',
       sortBy = 'relevant',
       shortlistedOnly,
