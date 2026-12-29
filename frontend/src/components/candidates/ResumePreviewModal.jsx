@@ -228,11 +228,6 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
     triggerBlobDownload(pdfBlob, `${safeName}_Resume.pdf`);
   };
 
-  const summary = resumePayload?.summary ?? candidate.summary;
-  const employmentHistory = resumePayload?.employmentHistory ?? candidate.employmentHistory ?? [];
-  const educationList = resumePayload?.educationList ?? candidate.educationList ?? [];
-  const certifications = resumePayload?.certifications ?? candidate.certifications ?? [];
-
   return (
     <Modal
       open={open}
@@ -476,7 +471,8 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
                   <p className="text-xs sm:text-[13px] leading-relaxed" style={{ color: 'var(--lwd-text-secondary)' }}>
                     {summary}
                   </p>
-                </div>
+                </section>
+              )}
 
               {/* Core Skills */}
               {skills.length > 0 && (
@@ -533,7 +529,7 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
                           <p className="mt-0.5" style={{ color: 'var(--lwd-text-secondary)' }}>
                             {job.highlights}
                           </p>
-                        )}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -603,9 +599,8 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
                         {languages.join(' • ')}
                         {englishProficiency ? ` (English: ${englishProficiency})` : ''}
                       </p>
-                    )}
-                  </div>
-                </div>
+                    </div>
+                  )}
 
                 <div>
                   <h5 className="text-xs font-bold uppercase tracking-wider mb-1.5" style={{ color: 'var(--lwd-text-muted)' }}>
@@ -622,8 +617,7 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
                       No education listed.
                     </p>
                   )}
-                </section>
-              )}
+                </div>
 
               {!loadingResume && !hasDetailedResumeContent && (
                 <div
@@ -638,9 +632,12 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
                   candidate yet. Profile details synced from Job360 are shown above.
                 </div>
               )}
-            </div>
+            </section>
+          )}
+          </div>
           </article>
-        </div>
+      </article>
+      </div>
       )}
     </Modal>
   );

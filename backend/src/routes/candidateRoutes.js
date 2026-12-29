@@ -111,12 +111,7 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
       filter['consent.allowResumeView'] = true;
     }
 
-    const safePage = Math.max(1, parseInt(page, 10) || 1);
-    const safeLimit = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
-    const skip = (safePage - 1) * safeLimit;
-    const [items, total, unlockedDocs, activeJobs] = await Promise.all([
-      CandidateProfile.find(filter).sort({ lastActiveMinutes: 1 }).limit(500),
-      CandidateProfile.countDocuments(filter),
+    const [unlockedDocs, activeJobs] = await Promise.all([
       CandidateContact.find({ companyId: req.user.companyId }).select('candidateId'),
       Job.find({ companyId: req.user.companyId, status: 'Active' }).select(ACTIVE_JOB_MATCH_SELECT).lean(),
     ]);
@@ -178,12 +173,9 @@ router.get('/', requireAuth, requirePermission('viewCandidates'), async (req, re
       ]);
     }
 
-    const candidates = items.map((c) => sanitizeCandidateForEmployer(c, unlockedSet.has(c._id.toString())));
-    const scoredCandidates = items
+    const candidates = items
       .map((c) => sanitizeCandidateForEmployer(c, unlockedSet.has(c._id.toString()), activeJobs))
       .sort((a, b) => (b.matchScore - a.matchScore) || ((a.lastActiveMinutes ?? 0) - (b.lastActiveMinutes ?? 0)));
-
-    const candidates = scoredCandidates.slice(skip, skip + safeLimit);
 
     res.json({ candidates, total, page: pageNum, limit: limitNum });
   } catch (err) {
