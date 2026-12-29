@@ -53,7 +53,8 @@ export default function CandidateCard({
   };
 
   const isImmediate = candidate.noticePeriodDays <= 15;
-  const matchValue = Number(candidate.matchScore) || 85;
+  const parsedMatch = Number(candidate.matchScore);
+  const matchValue = Number.isFinite(parsedMatch) && parsedMatch > 0 ? parsedMatch : 0;
 
   return (
     <article
@@ -78,7 +79,7 @@ export default function CandidateCard({
         <div
           className="lwd-match-ring shrink-0"
           style={{ '--target-p': matchValue }}
-          title={`${matchValue}% Job360 Match`}
+          title={candidate.matchSummary ? `${matchValue}% Match — ${candidate.matchSummary}` : `${matchValue}% Job360 Match`}
         >
           <div className="lwd-match-ring-inner">
             <span className="text-sm font-semibold stat-num leading-none" style={{ color: 'var(--ink)' }}>

@@ -24,6 +24,7 @@ import {
 import Pagination from '../components/common/Pagination';
 import EmptyState from '../components/common/EmptyState';
 import StatSparkCard from '../components/common/StatSparkCard';
+import Modal from '../components/common/Modal';
 import CandidateFilters from '../components/candidates/CandidateFilters';
 import CandidateCard from '../components/candidates/CandidateCard';
 import ResumePreviewModal from '../components/candidates/ResumePreviewModal';
@@ -254,6 +255,8 @@ export default function CandidateDatabasePage() {
   const [resumeCandidate, setResumeCandidate] = useState(null);
   const [unlockCandidate, setUnlockCandidate] = useState(null);
   const [shortlistCandidate, setShortlistCandidate] = useState(null);
+  const [downloadModal, setDownloadModal] = useState(null);
+  const [chargingDownload, setChargingDownload] = useState(false);
 
   const [statCounts, setStatCounts] = useState({ all: 0, active: 0, shortlisted: 0, apps: 0 });
   const statAnimatedRef = useRef(false);
@@ -695,25 +698,25 @@ export default function CandidateDatabasePage() {
     }
   };
 
-  const handleDownloadCandidates = async () => {
+  const [downloadScope, setDownloadScope] = useState('unlocked');
+
+  const handleDownloadCandidates = () => {
     if (filteredCandidates.length === 0) {
       notify('No candidates to download for the current filters.', 'info');
       return;
     }
-    const lockedCount = filteredCandidates.filter((c) => !isContactUnlocked(c.id)).length;
-    if (lockedCount > 0) {
-      const cost = lockedCount * 2;
-      const ok = window.confirm(
-        `Downloading ${lockedCount} locked candidate(s) will deduct ${cost} credits (2 credits per locked candidate). Continue?`
-      );
-      if (!ok) return;
-      try {
-        await candidateApi.chargeDownload(lockedCount);
-      } catch (err) {
-        notify(err.response?.data?.message || 'Insufficient credits to download locked candidates.', 'error');
-        return;
-      }
-    }
+    const unlockedList = filteredCandidates.filter((c) => isContactUnlocked(c.id));
+    const lockedList = filteredCandidates.filter((c) => !isContactUnlocked(c.id));
+    setDownloadScope(unlockedList.length > 0 ? 'unlocked' : 'all');
+    setDownloadModal({
+      totalCount: filteredCandidates.length,
+      unlockedCount: unlockedList.length,
+      lockedCount: lockedList.length,
+      cost: lockedList.length * 2,
+    });
+  };
+
+  const executeCsvDownload = (listToExport = filteredCandidates) => {
 
     const csvEscape = (val) => {
       const str = String(val ?? '').replace(/\r?\n/g, ' ');
@@ -745,7 +748,7 @@ export default function CandidateDatabasePage() {
       'Last Active',
     ];
 
-    const rows = filteredCandidates.map((cand) => {
+    const rows = listToExport.map((cand) => {
       const unlocked = isContactUnlocked(cand.id);
       const shortlisted = isCandidateShortlisted(cand.id);
       const email = unlocked
@@ -795,7 +798,7 @@ export default function CandidateDatabasePage() {
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
 
-    notify(`Downloaded ${filteredCandidates.length} candidate${filteredCandidates.length === 1 ? '' : 's'} as CSV.`);
+    notify(`Downloaded ${listToExport.length} candidate${listToExport.length === 1 ? '' : 's'} as CSV.`);
   };
 
   return (
@@ -1329,6 +1332,116 @@ export default function CandidateDatabasePage() {
         onClose={() => setShortlistCandidate(null)}
         candidate={shortlistCandidate}
       />
+      <Modal
+        open={Boolean(downloadModal)}
+        onClose={() => !chargingDownload && setDownloadModal(null)}
+        title="Download Filtered Candidates"
+      >
+        {downloadModal && (() => {
+          const scopeCost =
+            downloadScope === 'unlocked' ? 0 : downloadModal.lockedCount * 2;
+          const scopeCount =
+            downloadScope === 'unlocked'
+              ? downloadModal.unlockedCount
+              : downloadScope === 'locked'
+                ? downloadModal.lockedCount
+                : downloadModal.totalCount;
+          return (
+            <div className="space-y-4 text-xs">
+              <div className="space-y-2">
+                {[
+                  {
+                    id: 'unlocked',
+                    label: `Unlocked Only (${downloadModal.unlockedCount})`,
+                    sub: 'Free — 0 Credits',
+                    disabled: downloadModal.unlockedCount === 0,
+                  },
+                  {
+                    id: 'locked',
+                    label: `Locked Only (${downloadModal.lockedCount})`,
+                    sub: `${downloadModal.lockedCount * 2} Credits (2 per candidate)`,
+                    disabled: downloadModal.lockedCount === 0,
+                  },
+                  {
+                    id: 'all',
+                    label: `All Filtered (${downloadModal.totalCount})`,
+                    sub: `${downloadModal.lockedCount * 2} Credits (for ${downloadModal.lockedCount} locked)`,
+                    disabled: downloadModal.totalCount === 0,
+                  },
+                ].map((opt) => (
+                  <label
+                    key={opt.id}
+                    className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer ${
+                      opt.disabled ? 'opacity-40 cursor-not-allowed' : ''
+                    }`}
+                    style={{
+                      borderColor: downloadScope === opt.id ? 'var(--lwd-primary)' : 'var(--lwd-border)',
+                      backgroundColor: downloadScope === opt.id ? 'var(--lwd-surface-muted)' : 'transparent',
+                    }}
+                  >
+                    <span className="flex items-center gap-2 font-bold" style={{ color: 'var(--lwd-text)' }}>
+                      <input
+                        type="radio"
+                        name="downloadScope"
+                        disabled={opt.disabled}
+                        checked={downloadScope === opt.id}
+                        onChange={() => setDownloadScope(opt.id)}
+                      />
+                      {opt.label}
+                    </span>
+                    <span className="font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>
+                      {opt.sub}
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={chargingDownload}
+                  onClick={() => setDownloadModal(null)}
+                  className="px-4 py-2 font-semibold rounded-lg border cursor-pointer disabled:opacity-50"
+                  style={{ borderColor: 'var(--lwd-border)' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={chargingDownload || scopeCount === 0}
+                  onClick={async () => {
+                    const listToExport =
+                      downloadScope === 'unlocked'
+                        ? filteredCandidates.filter((c) => isContactUnlocked(c.id))
+                        : downloadScope === 'locked'
+                          ? filteredCandidates.filter((c) => !isContactUnlocked(c.id))
+                          : filteredCandidates;
+                    if (scopeCost > 0) {
+                      setChargingDownload(true);
+                      try {
+                        await candidateApi.chargeDownload(downloadModal.lockedCount);
+                      } catch (err) {
+                        notify(err.response?.data?.message || 'Insufficient credits.', 'error');
+                        setChargingDownload(false);
+                        return;
+                      }
+                      setChargingDownload(false);
+                    }
+                    setDownloadModal(null);
+                    executeCsvDownload(listToExport);
+                  }}
+                  className="px-4 py-2 font-bold lwd-btn-primary cursor-pointer disabled:opacity-50"
+                >
+                  {chargingDownload
+                    ? 'Processing...'
+                    : scopeCost > 0
+                      ? `Confirm & Download (${scopeCost} Credits)`
+                      : `Download Free (${scopeCount})`}
+                </button>
+              </div>
+            </div>
+          );
+        })()}
+      </Modal>
     </div>
   );
 }

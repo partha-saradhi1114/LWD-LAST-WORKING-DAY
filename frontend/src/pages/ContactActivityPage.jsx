@@ -19,10 +19,24 @@ export default function ContactActivityPage() {
   const { contacts, candidates, updateContactFollowUp, notify } = useWorkspace();
   const [editingId, setEditingId] = useState(null);
   const [noteDraft, setNoteDraft] = useState('');
+  const [savingId, setSavingId] = useState(null);
 
   const copyValue = (label, value) => {
+    if (!value) {
+      notify(`No ${label.toLowerCase()} available to copy.`, 'error');
+      return;
+    }
     navigator.clipboard?.writeText(value);
     notify(`${label} copied to clipboard.`);
+  };
+
+  const handleSaveNote = async (recId) => {
+    setSavingId(recId);
+    const result = await updateContactFollowUp(recId, { lastNote: noteDraft.trim() });
+    setSavingId(null);
+    if (result?.ok !== false) {
+      setEditingId(null);
+    }
   };
 
   const interviewsCount = contacts.filter((c) => c.followUpStatus === 'Interview Scheduled').length;
@@ -84,8 +98,10 @@ export default function ContactActivityPage() {
           {contacts.map((rec) => {
             const cand = candidates.find((c) => c.id === rec.candidateId) || rec.candidateSnapshot;
             if (!cand) return null;
-            const unlockedEmail = cand.unlockedEmail || cand.contactEmail || rec.candidateSnapshot?.unlockedEmail;
-            const unlockedPhone = cand.unlockedPhone || cand.contactPhone || rec.candidateSnapshot?.unlockedPhone;
+            const unlockedEmail =
+              cand.unlockedEmail || cand.contactEmail || rec.candidateSnapshot?.unlockedEmail || 'Not Shared';
+            const unlockedPhone =
+              cand.unlockedPhone || cand.contactPhone || rec.candidateSnapshot?.unlockedPhone || 'Not Shared';
 
             return (
               <div key={rec.id} className="lwd-card lwd-card-hover p-5 space-y-3">
@@ -170,38 +186,59 @@ export default function ContactActivityPage() {
                   style={{ backgroundColor: 'var(--lwd-surface-muted)', borderColor: 'var(--lwd-border)' }}
                 >
                   {editingId === rec.id ? (
-                    <div className="w-full flex items-center gap-2">
+                    <div className="w-full flex flex-wrap items-center gap-2">
                       <input
                         value={noteDraft}
                         onChange={(e) => setNoteDraft(e.target.value)}
-                        className="flex-1 px-3 py-1.5 text-xs lwd-input"
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && savingId !== rec.id) handleSaveNote(rec.id);
+                          if (e.key === 'Escape') setEditingId(null);
+                        }}
+                        placeholder="Add outreach/follow-up note (e.g., Called candidate, scheduled interview)..."
+                        maxLength={2000}
+                        className="flex-1 min-w-[200px] px-3 py-1.5 text-xs lwd-input"
+                        autoFocus
                       />
                       <button
                         type="button"
-                        onClick={() => {
-                          updateContactFollowUp(rec.id, { lastNote: noteDraft });
-                          setEditingId(null);
-                        }}
-                        className="px-3 py-1.5 font-bold lwd-btn-primary cursor-pointer"
+                        disabled={savingId === rec.id}
+                        onClick={() => handleSaveNote(rec.id)}
+                        className="px-3 py-1.5 font-bold lwd-btn-primary cursor-pointer disabled:opacity-60"
                       >
-                        Save
+                        {savingId === rec.id ? 'Saving...' : 'Save'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingId === rec.id}
+                        onClick={() => setEditingId(null)}
+                        className="px-3 py-1.5 font-semibold rounded-lg border cursor-pointer disabled:opacity-60"
+                        style={{ borderColor: 'var(--lwd-border)', color: 'var(--lwd-text-secondary)' }}
+                      >
+                        Cancel
                       </button>
                     </div>
                   ) : (
                     <>
                       <span style={{ color: 'var(--lwd-text-secondary)' }}>
-                        <strong>Follow-up Note:</strong> {rec.lastNote}
+                        <strong>Follow-up Note:</strong>{' '}
+                        {rec.lastNote ? (
+                          rec.lastNote
+                        ) : (
+                          <span className="italic" style={{ color: 'var(--lwd-text-muted)' }}>
+                            No note added yet.
+                          </span>
+                        )}
                       </span>
                       <button
                         type="button"
                         onClick={() => {
                           setEditingId(rec.id);
-                          setNoteDraft(rec.lastNote);
+                          setNoteDraft(rec.lastNote || '');
                         }}
                         className="font-bold hover:underline cursor-pointer"
                         style={{ color: 'var(--lwd-primary)' }}
                       >
-                        Update Note
+                        {rec.lastNote ? 'Update Note' : 'Add Note'}
                       </button>
                     </>
                   )}

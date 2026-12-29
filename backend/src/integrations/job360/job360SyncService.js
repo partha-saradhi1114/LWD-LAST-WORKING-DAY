@@ -3,6 +3,7 @@ import { z } from 'zod';
 import CandidateProfile from '../../models/CandidateProfile.js';
 import IntegrationConfig from '../../models/IntegrationConfig.js';
 import SyncLog from '../../models/SyncLog.js';
+import { computeCandidateMatch } from '../../utils/candidateMatchScore.js';
 import { fetchEligibleCandidatesFromJob360, getJob360Status } from './job360Client.js';
 
 const job360CandidateSchema = z
@@ -44,7 +45,7 @@ function normalizeJob360Candidate(raw) {
   const remoteMap = { REMOTE: 'Remote', HYBRID: 'Hybrid', ONSITE: 'Onsite' };
   const workMode = raw.workMode || remoteMap[String(raw.remotePref || '').toUpperCase()] || 'Hybrid';
 
-  return {
+  const normalized = {
     ...raw,
     name,
     initials: raw.initials || initials,
@@ -58,6 +59,12 @@ function normalizeJob360Candidate(raw) {
       ? { resumeRef: { provider: 'job360', publicId: raw.primaryResumeId, secureUrl: '' } }
       : {}),
   };
+
+  if (normalized.matchScore == null || Number(normalized.matchScore) === 0) {
+    normalized.matchScore = computeCandidateMatch(normalized).matchScore;
+  }
+
+  return normalized;
 }
 
 export async function syncJob360Candidates(incomingList = null, modeOverride = null) {

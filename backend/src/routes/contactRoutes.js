@@ -17,12 +17,8 @@ const contactUpdateSchema = z
 
 router.get('/', requireAuth, async (req, res) => {
   try {
-    const filter = { companyId: req.user.companyId };
-    if (req.user.role === 'Recruiter') {
-      filter.unlockedBy = req.user._id;
-    }
-    const contacts = await CandidateContact.find(filter)
-      .populate('candidateId', 'name initials avatarColor profileImage designation job360CandidateId contactEmail contactPhone')
+    const contacts = await CandidateContact.find({ companyId: req.user.companyId })
+      .populate('candidateId', 'name initials avatarColor designation job360CandidateId contactEmail contactPhone')
       .populate('unlockedBy', 'name role')
       .sort({ createdAt: -1 });
     res.json({ contacts });
@@ -50,7 +46,9 @@ router.patch('/:id', requireAuth, async (req, res) => {
         },
       },
       { new: true, runValidators: true }
-    );
+    )
+      .populate('candidateId', 'name initials avatarColor designation job360CandidateId contactEmail contactPhone')
+      .populate('unlockedBy', 'name role');
     if (!updated) return res.status(404).json({ message: 'Contact record not found.' });
     res.json({ contact: updated });
   } catch (err) {
