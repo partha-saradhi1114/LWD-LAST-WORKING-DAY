@@ -184,7 +184,7 @@ export default function PlansCreditsPage() {
                 whileHover={permissions.manageBilling ? { y: -2, scale: 1.02 } : undefined}
                 whileTap={permissions.manageBilling ? { scale: 0.97 } : undefined}
                 transition={LWD_SPRING_SNAPPY}
-                disabled={isCurrent || !permissions.manageBilling || processingPlan === plan.id}
+                disabled={!permissions.manageBilling || processingPlan === plan.id}
                 onClick={() => handlePlanSwitch(plan.id)}
                 className={`mt-6 w-full py-2.5 px-4 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 ${
                   isCurrent ? 'rounded-xl border' : 'lwd-btn-gradient'

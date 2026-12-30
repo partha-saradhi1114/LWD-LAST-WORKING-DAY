@@ -412,6 +412,7 @@ router.post('/charge-download', requireAuth, requirePermission('viewCandidates')
     if (count === 0) return res.json({ charged: 0 });
     const cost = count * 2;
 
+    let creditsBalance;
     if (req.user.role === 'Recruiter') {
       const updatedRecruiter = await CompanyUser.findOneAndUpdate(
         { _id: req.user._id, allocatedCredits: { $gte: cost } },
@@ -420,20 +421,22 @@ router.post('/charge-download', requireAuth, requirePermission('viewCandidates')
       );
       if (!updatedRecruiter) {
         return res.status(402).json({
-          message: `Insufficient recruiter credits. Need ${cost} credits to download ${count} locked candidate(s).`,
+          message: `Your credits are over (need ${cost} credits to download ${count} locked candidate(s)). Please request more credits from your employer.`,
         });
       }
-    }
-
-    const updatedSub = await Subscription.findOneAndUpdate(
-      { companyId: req.user.companyId, creditsBalance: { $gte: cost } },
-      { $inc: { creditsBalance: -cost } },
-      { new: true }
-    );
-    if (!updatedSub) {
-      return res.status(402).json({
-        message: `Insufficient company credits. Need ${cost} credits to download ${count} locked candidate(s).`,
-      });
+      creditsBalance = updatedRecruiter.allocatedCredits;
+    } else {
+      const updatedSub = await Subscription.findOneAndUpdate(
+        { companyId: req.user.companyId, creditsBalance: { $gte: cost } },
+        { $inc: { creditsBalance: -cost } },
+        { new: true }
+      );
+      if (!updatedSub) {
+        return res.status(402).json({
+          message: `Insufficient company credits. Need ${cost} credits to download ${count} locked candidate(s).`,
+        });
+      }
+      creditsBalance = updatedSub.creditsBalance;
     }
 
     await Transaction.create({
@@ -446,7 +449,7 @@ router.post('/charge-download', requireAuth, requirePermission('viewCandidates')
       status: 'Completed',
     });
 
-    res.json({ charged: cost, creditsBalance: updatedSub.creditsBalance });
+    res.json({ charged: cost, creditsBalance });
   } catch (err) {
     res.status(500).json({ message: err.message });
   }

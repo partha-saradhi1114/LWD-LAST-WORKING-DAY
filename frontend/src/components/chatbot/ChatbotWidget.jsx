@@ -77,7 +77,13 @@ function writeLocalSessions(storageKey, sessions) {
 function buildCandidateApiParamsFromPayload(payload = {}, page = 1, limit = 20, offset = undefined) {
   const params = { sortBy: 'relevant', page, limit };
   if (offset !== undefined) params.offset = offset;
-  if (payload.query?.trim()) params.q = payload.query.trim();
+  const hasStructuredSkillsOrRole =
+    (Array.isArray(payload.skills) && payload.skills.length > 0) ||
+    (typeof payload.skills === 'string' && payload.skills.trim().length > 0) ||
+    Boolean(payload.jobRole);
+  if (payload.query?.trim() && !hasStructuredSkillsOrRole) {
+    params.q = payload.query.trim();
+  }
   if (payload.jobRole) params.jobRole = payload.jobRole;
   if (payload.location) params.location = payload.location;
   if (Array.isArray(payload.expBuckets) && payload.expBuckets.length) {

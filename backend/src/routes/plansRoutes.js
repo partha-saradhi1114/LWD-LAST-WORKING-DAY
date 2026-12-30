@@ -229,13 +229,9 @@ router.post('/verify', requireAuth, requirePermission('manageBilling'), async (r
       return res.json({ verified: true, idempotent: true, subscription: sub });
     }
 
-    const existingSub = await Subscription.findOne({ companyId: req.user.companyId });
-    const isRenewal = existingSub?.planId === planSlug;
     const sub = await Subscription.findOneAndUpdate(
       { companyId: req.user.companyId },
-      isRenewal
-        ? { $set: { planId: planSlug, planName: meta.planName, status: 'Active' }, $inc: { creditsBalance: meta.credits } }
-        : { $set: { planId: planSlug, planName: meta.planName, creditsBalance: meta.credits, status: 'Active' } },
+      { $set: { planId: planSlug, planName: meta.planName, status: 'Active' }, $inc: { creditsBalance: meta.credits } },
       { upsert: true, new: true }
     );
 

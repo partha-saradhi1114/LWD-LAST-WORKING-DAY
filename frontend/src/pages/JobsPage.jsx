@@ -1352,29 +1352,6 @@ export default function JobsPage() {
                   >
                     Applicants
                   </button>
-                  {permissions.manageJobs && !isArchived && (
-                    <button
-                      type="button"
-                      disabled={togglingStatusId === job.id}
-                      onClick={() => handleTogglePause(job)}
-                      className="px-2.5 py-1.5 text-[11px] font-bold rounded-lg border cursor-pointer inline-flex items-center gap-1 disabled:opacity-60"
-                      style={{
-                        borderColor: isPaused ? 'var(--lwd-success)' : 'var(--lwd-warning)',
-                        color: isPaused ? 'var(--lwd-success)' : 'var(--lwd-warning)',
-                        backgroundColor: isPaused ? 'var(--lwd-success-soft)' : 'var(--lwd-warning-soft)',
-                      }}
-                      title={isPaused ? 'Resume Job' : 'Pause Job'}
-                    >
-                      {togglingStatusId === job.id ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : isPaused ? (
-                        <Play className="w-3.5 h-3.5" />
-                      ) : (
-                        <Pause className="w-3.5 h-3.5" />
-                      )}
-                      <span>{isPaused ? 'Resume' : 'Pause'}</span>
-                    </button>
-                  )}
                   {permissions.manageJobs && (
                     <>
                       <button

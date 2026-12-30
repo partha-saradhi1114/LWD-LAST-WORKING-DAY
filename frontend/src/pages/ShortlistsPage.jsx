@@ -68,7 +68,7 @@ export default function ShortlistsPage() {
   const visibleEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return folderEntries.filter((entry) => {
-      const cand = candidates.find((c) => c.id === entry.candidateId);
+      const cand = candidates.find((c) => c.id === entry.candidateId) || entry.candidateSnapshot;
       if (!cand) return false;
       if (statusFilter !== 'ALL' && entry.status !== statusFilter) return false;
       if (!q) return true;
@@ -178,7 +178,7 @@ export default function ShortlistsPage() {
     ];
 
     const rows = targetEntries.map((entry) => {
-      const cand = candidates.find((c) => c.id === entry.candidateId);
+      const cand = candidates.find((c) => c.id === entry.candidateId) || entry.candidateSnapshot;
       if (!cand) return null;
       const folder = shortlistFolders.find((f) => f.id === entry.folderId);
       const unlocked = isContactUnlocked(cand.id);

@@ -616,6 +616,9 @@ router.post('/request-quota', requireAuth, async (req, res) => {
 
 router.patch('/recruiters/:id/quotas', requireAuth, requirePermission('manageUsers'), async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid recruiter ID.' });
+    }
     const allocatedCredits = Math.max(0, Number(req.body?.allocatedCredits) || 0);
     const allocatedJobPostings = Math.max(0, Number(req.body?.allocatedJobPostings) || 0);
     const recruiter = await CompanyUser.findOneAndUpdate(

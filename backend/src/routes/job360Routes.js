@@ -34,7 +34,9 @@ router.get('/status', requireAuth, async (req, res) => {
     res.json({
       ...baseStatus,
       apiBaseUrl: savedConfig?.apiBaseUrl || baseStatus.apiBaseUrl,
-      webhookUrl: savedConfig?.webhookUrl || 'http://localhost:5000/api/integrations/job360/webhook',
+      webhookUrl:
+        savedConfig?.webhookUrl ||
+        `${process.env.BACKEND_PUBLIC_URL || `${req.protocol}://${req.get('host')}`}/api/integrations/job360/webhook`,
       syncFrequency: savedConfig?.syncFrequency || 'Every 15 Minutes',
       enforceConsent: savedConfig ? savedConfig.enforceConsent : true,
       lastSyncAt: lastLog?.createdAt || null,
