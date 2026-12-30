@@ -868,21 +868,7 @@ function RecruiterDashboardView() {
                   >
                     {cand.matchScore}% Match
                   </span>
-                  <div
-                    className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold text-white shrink-0 lwd-icon-3d"
-                      style={{ backgroundColor: cand.avatarColor }}
-                    >
-                      {cand.initials}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold truncate" style={{ color: 'var(--lwd-text)' }}>
-                        {cand.name}
-                      </p>
-                      <p className="text-[11px] truncate" style={{ color: 'var(--lwd-text-muted)' }}>
-                        {cand.designation}
-                      </p>
-                    </div>
-                  </div>
+                </div>
                   <div className="flex flex-col items-end gap-1 shrink-0">
                     <span
                       className="text-[11px] font-extrabold px-2 py-0.5 rounded-full tabular-nums"
