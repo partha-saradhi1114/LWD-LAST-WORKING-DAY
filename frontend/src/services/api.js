@@ -91,8 +91,8 @@ export const plansApi = {
   job360Plans: () => api.get('/plans/job360'),
   checkout: (payload) => api.post('/plans/checkout', payload),
   verify: (payload) => api.post('/plans/verify', payload),
-  createOrder: (payload) => api.post('/plans/create-order', payload),
-  verifyPayment: (payload) => api.post('/plans/verify-payment', payload),
+  createOrder: (payload) => api.post('/plans/checkout', payload),
+  verifyPayment: (payload) => api.post('/plans/verify', payload),
   upgrade: (payload) => api.post('/plans/upgrade', payload),
   topup: (payload) => api.post('/plans/topup', payload),
 };
