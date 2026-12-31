@@ -68,8 +68,12 @@ export default function ShortlistsPage() {
   const visibleEntries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return folderEntries.filter((entry) => {
-      const cand = candidates.find((c) => c.id === entry.candidateId) || entry.candidateSnapshot;
-      if (!cand) return false;
+      const cand = candidates.find((c) => c.id === entry.candidateId) || entry.candidateSnapshot || {
+        id: entry.candidateId,
+        name: 'Shortlisted Candidate',
+        designation: 'Profile syncing...',
+        skills: [],
+      };
       if (statusFilter !== 'ALL' && entry.status !== statusFilter) return false;
       if (!q) return true;
       const haystack = [
