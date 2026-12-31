@@ -22,6 +22,7 @@ import job360Routes from './routes/job360Routes.js';
 import chatRoutes from './routes/chatRoutes.js';
 
 const app = express();
+app.set('trust proxy', 1);
 const server = http.createServer(app);
 
 const io = new SocketIOServer(server, {

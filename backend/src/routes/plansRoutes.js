@@ -139,12 +139,19 @@ router.get('/job360', requireAuth, async (_req, res) => {
   }
 });
 
+const TOPUP_MAP = {
+  50: { credits: 50, amountInr: 2499, label: '₹2,499' },
+  150: { credits: 150, amountInr: 6499, label: '₹6,499' },
+};
+
 router.post('/checkout', requireAuth, requirePermission('manageBilling'), async (req, res) => {
   try {
+    const topupCredits = Number(req.body?.topup_credits || 0);
+    const topupMeta = topupCredits ? TOPUP_MAP[topupCredits] : null;
     const planSlug = String(req.body?.plan_slug || req.body?.planId || '').toLowerCase();
-    const meta = PLAN_MAP[planSlug];
-    if (!meta) {
-      return res.status(400).json({ message: 'Invalid plan_slug.' });
+    const meta = topupMeta ? null : PLAN_MAP[planSlug];
+    if (!topupMeta && !meta) {
+      return res.status(400).json({ message: 'Invalid plan_slug or topup_credits.' });
     }
 
     const keyId = process.env.RAZORPAY_KEY_ID;
@@ -153,7 +160,7 @@ router.post('/checkout', requireAuth, requirePermission('manageBilling'), async 
       return res.status(500).json({ message: 'Razorpay credentials are not configured on the server.' });
     }
 
-    const amountPaise = meta.amountInr * 100;
+    const amountPaise = (topupMeta ? topupMeta.amountInr : meta.amountInr) * 100;
     const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
     const rzpResp = await fetch('https://api.razorpay.com/v1/orders', {
       method: 'POST',
@@ -195,11 +202,12 @@ router.post('/checkout', requireAuth, requirePermission('manageBilling'), async 
 
 router.post('/verify', requireAuth, requirePermission('manageBilling'), async (req, res) => {
   try {
-    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, plan_slug } = req.body || {};
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature, plan_slug, topup_credits } = req.body || {};
+    const topupMeta = topup_credits ? TOPUP_MAP[Number(topup_credits)] : null;
     const planSlug = String(plan_slug || '').toLowerCase();
-    const meta = PLAN_MAP[planSlug];
-    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature || !meta) {
-      return res.status(400).json({ message: 'Missing payment verification fields or invalid plan_slug.' });
+    const meta = topupMeta ? null : PLAN_MAP[planSlug];
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature || (!topupMeta && !meta)) {
+      return res.status(400).json({ message: 'Missing payment verification fields or invalid plan_slug/topup_credits.' });
     }
 
     const keySecret = process.env.RAZORPAY_KEY_SECRET;
@@ -231,7 +239,9 @@ router.post('/verify', requireAuth, requirePermission('manageBilling'), async (r
 
     const sub = await Subscription.findOneAndUpdate(
       { companyId: req.user.companyId },
-      { $set: { planId: planSlug, planName: meta.planName, status: 'Active' }, $inc: { creditsBalance: meta.credits } },
+      topupMeta
+        ? { $inc: { creditsBalance: topupMeta.credits } }
+        : { $set: { planId: planSlug, planName: meta.planName, status: 'Active' }, $inc: { creditsBalance: meta.credits } },
       { upsert: true, new: true }
     );
 
@@ -239,9 +249,11 @@ router.post('/verify', requireAuth, requirePermission('manageBilling'), async (r
       companyId: req.user.companyId,
       userId: req.user._id,
       type: 'Credit',
-      credits: meta.credits,
-      description: `Razorpay Upgrade: ${meta.planName} (${razorpay_payment_id})`,
-      amountDisplay: meta.price,
+      credits: topupMeta ? topupMeta.credits : meta.credits,
+      description: topupMeta
+        ? `Razorpay Top-up: +${topupMeta.credits} Credits (${razorpay_payment_id})`
+        : `Razorpay Upgrade: ${meta.planName} (${razorpay_payment_id})`,
+      amountDisplay: topupMeta ? topupMeta.label : meta.price,
       status: 'Completed',
     });
 

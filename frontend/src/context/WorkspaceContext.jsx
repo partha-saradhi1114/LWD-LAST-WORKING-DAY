@@ -958,14 +958,56 @@ export function WorkspaceProvider({ children }) {
     }
     if (backendConnected) {
       try {
-        const res = await plansApi.topup({ credits: packCredits, amountDisplay: priceLabel });
-        setCredits(res.data.subscription.creditsBalance);
-        const overview = await plansApi.overview();
-        if (overview.data?.transactions) setTransactions(overview.data.transactions.map(normalizeTransaction));
-        notify(`Added ${packCredits} credits.`);
+        if (!window.Razorpay) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+            script.onload = resolve;
+            script.onerror = () => reject(new Error('Failed to load Razorpay Checkout SDK.'));
+            document.body.appendChild(script);
+          });
+        }
+        const orderRes = await plansApi.createOrder({ topup_credits: packCredits });
+        const { orderId, amount, currency, key } = orderRes.data;
+        await new Promise((resolve, reject) => {
+          const rzp = new window.Razorpay({
+            key,
+            amount,
+            currency: currency || 'INR',
+            order_id: orderId,
+            name: 'LWD Portal',
+            description: `Instant Top-up: +${packCredits} Credits`,
+            prefill: { name: user?.name || '', email: user?.email || '' },
+            theme: { color: '#4f46e5' },
+            handler: async (rzpResponse) => {
+              try {
+                const verifyRes = await plansApi.verifyPayment({
+                  ...rzpResponse,
+                  topup_credits: packCredits,
+                });
+                setCredits(verifyRes.data.subscription.creditsBalance);
+                const overview = await plansApi.overview();
+                if (overview.data?.transactions) {
+                  setTransactions(overview.data.transactions.map(normalizeTransaction));
+                }
+                notify(`Payment successful! Added ${packCredits} credits.`);
+                resolve();
+              } catch (err) {
+                reject(err);
+              }
+            },
+            modal: {
+              ondismiss: () => resolve(),
+            },
+          });
+          rzp.on('payment.failed', (resp) => {
+            reject(new Error(resp?.error?.description || 'Razorpay payment failed.'));
+          });
+          rzp.open();
+        });
         return;
       } catch (err) {
-        notify(err.response?.data?.message || 'Top-up failed.', 'error');
+        notify(err.response?.data?.message || err.message || 'Top-up failed.', 'error');
         return;
       }
     }
