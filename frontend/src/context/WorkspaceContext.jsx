@@ -891,16 +891,58 @@ export function WorkspaceProvider({ children }) {
     if (!plan) return;
     if (backendConnected) {
       try {
-        const res = await plansApi.upgrade({ planId });
-        const sub = res.data.subscription;
-        setCurrentPlanId(sub.planId);
-        setCredits(sub.creditsBalance);
-        const overview = await plansApi.overview();
-        if (overview.data?.transactions) setTransactions(overview.data.transactions.map(normalizeTransaction));
-        notify(`Upgraded to ${plan.name}.`);
+        if (!window.Razorpay) {
+          await new Promise((resolve, reject) => {
+            const script = document.createElement('script');
+            script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+            script.onload = resolve;
+            script.onerror = () => reject(new Error('Failed to load Razorpay Checkout SDK.'));
+            document.body.appendChild(script);
+          });
+        }
+        const orderRes = await plansApi.createOrder({ plan_slug: planId });
+        const { orderId, amount, currency, key } = orderRes.data;
+        await new Promise((resolve, reject) => {
+          const rzp = new window.Razorpay({
+            key,
+            amount,
+            currency: currency || 'INR',
+            order_id: orderId,
+            name: 'LWD Portal',
+            description: `${plan.name} Subscription`,
+            prefill: { name: user?.name || '', email: user?.email || '' },
+            theme: { color: '#4f46e5' },
+            handler: async (rzpResponse) => {
+              try {
+                const verifyRes = await plansApi.verifyPayment({
+                  ...rzpResponse,
+                  plan_slug: planId,
+                });
+                const sub = verifyRes.data.subscription;
+                setCurrentPlanId(sub.planId);
+                setCredits(sub.creditsBalance);
+                const overview = await plansApi.overview();
+                if (overview.data?.transactions) {
+                  setTransactions(overview.data.transactions.map(normalizeTransaction));
+                }
+                notify(`Payment successful! ${plan.name} activated.`);
+                resolve();
+              } catch (err) {
+                reject(err);
+              }
+            },
+            modal: {
+              ondismiss: () => resolve(),
+            },
+          });
+          rzp.on('payment.failed', (resp) => {
+            reject(new Error(resp?.error?.description || 'Razorpay payment failed.'));
+          });
+          rzp.open();
+        });
         return;
       } catch (err) {
-        notify(err.response?.data?.message || 'Upgrade failed.', 'error');
+        notify(err.response?.data?.message || err.message || 'Payment failed.', 'error');
         return;
       }
     }
