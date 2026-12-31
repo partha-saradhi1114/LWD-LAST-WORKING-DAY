@@ -193,7 +193,7 @@ router.post('/checkout', requireAuth, requirePermission('manageBilling'), async 
       currency: order.currency,
       keyId,
       planSlug,
-      planName: meta.planName,
+      planName: topupMeta ? `+${topupMeta.credits} Credits` : meta.planName,
     });
   } catch (err) {
     res.status(500).json({ message: err.message });

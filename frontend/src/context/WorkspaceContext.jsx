@@ -901,10 +901,10 @@ export function WorkspaceProvider({ children }) {
           });
         }
         const orderRes = await plansApi.createOrder({ plan_slug: planId });
-        const { orderId, amount, currency, key } = orderRes.data;
+        const { orderId, amount, currency, key, keyId } = orderRes.data;
         await new Promise((resolve, reject) => {
           const rzp = new window.Razorpay({
-            key,
+            key: key || keyId,
             amount,
             currency: currency || 'INR',
             order_id: orderId,
@@ -968,10 +968,10 @@ export function WorkspaceProvider({ children }) {
           });
         }
         const orderRes = await plansApi.createOrder({ topup_credits: packCredits });
-        const { orderId, amount, currency, key } = orderRes.data;
+        const { orderId, amount, currency, key, keyId } = orderRes.data;
         await new Promise((resolve, reject) => {
           const rzp = new window.Razorpay({
-            key,
+            key: key || keyId,
             amount,
             currency: currency || 'INR',
             order_id: orderId,
