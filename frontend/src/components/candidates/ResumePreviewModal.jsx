@@ -296,7 +296,7 @@ export default function ResumePreviewModal({ open, onClose, candidate }) {
             </p>
           </div>
         </div>
-      ) : loading ? (
+      ) : loadingResume ? (
         <div className="p-8 flex items-center justify-center gap-2 text-xs font-semibold" style={{ color: 'var(--lwd-text-muted)' }}>
           <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--lwd-primary)' }} />
           Verifying candidate resume consent...
